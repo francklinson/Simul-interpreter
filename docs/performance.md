@@ -1,0 +1,139 @@
+# 实时性能实测
+
+测试日期：2026-12-18（Asia/Shanghai）
+
+## 结论
+
+同一组 5 个双语句子、同一套实时发送方式下，从最后一个语音采样到浏览器收到
+第一块译文音频的时间：
+
+| 路径 | 中位数 | P90 | 范围 |
+|---|---:|---:|---:|
+| 改造前：Python Qwen3-TTS 整段合成后返回 WAV | 2574.7 ms | 3326.5 ms | 2226.1–3422.5 ms |
+| 改造后：audio.cpp Qwen3-TTS 流式 PCM | 829.8 ms | 929.0 ms | 786.5–934.4 ms |
+
+中位数降低约 68%，P90 降低约 72%。各用例中位数的平均值从 2794.0 ms 降到
+845.8 ms，约快 3.3 倍。
+
+改造前，TTS 是最大瓶颈：整段合成中位数 1781.4 ms，占处理时间的大部分。
+改造后，TTS 完成整段流式合成仍需 668.3 ms，但第一块音频在约 17–27 ms
+（预热后）就开始返回，因此用户不必等整段音频生成完。此时剩下的主要固定
+等待是 VAD 的 0.55 秒停顿。
+
+## 测试环境
+
+- GPU：NVIDIA GeForce RTX 3090 24 GB，驱动 570.211.01，CUDA 12.8
+- ASR：Qwen3-ASR-0.6B（Python）
+- 翻译：Hy-MT2-1.8B（Python，端口 8002）
+- TTS：Qwen3-TTS-12Hz-0.6B-CustomVoice
+  - 改造前：Python 推理
+  - 改造后：audio.cpp `11937ed`（CUDA，端口 8093）
+- 浏览器 / 前端测试：Chrome（headless，假麦克风和假输出设备）；浏览器端
+  流式播放另见下文
+- 测试时没有其他推理请求；网关启动预热和每个用例的预热轮次都已完成
+
+## 测试方法
+
+- 每个用例是一段 16 kHz 单声道 WAV，内含一个语音段和尾部静音。
+- 按浏览器麦克风相同的方式实时发送：每次 512 个采样（32 ms），发送完整段落后
+  再发送 `stop`。
+- 用 Silero VAD 离线定位最后一个语音采样，客户端记录发送包含该采样的数据块
+  的时刻；以收到第一条 `audio`（整段 WAV）或 `pcm`（流式块）消息为终点。
+  **这个端到端时间包含服务器等待 0.55 秒静音来确认句子结束的时间。**
+- 每个用例先做 1 次预热（不计入），再测 3 次。表中是这些次数的中位数。
+- 网关启动时会在后台预热 ASR、MT，以及 audio.cpp 的整段和流式 TTS；预热请求
+  不计入表中数据。
+- `asr_ms`、`mt_ms` 和 TTS 耗时来自服务器事件。TTS 耗时是完整合成时间；
+  流式模式下，它不代表首音时间。
+- 改造前的数据在 audio.cpp 集成之前采集；改造后的数据在运行
+  audio.cpp 服务时采集。两次使用相同语音、目标语言、音色和发送节奏。
+
+### 用例
+
+语音长度为离线 VAD 测得的语音段长度。
+
+| 用例 | 输入 | 目标 | 音色 | 语音长度 |
+|---|---|---|---|---:|
+| `zh_human_to_en` | 真人普通话 | 英语 | Ryan | 3.14 s |
+| `zh_tts_to_en` | 合成普通话 | 英语 | Ryan | 2.46 s |
+| `en_tts_to_zh` | 合成英语 | 中文 | Vivian | 2.69 s |
+| `fr_tts_to_zh` | 合成法语 | 中文 | Vivian | 2.34 s |
+| `ja_tts_to_en` | 合成日语 | 英语 | Ryan | 2.91 s |
+
+`zh_human_to_en` 来自 `samples/zh_test.mp3`，其余输入由本地 Qwen3-TTS 生成。
+
+## 分用例结果
+
+下表均为端到端首音时间的中位数。
+
+| 用例 | 改造前 | 改造后 | 降低 |
+|---|---:|---:|---:|
+| `zh_human_to_en` | 3159.2 ms | 929.0 ms | 70.6% |
+| `zh_tts_to_en` | 2548.0 ms | 809.2 ms | 68.2% |
+| `en_tts_to_zh` | 2530.5 ms | 786.5 ms | 68.9% |
+| `fr_tts_to_zh` | 2405.9 ms | 829.8 ms | 65.5% |
+| `ja_tts_to_en` | 3326.5 ms | 874.7 ms | 73.7% |
+
+## 组件耗时
+
+所有轮次的中位数：
+
+| 指标 | 改造前 | 改造后 |
+|---|---:|---:|
+| 端到端首音（含 0.55 s VAD） | 2574.7 ms | 829.8 ms |
+| 服务器处理总计（不含 VAD） | 2052.9 ms | 989.4 ms |
+| ASR | 180.9 ms | 172.8 ms |
+| Hy-MT2 | 138.7 ms | 140.5 ms |
+| TTS 完整合成 | 1781.4 ms | 668.3 ms |
+
+audio.cpp 服务报告的 `ttft_ms` 在预热后通常为 17–27 ms；刚重启服务后的第一次
+请求约 118 ms。页面条目中的「首音」显示的是这个 audio.cpp TTS 首音指标，不是
+包含 VAD / ASR / MT 的端到端时间。「总计」是服务器处理时间，不包含 VAD 的
+0.55 秒等待。
+
+## 浏览器端验证
+
+- 流式音频通过 Web Audio 的 `MediaStreamAudioDestinationNode` 接到一个隐藏
+  `<audio>`，再对该元素调用 `setSinkId`，因此仍然输出到页面中选择的耳机。
+- 在 Chrome 中用真实鼠标点击「开始同传」、默认自动播放策略下验证：流式路径
+  会进入 `tts_mode=stream`，Web Audio 处于 running，音频调度正常，所选
+  `setSinkId` 生效，控制台无错误。
+- 停止播放、继续下一段会话、关闭 audio.cpp 服务后的 Python 整段合成回退、
+  以及 audio.cpp 恢复后的流式播放，均单独验证过。
+- 9 个音色和 10 个目标语言的 `/api/preview` 都验证过会走 audio.cpp 并返回
+  WAV；audio.cpp 不可用时回退到 Python TTS。
+
+浏览器实际出声还会增加少量 Web Audio 调度、音频元素和设备缓冲延迟；上面的
+端到端数字是 WebSocket 客户端测量值，不是声学延迟测量。
+
+## 后续可选项
+
+- VAD 的 550 ms 现在是最大固定等待。降低到 350–400 ms 可再省 0.15–0.2 秒，
+  但更容易把自然停顿切成两段，需要和断句质量一起评估。
+- ASR（约 0.13–0.21 秒）和 MT（约 0.11–0.24 秒）目前仍是整段完成后才进入
+  下一环节。audio.cpp 的 ASR 可以运行，但单次 CLI 试跑约 0.22 秒，未明显
+  优于现有 Python ASR，因此本次没有替换 ASR。
+- 当前仍然是“句子级”同传：字幕在整段识别、翻译完成后出现；流式化的是 TTS
+  音频输出。
+- Python TTS 回退路径不参与低延迟表；audio.cpp 不可用时切到 Python 后，首次
+  合成仍可能带 Python 侧的冷启动开销。
+
+## 原始数据与复测
+
+原始测量结果：
+
+- [baseline-python.json](benchmarks/baseline-python.json)
+- [audiocpp-stream.json](benchmarks/audiocpp-stream.json)
+
+复测工具是 [scripts/benchmark_pipeline.py](../scripts/benchmark_pipeline.py)：
+
+```bash
+cd ~/Audio/simul-interpreter
+.venv/bin/python scripts/benchmark_pipeline.py \
+  --cases /path/to/cases.json \
+  --rounds 3 --warmup 1 \
+  --output /tmp/bench-result.json
+```
+
+`cases.json` 是一个 JSON 数组，每项包含 `name`、`audio`（16 kHz 单声道 WAV）、
+`source`、`target` 和 `speaker`。脚本要求每个 WAV 只有一个语音段。

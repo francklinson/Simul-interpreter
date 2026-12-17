@@ -1,29 +1,36 @@
 # 本地同声传译
 
 一个完全在本机运行的实时翻译工具：对着耳机麦克风说话，浏览器显示双语字幕，
-同时把译文用本机 TTS 合成，并播放到你在页面里选择的耳机输出。
+同时把译文用本机 TTS 流式合成，并播放到你在页面里选择的耳机输出。
 
 ```
 耳机麦克风
    │  浏览器采集 16 kHz 单声道 PCM
    ▼
-Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  Qwen3-TTS 0.6B
-   │                                                    │
-   └──────────────── 双语字幕 / 网页 ───────────────────┘
-                                                        ▼
-                                                   耳机输出
+Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  audio.cpp Qwen3-TTS（流式）
+   │                                                      │
+   └────────────── 双语字幕 / 网页 ───────────────────────┘
+                                                          ▼
+                                                     耳机输出
 ```
 
-模型权重下载完成后，推理不访问网络。两个服务都只监听 `127.0.0.1`。
+当前 TTS 主路径使用 C++ 框架 **audio.cpp** 的流式 PCM；Python Qwen3-TTS 保留为
+回退。模型权重下载完成后，推理不访问网络。三个服务都只监听 `127.0.0.1`。
 
 ## 当前状态
 
-- 已安装并启动两个用户级 systemd 服务：
-  - `simul-interpreter.service`：网页、Qwen3-ASR、Qwen3-TTS，端口 `8765`
+- 已安装并启动三个用户级 systemd 服务：
+  - `simul-interpreter.service`：网页、Qwen3-ASR、Python Qwen3-TTS（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译，端口 `8002`
+  - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 流式服务，端口 `8093`
 - 首页：<http://127.0.0.1:8765>
-- 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；服务在 GPU 上运行
+- 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；三个服务在 GPU 上运行，常驻
+  显存合计约 11 GB
 - 音频输出设备由浏览器选择，不影响系统其他程序
+- 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.83 秒**（P90 约
+  0.93 秒），详见 [docs/performance.md](docs/performance.md)
+- 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
+  时的冷启动等待
 
 ## 使用
 
@@ -36,7 +43,8 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  Qwen3-
    - 这台机器上同时存在 USB Audio、GA102 HDMI、xiaodu 三个输出，请按耳机实际连接选择。
    - 点「试听」可以立即验证目标语言音色和所选输出。
 4. 选择源语言、目标语言和合成音色。默认「自动识别」即可。
-5. 点「开始同传」。说话时停顿约 0.55 秒，系统就会把这一段识别、翻译并合成语音。
+5. 点「开始同传」。说话时停顿约 0.55 秒，系统就会把这一段识别、翻译，并在翻译
+   完成后立即开始流式播放译文。
 6. 点「停止同传」会先处理完排在队列里的语音。舞台下方的「停止播放」只停止播放，
    不影响字幕和历史。
 
@@ -46,6 +54,11 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  Qwen3-
 - 默认是「合成语音」开启；关闭后只显示原文和译文，不生成语音。
 - 页面每次开始新会话时会清空上一条会话的字幕；浏览器本地只保存设备和语言选择。
 - 同一时间只允许一个同传会话，避免两个标签页同时占用 GPU 和耳机。
+- 流式 TTS 路径的页面条目会显示「语音 / 识别 / 翻译 / 首音 / 合成 / 总计」。
+  其中「首音」是 audio.cpp TTS 的第一个音频包时间，「总计」是分段后的处理时间，
+  不含 VAD 的 0.55 秒等待；完整定义见 [docs/performance.md](docs/performance.md)。
+- 实时流式播放依赖浏览器的 Web Audio `MediaStream` 输出和 `setSinkId`。浏览器
+  不支持时会自动回退到整段 WAV 播放，功能仍然可用，只是延迟更高。
 
 ## 语言和方言
 
@@ -70,15 +83,24 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  Qwen3-
 
 ## 延迟与质量
 
-本机实测（RTX 3090，一段约 3～4 秒的语音）：
+同一组 5 个用例、相同发送节奏下，从最后一个语音采样到浏览器收到第一块译文音频：
 
-- ASR：约 0.1～0.4 秒
-- Hy-MT2 翻译：约 0.1～0.4 秒
-- Qwen3-TTS 合成：约 1.4～2.8 秒
-- 从说完到第一段译文语音开始播放：通常约 2～4 秒（包含 VAD 的 0.55 秒停顿等待）
+| 路径 | 中位数 | P90 |
+|---|---:|---:|
+| 改造前：Python Qwen3-TTS 整段合成后返回 WAV | 2574.7 ms | 3326.5 ms |
+| 改造后：audio.cpp Qwen3-TTS 流式 PCM | 829.8 ms | 929.0 ms |
 
-这是“短句级”准实时同传，不是逐字流式语音翻译：当前版本等一段话说完后才翻译并
-开始播报，字幕也是成段出现。优点是翻译和语音稳定，代价是会有句间延迟。
+端到端时间包含 VAD 的 0.55 秒静音确认等待。改造后，ASR 约 0.13～0.21 秒，
+Hy-MT2 约 0.11～0.24 秒，audio.cpp TTS 首音在预热后通常约 17～27 毫秒，整段
+TTS 合成约 0.59～0.76 秒。改造前 TTS 整段合成约 1.56～2.46 秒，是主要瓶颈。
+
+如果 audio.cpp 服务不可用，网关会自动回退到 Python Qwen3-TTS，整段合成后再播放；
+功能不受影响，但从说完到第一段语音会回到约 2.4～3.3 秒。详细方法和原始数据见
+[docs/performance.md](docs/performance.md)。
+
+这是“短句级”准实时同传，不是逐字流式语音翻译：当前版本等一段话说完后才识别、
+翻译并在字幕中成段出现；流式化的是 **TTS 音频输出**。优点是翻译和语音稳定，代价
+是句间仍有 VAD 和整段识别/翻译的延迟。
 
 ## 工程结构
 
@@ -86,26 +108,39 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  Qwen3-
 simul-interpreter/
 ├── app/
 │   ├── main.py            FastAPI 网关、WebSocket、静态页面
-│   ├── session.py         单个音频会话：VAD → ASR → MT → TTS
-│   ├── engine.py          Qwen3-ASR / Qwen3-TTS 封装
+│   ├── session.py         单个音频会话：VAD → ASR → MT → TTS（支持流式 audio.cpp）
+│   ├── engine.py          Qwen3-ASR / Python Qwen3-TTS 封装（回退使用）
 │   ├── mt_server.py       Hy-MT2 独立翻译服务
 │   ├── vad.py             Silero 流式 VAD 分段
 │   ├── languages.py       语言、音色、方言数据
 │   └── static/            本地网页（原生 HTML/CSS/JS，无外部 CDN）
+├── config/
+│   └── audiocpp-server.json  audio.cpp TTS 服务配置
+├── docs/
+│   ├── performance.md     实时性能实测方法与结果
+│   └── benchmarks/        原始测量 JSON
 ├── models/                下载的本地模型权重
 ├── scripts/
 │   ├── download_models.py 从 ModelScope 下载模型
 │   ├── install_envs.sh    重建两个虚拟环境
 │   ├── install_services.sh 安装并启动 systemd 用户服务
 │   ├── stop_services.sh   停止并禁用服务
+│   ├── benchmark_pipeline.py  WebSocket 实时性能基准
 │   └── ws_client.py       不经过浏览器的音频文件测试客户端
-├── systemd/               两个 systemd 用户服务模板
+├── systemd/               三个 systemd 用户服务模板
 └── README.md
 ```
 
-为什么有两个服务：Qwen3-ASR / Qwen3-TTS 需要 `transformers==4.57.x`，Hy-MT2
-需要 `transformers>=5.6`。把它们拆成两个进程可以各自使用合适的版本，也能让
-翻译模型和语音模型同时常驻显存。
+为什么有三个进程：
+
+- Qwen3-ASR 和 Python Qwen3-TTS 需要 `transformers==4.57.x`，Hy-MT2 需要
+  `transformers>=5.6`，所以网关和 MT 分开。
+- TTS 又拆出一个独立的 C++ audio.cpp 服务，通过 CUDA 直接流式生成 PCM；Python
+  Qwen3-TTS 保留为回退，因此三条链路不会互相阻塞，也不依赖 Python 的
+  音频生成速度。audio.cpp 使用同一组本地 Qwen3-TTS 权重，不需要 GGUF。
+
+外部目录 `~/Audio/audio.cpp` 是单独克隆的第三方仓库，不在本仓库的版本控制中；
+本项目的配置和 systemd 单元引用它的构建产物。
 
 ## 服务管理
 
@@ -113,14 +148,21 @@ simul-interpreter/
 cd ~/Audio/simul-interpreter
 
 # 状态
-systemctl --user status simul-interpreter.service simul-interpreter-mt.service
+systemctl --user status \
+  simul-interpreter.service \
+  simul-interpreter-mt.service \
+  simul-interpreter-audiocpp.service
 
 # 日志
-journalctl --user -u simul-interpreter.service -u simul-interpreter-mt.service -f
+journalctl --user \
+  -u simul-interpreter.service \
+  -u simul-interpreter-mt.service \
+  -u simul-interpreter-audiocpp.service -f
 
 # 健康检查
 curl http://127.0.0.1:8765/api/health
 curl http://127.0.0.1:8002/health
+curl http://127.0.0.1:8093/health
 
 # 停止
 ./scripts/stop_services.sh
@@ -128,6 +170,10 @@ curl http://127.0.0.1:8002/health
 # 重新安装/重启
 ./scripts/install_services.sh
 ```
+
+主服务会在每次会话开始时检查 audio.cpp 服务；如果它不可用，该会话回退到
+Python Qwen3-TTS。audio.cpp 如果在一次会话中途退出，当前正在进行的流式合成会
+报错；只要它仍不可用，下一次会话会继续回退，恢复服务后新会话会自动回到流式路径。
 
 服务是用户级的，登录后自动启动。如果要在未登录时也运行，可自行开启
 `loginctl enable-linger`。服务里设置了 `HF_HUB_OFFLINE=1`，运行期不会尝试联网。
@@ -145,6 +191,32 @@ python3 scripts/download_models.py all
 `install_envs.sh` 会复用系统 Python 中已有的 CUDA PyTorch 和音频依赖（两个 venv
 都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。
 
+### audio.cpp（可选，低延迟 TTS）
+
+audio.cpp 不在本仓库内。本次构建位于 `~/Audio/audio.cpp`，提交 `11937ed`，TTS
+服务直接加载现有的 safetensors 权重，不需要 GGUF。构建需要 GCC 13、CMake 4.x、
+Ninja 和 CUDA 12.8；本次在 RTX 3090（`sm_86`）上构建：
+
+```bash
+cd ~/Audio/audio.cpp
+cmake -S . -B build/cuda-rel -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DENGINE_ENABLE_CUDA=ON \
+  -DCMAKE_CUDA_ARCHITECTURES=86 \
+  -DCUDAToolkit_ROOT=/usr/local/cuda-12.8 \
+  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.8/bin/nvcc \
+  -DCMAKE_C_COMPILER=/usr/bin/gcc-13 -DCMAKE_CXX_COMPILER=/usr/bin/g++-13 \
+  -DCMAKE_CUDA_HOST_COMPILER=/usr/bin/g++-13 \
+  -DAUDIOCPP_MODEL_SET=custom -DAUDIOCPP_MODELS=qwen3_asr,qwen3_tts \
+  -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DENGINE_BUILD_TESTS=OFF -DENGINE_BUILD_EXAMPLES=OFF
+cmake --build build/cuda-rel --target audiocpp_server -j"$(nproc)"
+```
+
+如果显卡架构不是 `sm_86`，请调整 `CMAKE_CUDA_ARCHITECTURES`。`config/audiocpp-server.json`
+里指向模型目录和端口。本项目只启用其中的 TTS 模型；ASR 仍由 Python 网关运行。
+如果不需要低延迟 TTS，可以不构建或停止 audio.cpp（长期关闭可用
+`systemctl --user disable --now simul-interpreter-audiocpp.service`），网关会回退到
+Python Qwen3-TTS。
+
 模型约占用 8 GB 磁盘：
 
 - `Qwen/Qwen3-ASR-0.6B`：约 1.8 GB
@@ -153,7 +225,8 @@ python3 scripts/download_models.py all
 
 可选替换：通过环境变量 `SIMUL_ASR_MODEL` / `SIMUL_TTS_MODEL` 指向 1.7B 的本地
 权重目录可以换用更大的模型，但需要自己下载，且延迟/显存占用会增加。当前
-`SIMUL_ASR_MODEL` 默认指向 `models/Qwen3-ASR-0.6B`。
+`SIMUL_ASR_MODEL` 默认指向 `models/Qwen3-ASR-0.6B`。audio.cpp 的模型路径在
+`config/audiocpp-server.json` 里单独配置，不跟随 `SIMUL_TTS_MODEL`。
 
 ## 不使用浏览器的测试
 
@@ -164,14 +237,20 @@ cd ~/Audio/simul-interpreter
 ```
 
 它会连接运行中的 WebSocket 服务，打印原文和译文，并把合成语音保存到
-`tests_output/`。输出设备仍然是浏览器负责的部分；这个客户端只验证
+`tests_output/`。输出设备仍然是浏览器负责的部分；这个客户端不请求流式音频，
+因此会走整段 WAV 路径（audio.cpp 可用时用 audio.cpp，否则 Python），用于验证
 VAD → ASR → MT → TTS 链路。
+
+实时性能基准使用 `scripts/benchmark_pipeline.py`；它会请求流式音频，并记录从
+语音结束到第一块音频的时间以及 ASR / MT / TTS 分段耗时。测试方法和复测命令见
+[docs/performance.md](docs/performance.md)。
 
 ## 模型来源
 
 - [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR)（Apache-2.0）
 - [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)（Apache-2.0）
 - [Tencent Hunyuan Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2)（模型卡标注 Apache-2.0）
+- [audio.cpp](https://github.com/0xShug0/audio.cpp)（Apache-2.0）
 - [Silero VAD](https://github.com/snakers4/silero-vad)
 
 Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言变体，均来自
@@ -180,11 +259,17 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 ## 已知限制
 
 - 单会话、单人说话；不支持说话人分离和多人重叠语音。
-- 句子级同传，没有逐字流式字幕，也没有边识别边增量翻译。
+- 句子级同传，没有逐字流式字幕，也没有边识别边增量翻译；流式的是 TTS 音频。
 - 目标语言只有 10 种，因为受本机 TTS 模型能力限制。
 - 方言识别不等于方言翻译和方言语音合成；非粤语方言通常先转成普通话文本再翻译。
 - TTS 的 9 个音色母语分别是中文、英语、日语和韩语；法语、德语、西班牙语、意大利语、
   葡萄牙语和俄语使用可跨语言音色，可能带口音。
-- 浏览器必须支持 16 kHz `AudioContext` 和 `AudioWorklet`。不支持独立输出设备
-  选择（`HTMLMediaElement.setSinkId`）的浏览器只能使用系统默认输出。
+- 浏览器必须支持 16 kHz `AudioContext` 和 `AudioWorklet`。不支持 `setSinkId` 的
+  浏览器只能使用系统默认输出；不支持 Web Audio `MediaStream` 输出的浏览器会回退到
+  整段 WAV 播放。
+- 低延迟依赖外部 `audio.cpp` 服务的构建产物；如果它缺失或异常，会自动回退到较慢的
+  Python Qwen3-TTS。
+- 为了保留回退路径，Python Qwen3-TTS 和 audio.cpp TTS 会同时加载同一组权重，
+  显存占用高于只运行一条 TTS 路径。
+- 每段语音输入最多约 5.5 秒，超过会强制切段；这会影响长句的翻译完整性。
 - 这不是面向公网的多人服务；默认只绑定本机回环地址。

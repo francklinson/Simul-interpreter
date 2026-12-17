@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
 import httpx
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Response, WebSocket
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -38,6 +39,12 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MT_URL = os.environ.get("SIMUL_MT_URL", "http://127.0.0.1:8002").rstrip("/")
 VOICE_IDS = {voice["id"] for voice in VOICES}
+TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
+AUDIOCPP_URL = os.environ.get(
+    "SIMUL_AUDIOCPP_URL", "http://127.0.0.1:8093"
+).rstrip("/")
+AUDIOCPP_MODEL = os.environ.get("SIMUL_AUDIOCPP_MODEL", "qwen3-tts-stream")
+AUDIOCPP_ENABLED = TTS_BACKEND in {"audiocpp", "audio.cpp", "audio_cpp"}
 
 
 async def mt_health(client: httpx.AsyncClient) -> dict[str, Any]:
@@ -49,9 +56,121 @@ async def mt_health(client: httpx.AsyncClient) -> dict[str, Any]:
         return {"ready": False, "error": str(exc)}
 
 
+async def audiocpp_health(client: httpx.AsyncClient | None) -> dict[str, Any]:
+    if client is None:
+        return {"ready": False, "error": "audio.cpp backend is disabled"}
+    try:
+        response = await client.get("/health", timeout=1.5)
+        response.raise_for_status()
+        data = response.json()
+        return {"ready": data.get("status") == "ok", **data}
+    except Exception as exc:  # noqa: BLE001
+        return {"ready": False, "error": str(exc)}
+
+
+async def warmup_audiocpp(client: httpx.AsyncClient, model: str) -> None:
+    """Warm CUDA graphs and catch service-start order issues."""
+    for _ in range(120):
+        health = await audiocpp_health(client)
+        if health.get("ready"):
+            break
+        await asyncio.sleep(1.0)
+    else:
+        log.warning("audio.cpp service did not become ready within 120s")
+        return
+    try:
+        response = await client.post(
+            "/v1/audio/speech",
+            json={
+                "model": model,
+                "input": "你好，这是一次预热。",
+                "voice": "Vivian",
+                "language": "zh",
+            },
+            timeout=120.0,
+        )
+        if response.status_code >= 200 and response.status_code < 300:
+            log.info("audio.cpp TTS warmup completed")
+            streaming_payload = {
+                "model": model,
+                "input": "你好，这是一次预热。",
+                "voice": "Vivian",
+                "language": "zh",
+                "stream": True,
+                "stream_format": "sse",
+                "response_format": "pcm",
+            }
+            async with client.stream(
+                "POST",
+                "/v1/audio/speech",
+                json=streaming_payload,
+                headers={"Accept": "text/event-stream"},
+                timeout=120.0,
+            ) as stream_response:
+                if 200 <= stream_response.status_code < 300:
+                    async for _ in stream_response.aiter_lines():
+                        pass
+                    log.info("audio.cpp streaming TTS warmup completed")
+                else:
+                    body = await stream_response.aread()
+                    log.warning(
+                        "audio.cpp streaming warmup returned HTTP %s: %s",
+                        stream_response.status_code,
+                        body[:300],
+                    )
+        else:
+            log.warning(
+                "audio.cpp TTS warmup returned HTTP %s: %s",
+                response.status_code,
+                response.text[:300],
+            )
+    except Exception:  # noqa: BLE001
+        log.exception("audio.cpp TTS warmup failed")
+
+
+async def warmup_pipeline(engine: AppEngine, mt_client: httpx.AsyncClient) -> None:
+    """Warm the first ASR / MT inference so the first utterance is not slower."""
+    try:
+        await asyncio.to_thread(
+            engine.transcribe,
+            np.zeros(16000, dtype=np.float32),
+            "auto",
+        )
+        log.info("ASR warmup completed")
+    except Exception:  # noqa: BLE001
+        log.exception("ASR warmup failed")
+    for _ in range(120):
+        health = await mt_health(mt_client)
+        if health.get("ready"):
+            break
+        await asyncio.sleep(1.0)
+    else:
+        log.warning("MT service did not become ready within 120s")
+        return
+    try:
+        response = await mt_client.post(
+            "/translate",
+            json={"text": "你好。", "source_lang": "zh", "target_lang": "en"},
+            timeout=120.0,
+        )
+        if 200 <= response.status_code < 300:
+            log.info("MT warmup completed")
+        else:
+            log.warning(
+                "MT warmup returned HTTP %s: %s",
+                response.status_code,
+                response.text[:300],
+            )
+    except Exception:  # noqa: BLE001
+        log.exception("MT warmup failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info("starting local interpreter; loading ASR and TTS...")
+    log.info(
+        "starting local interpreter; backend=%s loading ASR and Python TTS...",
+        TTS_BACKEND,
+    )
     engine = AppEngine()
     await asyncio.to_thread(engine.load)
     app.state.engine = engine
@@ -59,9 +178,34 @@ async def lifespan(app: FastAPI):
         base_url=MT_URL,
         timeout=httpx.Timeout(120.0, connect=3.0),
     )
+    app.state.audiocpp_client = (
+        httpx.AsyncClient(
+            base_url=AUDIOCPP_URL,
+            timeout=httpx.Timeout(120.0, connect=2.0),
+        )
+        if AUDIOCPP_ENABLED
+        else None
+    )
+    app.state.audiocpp_model = AUDIOCPP_MODEL
+    app.state.tts_backend = "audiocpp" if AUDIOCPP_ENABLED else "python"
     app.state.session_gate = asyncio.Lock()
+    warmup_task = (
+        asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
+        if app.state.audiocpp_client is not None
+        else None
+    )
+    pipeline_warmup_task = asyncio.create_task(
+        warmup_pipeline(engine, app.state.mt_client)
+    )
     log.info("gateway ready: %s", engine.info())
     yield
+    for task in (warmup_task, pipeline_warmup_task):
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+    if app.state.audiocpp_client is not None:
+        await app.state.audiocpp_client.aclose()
     await app.state.mt_client.aclose()
 
 
@@ -82,16 +226,20 @@ async def favicon() -> Response:
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
+    audiocpp = await audiocpp_health(app.state.audiocpp_client)
     return {
         "ok": bool(app.state.engine.ready),
         "asr": app.state.engine.info(),
         "mt": mt,
+        "tts_backend": app.state.tts_backend,
+        "audiocpp": audiocpp,
     }
 
 
 @app.get("/api/config")
 async def config() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
+    audiocpp = await audiocpp_health(app.state.audiocpp_client)
     engine = app.state.engine
     return {
         "source_languages": SOURCE_LANGUAGES,
@@ -100,6 +248,8 @@ async def config() -> dict[str, Any]:
         "dialects": DIALECT_NAMES,
         "engine": engine.info(),
         "mt": mt,
+        "tts_backend": app.state.tts_backend,
+        "audiocpp": audiocpp,
         "sample_rate": 16000,
         "limits": {
             "min_speech_ms": 300,
@@ -123,17 +273,47 @@ async def preview(
         speaker = info.default_voice
     if speaker not in VOICE_IDS:
         raise HTTPException(status_code=400, detail=f"未知音色：{speaker}")
+    wav: bytes | None = None
+    backend = "python"
+    if app.state.audiocpp_client is not None:
+        try:
+            response = await app.state.audiocpp_client.post(
+                "/v1/audio/speech",
+                json={
+                    "model": app.state.audiocpp_model,
+                    "input": info.preview_text,
+                    "voice": speaker,
+                    "language": lang,
+                },
+                timeout=120.0,
+            )
+            if response.status_code == 200:
+                wav = response.content
+                backend = "audiocpp"
+            else:
+                log.warning(
+                    "audio.cpp preview failed: HTTP %s %s",
+                    response.status_code,
+                    response.text[:240],
+                )
+        except Exception:  # noqa: BLE001
+            log.warning("audio.cpp preview unavailable; falling back to Python TTS")
     try:
-        wav = await asyncio.to_thread(
-            app.state.engine.synthesize, info.preview_text, lang, speaker
-        )
+        if wav is None:
+            wav = await asyncio.to_thread(
+                app.state.engine.synthesize, info.preview_text, lang, speaker
+            )
+            backend = "python"
     except Exception as exc:  # noqa: BLE001
         log.exception("preview synthesis failed")
         raise HTTPException(status_code=503, detail=f"语音合成失败：{exc}") from exc
     return Response(
         content=wav,
         media_type="audio/wav",
-        headers={"Cache-Control": "no-store"},
+        headers={
+            "Cache-Control": "no-store",
+            "X-Simul-TTS-Backend": backend,
+        },
     )
 
 
@@ -187,22 +367,40 @@ async def stream(websocket: WebSocket) -> None:
             await websocket.close(code=1002)
             return
         tts_enabled = bool(hello.get("tts", True))
+        stream_audio = bool(hello.get("stream_audio", False))
+
+        tts_mode = "python"
+        if tts_enabled and app.state.audiocpp_client is not None:
+            tts_health = await audiocpp_health(app.state.audiocpp_client)
+            if tts_health.get("ready"):
+                tts_mode = "stream" if stream_audio else "audiocpp"
 
         config = StartConfig(
             source_code=source_code,
             target_code=target_code,
             speaker=speaker,
             tts_enabled=tts_enabled,
+            tts_mode=tts_mode,
         )
         session = LiveSession(
             websocket,
             engine,
             app.state.mt_client,
             config,
+            tts_client=(
+                app.state.audiocpp_client if tts_mode != "python" else None
+            ),
+            tts_model=app.state.audiocpp_model if tts_mode != "python" else None,
         )
         log.info(
-            "session start source=%s target=%s voice=%s tts=%s",
-            source_code, target_code, speaker, tts_enabled,
+            "session start source=%s target=%s voice=%s tts=%s tts_mode=%s "
+            "stream_capable=%s",
+            source_code,
+            target_code,
+            speaker,
+            tts_enabled,
+            tts_mode,
+            stream_audio,
         )
         await session.run()
         log.info("session end")

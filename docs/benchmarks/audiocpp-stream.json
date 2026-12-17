@@ -1,0 +1,547 @@
+{
+  "zh_human_to_en": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 929.0,
+      "p90": 934.4,
+      "min": 929.0,
+      "max": 934.4
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 685.9,
+      "p90": 690.8,
+      "min": 685.8,
+      "max": 690.8
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 917.5,
+      "p90": 923.6,
+      "min": 916.0,
+      "max": 923.6
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 172.8,
+      "p90": 176.7,
+      "min": 171.9,
+      "max": 176.7
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 231.8,
+      "p90": 232.9,
+      "min": 230.1,
+      "max": 232.9
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 757.1,
+      "p90": 795.8,
+      "min": 668.3,
+      "max": 795.8
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1160.2,
+      "p90": 1205.6,
+      "min": 1072.3,
+      "max": 1205.6
+    },
+    "rounds": [
+      {
+        "speech_seconds": 3.136,
+        "first_audio_e2e_ms": 929.0,
+        "first_source_e2e_ms": 685.9,
+        "first_translation_e2e_ms": 916.0,
+        "round_wall_ms": 6407.7,
+        "tts_mode": "stream",
+        "asr_ms": 172.8,
+        "speech_ms": 3264.0,
+        "source_text": "今天天气不错，我们一起去公园散步吧。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 230.1,
+        "translation_total_ms": 403.0,
+        "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+        "tts_ms": 757.1,
+        "total_ms": 1160.2
+      },
+      {
+        "speech_seconds": 3.136,
+        "first_audio_e2e_ms": 934.4,
+        "first_source_e2e_ms": 690.8,
+        "first_translation_e2e_ms": 923.6,
+        "round_wall_ms": 6408.7,
+        "tts_mode": "stream",
+        "asr_ms": 176.7,
+        "speech_ms": 3264.0,
+        "source_text": "今天天气不错，我们一起去公园散步吧。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 232.9,
+        "translation_total_ms": 409.8,
+        "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+        "tts_ms": 795.8,
+        "total_ms": 1205.6
+      },
+      {
+        "speech_seconds": 3.136,
+        "first_audio_e2e_ms": 929.0,
+        "first_source_e2e_ms": 685.8,
+        "first_translation_e2e_ms": 917.5,
+        "round_wall_ms": 6408.8,
+        "tts_mode": "stream",
+        "asr_ms": 171.9,
+        "speech_ms": 3264.0,
+        "source_text": "今天天气不错，我们一起去公园散步吧。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 231.8,
+        "translation_total_ms": 403.9,
+        "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+        "tts_ms": 668.3,
+        "total_ms": 1072.3
+      }
+    ],
+    "sample": {
+      "source_text": "今天天气不错，我们一起去公园散步吧。",
+      "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+      "source_language": "中文（普通话 / 方言）"
+    }
+  },
+  "zh_tts_to_en": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 809.2,
+      "p90": 818.8,
+      "min": 807.1,
+      "max": 818.8
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 652.5,
+      "p90": 668.2,
+      "min": 650.2,
+      "max": 668.2
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 794.8,
+      "p90": 807.5,
+      "min": 790.8,
+      "max": 807.5
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 139.1,
+      "p90": 153.5,
+      "min": 137.9,
+      "max": 153.5
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 140.5,
+      "p90": 142.2,
+      "min": 139.3,
+      "max": 142.2
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 710.7,
+      "p90": 736.5,
+      "min": 650.3,
+      "max": 736.5
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 989.4,
+      "p90": 1018.2,
+      "min": 943.5,
+      "max": 1018.2
+    },
+    "rounds": [
+      {
+        "speech_seconds": 2.464,
+        "first_audio_e2e_ms": 807.1,
+        "first_source_e2e_ms": 652.5,
+        "first_translation_e2e_ms": 794.8,
+        "round_wall_ms": 5512.4,
+        "tts_mode": "stream",
+        "asr_ms": 139.1,
+        "speech_ms": 2592.0,
+        "source_text": "您好，耳机音频工作正常。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 142.2,
+        "translation_total_ms": 281.6,
+        "translated_text": "Hello, the headphone audio functions properly.",
+        "tts_ms": 736.5,
+        "total_ms": 1018.2
+      },
+      {
+        "speech_seconds": 2.464,
+        "first_audio_e2e_ms": 809.2,
+        "first_source_e2e_ms": 650.2,
+        "first_translation_e2e_ms": 790.8,
+        "round_wall_ms": 5512.3,
+        "tts_mode": "stream",
+        "asr_ms": 137.9,
+        "speech_ms": 2592.0,
+        "source_text": "您好，耳机音频工作正常。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 140.5,
+        "translation_total_ms": 278.6,
+        "translated_text": "Hello, the headphone audio works properly.",
+        "tts_ms": 710.7,
+        "total_ms": 989.4
+      },
+      {
+        "speech_seconds": 2.464,
+        "first_audio_e2e_ms": 818.8,
+        "first_source_e2e_ms": 668.2,
+        "first_translation_e2e_ms": 807.5,
+        "round_wall_ms": 5513.1,
+        "tts_mode": "stream",
+        "asr_ms": 153.5,
+        "speech_ms": 2592.0,
+        "source_text": "您好，耳机音频工作正常。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 139.3,
+        "translation_total_ms": 293.1,
+        "translated_text": "Hello, the headphone audio works properly.",
+        "tts_ms": 650.3,
+        "total_ms": 943.5
+      }
+    ],
+    "sample": {
+      "source_text": "您好，耳机音频工作正常。",
+      "translated_text": "Hello, the headphone audio works properly.",
+      "source_language": "中文（普通话 / 方言）"
+    }
+  },
+  "en_tts_to_zh": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 786.5,
+      "p90": 788.4,
+      "min": 786.5,
+      "max": 788.4
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 662.3,
+      "p90": 662.7,
+      "min": 662.0,
+      "max": 662.7
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 775.0,
+      "p90": 776.1,
+      "min": 773.9,
+      "max": 776.1
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 149.0,
+      "p90": 149.4,
+      "min": 147.9,
+      "max": 149.4
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 112.6,
+      "p90": 113.3,
+      "min": 111.8,
+      "max": 113.3
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 612.3,
+      "p90": 642.5,
+      "min": 592.3,
+      "max": 642.5
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 872.4,
+      "p90": 904.4,
+      "min": 855.4,
+      "max": 904.4
+    },
+    "rounds": [
+      {
+        "speech_seconds": 2.688,
+        "first_audio_e2e_ms": 786.5,
+        "first_source_e2e_ms": 662.3,
+        "first_translation_e2e_ms": 775.0,
+        "round_wall_ms": 5896.7,
+        "tts_mode": "stream",
+        "asr_ms": 149.0,
+        "speech_ms": 2816.0,
+        "source_text": "Hello. The headset audio is working.",
+        "source_language": "英语",
+        "mt_ms": 112.6,
+        "translation_total_ms": 261.8,
+        "translated_text": "你好。耳机音频可以正常使用。",
+        "tts_ms": 642.5,
+        "total_ms": 904.4
+      },
+      {
+        "speech_seconds": 2.688,
+        "first_audio_e2e_ms": 786.5,
+        "first_source_e2e_ms": 662.0,
+        "first_translation_e2e_ms": 773.9,
+        "round_wall_ms": 5896.9,
+        "tts_mode": "stream",
+        "asr_ms": 147.9,
+        "speech_ms": 2816.0,
+        "source_text": "Hello. The headset audio is working.",
+        "source_language": "英语",
+        "mt_ms": 111.8,
+        "translation_total_ms": 259.9,
+        "translated_text": "你好。耳机音频可以正常使用。",
+        "tts_ms": 612.3,
+        "total_ms": 872.4
+      },
+      {
+        "speech_seconds": 2.688,
+        "first_audio_e2e_ms": 788.4,
+        "first_source_e2e_ms": 662.7,
+        "first_translation_e2e_ms": 776.1,
+        "round_wall_ms": 5897.4,
+        "tts_mode": "stream",
+        "asr_ms": 149.4,
+        "speech_ms": 2816.0,
+        "source_text": "Hello. The headset audio is working.",
+        "source_language": "英语",
+        "mt_ms": 113.3,
+        "translation_total_ms": 263.0,
+        "translated_text": "你好。耳机音频可以正常使用。",
+        "tts_ms": 592.3,
+        "total_ms": 855.4
+      }
+    ],
+    "sample": {
+      "source_text": "Hello. The headset audio is working.",
+      "translated_text": "你好。耳机音频可以正常使用。",
+      "source_language": "英语"
+    }
+  },
+  "fr_tts_to_zh": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 829.8,
+      "p90": 840.4,
+      "min": 829.4,
+      "max": 840.4
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 696.4,
+      "p90": 704.1,
+      "min": 694.5,
+      "max": 704.1
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 818.2,
+      "p90": 828.6,
+      "min": 817.8,
+      "max": 828.6
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 183.1,
+      "p90": 190.5,
+      "min": 182.2,
+      "max": 190.5
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 123.8,
+      "p90": 124.5,
+      "min": 121.4,
+      "max": 124.5
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 588.5,
+      "p90": 600.0,
+      "min": 578.0,
+      "max": 600.0
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 893.2,
+      "p90": 915.3,
+      "min": 884.3,
+      "max": 915.3
+    },
+    "rounds": [
+      {
+        "speech_seconds": 2.336,
+        "first_audio_e2e_ms": 829.8,
+        "first_source_e2e_ms": 694.5,
+        "first_translation_e2e_ms": 818.2,
+        "round_wall_ms": 5512.9,
+        "tts_mode": "stream",
+        "asr_ms": 182.2,
+        "speech_ms": 2464.0,
+        "source_text": "Bonjour, l'audio du casque fonctionne.",
+        "source_language": "法语",
+        "mt_ms": 123.8,
+        "translation_total_ms": 306.2,
+        "translated_text": "你好，耳机的音频功能正常。",
+        "tts_ms": 578.0,
+        "total_ms": 884.3
+      },
+      {
+        "speech_seconds": 2.336,
+        "first_audio_e2e_ms": 840.4,
+        "first_source_e2e_ms": 704.1,
+        "first_translation_e2e_ms": 828.6,
+        "round_wall_ms": 5513.2,
+        "tts_mode": "stream",
+        "asr_ms": 190.5,
+        "speech_ms": 2464.0,
+        "source_text": "Bonjour, l'audio du casque fonctionne.",
+        "source_language": "法语",
+        "mt_ms": 124.5,
+        "translation_total_ms": 315.2,
+        "translated_text": "你好，耳机的音频功能正常。",
+        "tts_ms": 600.0,
+        "total_ms": 915.3
+      },
+      {
+        "speech_seconds": 2.336,
+        "first_audio_e2e_ms": 829.4,
+        "first_source_e2e_ms": 696.4,
+        "first_translation_e2e_ms": 817.8,
+        "round_wall_ms": 5512.5,
+        "tts_mode": "stream",
+        "asr_ms": 183.1,
+        "speech_ms": 2464.0,
+        "source_text": "Bonjour, l'audio du casque fonctionne.",
+        "source_language": "法语",
+        "mt_ms": 121.4,
+        "translation_total_ms": 304.6,
+        "translated_text": "你好，耳机的音频功能正常。",
+        "tts_ms": 588.5,
+        "total_ms": 893.2
+      }
+    ],
+    "sample": {
+      "source_text": "Bonjour, l'audio du casque fonctionne.",
+      "translated_text": "你好，耳机的音频功能正常。",
+      "source_language": "法语"
+    }
+  },
+  "ja_tts_to_en": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 874.7,
+      "p90": 876.5,
+      "min": 871.0,
+      "max": 876.5
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 719.4,
+      "p90": 721.0,
+      "min": 717.5,
+      "max": 721.0
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 863.2,
+      "p90": 865.1,
+      "min": 860.1,
+      "max": 865.1
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 206.9,
+      "p90": 207.6,
+      "min": 205.1,
+      "max": 207.6
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 142.6,
+      "p90": 145.8,
+      "min": 142.3,
+      "max": 145.8
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 759.8,
+      "p90": 1030.6,
+      "min": 715.3,
+      "max": 1030.6
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1107.8,
+      "p90": 1380.9,
+      "min": 1068.2,
+      "max": 1380.9
+    },
+    "rounds": [
+      {
+        "speech_seconds": 2.912,
+        "first_audio_e2e_ms": 874.7,
+        "first_source_e2e_ms": 721.0,
+        "first_translation_e2e_ms": 863.2,
+        "round_wall_ms": 6056.4,
+        "tts_mode": "stream",
+        "asr_ms": 207.6,
+        "speech_ms": 3040.0,
+        "source_text": "こんにちは。ヘッドホンの音声は正常です。",
+        "source_language": "日语",
+        "mt_ms": 142.3,
+        "translation_total_ms": 350.1,
+        "translated_text": "Hello. The audio from the headphones is normal.",
+        "tts_ms": 1030.6,
+        "total_ms": 1380.9
+      },
+      {
+        "speech_seconds": 2.912,
+        "first_audio_e2e_ms": 876.5,
+        "first_source_e2e_ms": 719.4,
+        "first_translation_e2e_ms": 865.1,
+        "round_wall_ms": 6056.7,
+        "tts_mode": "stream",
+        "asr_ms": 206.9,
+        "speech_ms": 3040.0,
+        "source_text": "こんにちは。ヘッドホンの音声は正常です。",
+        "source_language": "日语",
+        "mt_ms": 145.8,
+        "translation_total_ms": 352.8,
+        "translated_text": "Hello. The audio from the headphones is normal.",
+        "tts_ms": 715.3,
+        "total_ms": 1068.2
+      },
+      {
+        "speech_seconds": 2.912,
+        "first_audio_e2e_ms": 871.0,
+        "first_source_e2e_ms": 717.5,
+        "first_translation_e2e_ms": 860.1,
+        "round_wall_ms": 6056.4,
+        "tts_mode": "stream",
+        "asr_ms": 205.1,
+        "speech_ms": 3040.0,
+        "source_text": "こんにちは。ヘッドホンの音声は正常です。",
+        "source_language": "日语",
+        "mt_ms": 142.6,
+        "translation_total_ms": 347.8,
+        "translated_text": "Hello. The audio from the headphones is normal.",
+        "tts_ms": 759.8,
+        "total_ms": 1107.8
+      }
+    ],
+    "sample": {
+      "source_text": "こんにちは。ヘッドホンの音声は正常です。",
+      "translated_text": "Hello. The audio from the headphones is normal.",
+      "source_language": "日语"
+    }
+  }
+}

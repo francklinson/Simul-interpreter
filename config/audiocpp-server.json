@@ -1,0 +1,19 @@
+{
+  "host": "127.0.0.1",
+  "port": 8093,
+  "backend": "cuda",
+  "device": 0,
+  "threads": 4,
+  "lazy_load": false,
+  "ui": false,
+  "models": [
+    {
+      "id": "qwen3-tts-stream",
+      "family": "qwen3_tts",
+      "path": "/home/zhouchenghao/Audio/simul-interpreter/models/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+      "task": "tts",
+      "mode": "streaming",
+      "default_voice_preset": { "voice_id": "Vivian" }
+    }
+  ]
+}

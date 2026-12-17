@@ -1,7 +1,7 @@
 [Unit]
 Description=Local simultaneous interpreter - ASR/TTS gateway
 Wants=network.target simul-interpreter-mt.service
-After=network.target simul-interpreter-mt.service
+After=network.target simul-interpreter-mt.service simul-interpreter-audiocpp.service
 
 [Service]
 Type=simple
@@ -12,6 +12,9 @@ Environment=TRANSFORMERS_VERBOSITY=error
 Environment=SIMUL_HOST=127.0.0.1
 Environment=SIMUL_PORT=8765
 Environment=SIMUL_MT_URL=http://127.0.0.1:8002
+Environment=SIMUL_TTS_BACKEND=audiocpp
+Environment=SIMUL_AUDIOCPP_URL=http://127.0.0.1:8093
+Environment=SIMUL_AUDIOCPP_MODEL=qwen3-tts-stream
 ExecStart=%h/Audio/simul-interpreter/.venv/bin/python -m app.main
 Restart=on-failure
 RestartSec=4

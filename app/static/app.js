@@ -72,6 +72,11 @@ const state = {
   bootErrorNotified: false,
   bannerKind: null,
   stopTimer: null,
+  streamPlayer: null,
+  streamActiveIds: new Set(),
+  streamMutedIds: new Set(),
+  streamAudioReady: false,
+  ttsMode: "python",
 };
 
 /* ------------------------------------------------------------------ */
@@ -171,15 +176,20 @@ function updateMicState() {
 function updatePlaybackUi() {
   const hasQueue = !!(state.currentAudio || state.audioQueue.length);
   const hasPreview = !!state.currentPreview;
+  const hasStream = !!(
+    state.streamPlayer && state.streamPlayer.schedule.length
+  );
   const count = state.audioQueue.length + (state.currentAudio ? 1 : 0);
-  els.stopPlaybackBtn.disabled = !(hasQueue || hasPreview);
-  els.playbackPill.hidden = count === 0 && !hasPreview;
+  els.stopPlaybackBtn.disabled = !(hasQueue || hasPreview || hasStream);
+  els.playbackPill.hidden = count === 0 && !hasPreview && !hasStream;
   if (state.currentAudio) {
     els.playbackText.textContent = state.audioQueue.length
       ? `播放译文 · 队列 ${state.audioQueue.length}`
       : "正在播放译文";
   } else if (state.audioQueue.length) {
     els.playbackText.textContent = `准备播放 · ${state.audioQueue.length} 段`;
+  } else if (hasStream) {
+    els.playbackText.textContent = "正在播放译文";
   } else if (hasPreview) {
     els.playbackText.textContent = "试听中";
   } else {
@@ -620,6 +630,7 @@ function updateMeta(rec) {
   if (m.speech_ms) parts.push(["语音", formatMs(m.speech_ms)]);
   if (m.asr_ms != null) parts.push(["识别", formatMs(m.asr_ms)]);
   if (m.mt_ms) parts.push(["翻译", formatMs(m.mt_ms)]);
+  if (m.ttft_ms) parts.push(["首音", formatMs(m.ttft_ms)]);
   if (m.tts_ms) parts.push(["合成", formatMs(m.tts_ms)]);
   if (m.total_ms) parts.push(["总计", formatMs(m.total_ms)]);
   rec.metaRow.replaceChildren();
@@ -669,21 +680,44 @@ function clearSpeaking() {
 /* Audio playback (TTS output)                                         */
 /* ------------------------------------------------------------------ */
 
-function base64ToBlob(base64, mime) {
+function base64ToBytes(base64) {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return new Blob([bytes], { type: mime || "audio/wav" });
+  return bytes;
 }
 
-async function applyOutputDevice(audioEl) {
+function base64ToBlob(base64, mime) {
+  return new Blob([base64ToBytes(base64)], { type: mime || "audio/wav" });
+}
+
+async function applyOutputDevice(audioEl, resetIfDefault = false) {
   if (!state.supportsSinkId) return;
-  const sinkId = els.outputSelect.value;
-  if (!sinkId || sinkId === "default") return;
+  const selection = els.outputSelect.value;
+  const current =
+    typeof audioEl.sinkId === "string" ? audioEl.sinkId : "";
+  if (!selection || selection === "default") {
+    if (!resetIfDefault) return;
+    if (current === "" || current === "default") return;
+    try {
+      await audioEl.setSinkId("");
+    } catch (err) {
+      console.error("setSinkId reset failed", err);
+      if (!state.sinkWarned) {
+        state.sinkWarned = true;
+        showBanner(
+          "无法切回系统默认输出，请检查耳机设备连接。",
+          "sink"
+        );
+      }
+    }
+    return;
+  }
+  if (current === selection) return;
   try {
-    await audioEl.setSinkId(sinkId);
+    await audioEl.setSinkId(selection);
   } catch (err) {
     console.error("setSinkId failed", err);
     if (!state.sinkWarned) {
@@ -772,6 +806,147 @@ function enqueueAudio(message) {
   }
 }
 
+async function prepareStreamPlayer() {
+  let sp = state.streamPlayer;
+  if (!sp) {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) throw new Error("当前浏览器不支持 AudioContext");
+    const ctx = new Context({ latencyHint: "interactive" });
+    if (typeof ctx.createMediaStreamDestination !== "function") {
+      await ctx.close().catch(() => {});
+      throw new Error("当前浏览器不支持流式音频输出");
+    }
+    const dest = ctx.createMediaStreamDestination();
+    const el = document.createElement("audio");
+    el.srcObject = dest.stream;
+    el.autoplay = true;
+    el.playsInline = true;
+    el.setAttribute("aria-hidden", "true");
+    el.style.display = "none";
+    document.body.append(el);
+    sp = { ctx, dest, el, nextTime: 0, schedule: [], timer: null };
+    state.streamPlayer = sp;
+  }
+  if (sp.ctx.state === "suspended") await sp.ctx.resume();
+  await applyOutputDevice(sp.el, true);
+  if (sp.el.paused) await sp.el.play();
+  return sp;
+}
+
+function stopStreamPlayback({ mute = false } = {}) {
+  if (mute) {
+    for (const id of state.streamActiveIds) state.streamMutedIds.add(id);
+  }
+  const sp = state.streamPlayer;
+  if (!sp) {
+    updatePlaybackUi();
+    return;
+  }
+  for (const entry of sp.schedule) {
+    try {
+      entry.source.stop();
+    } catch {
+      /* already ended */
+    }
+  }
+  sp.schedule = [];
+  sp.nextTime = sp.ctx.currentTime;
+  if (sp.timer) {
+    clearInterval(sp.timer);
+    sp.timer = null;
+  }
+  if (!state.currentAudio) clearSpeaking();
+  updatePlaybackUi();
+}
+
+async function suspendStreamPlayer() {
+  const sp = state.streamPlayer;
+  if (!sp) return;
+  stopStreamPlayback();
+  try {
+    if (!sp.el.paused) sp.el.pause();
+    if (sp.ctx.state === "running") await sp.ctx.suspend();
+  } catch (err) {
+    console.warn("suspend stream player failed", err);
+  }
+}
+
+function updateStreamPlayback() {
+  const sp = state.streamPlayer;
+  if (!sp) return;
+  const now = sp.ctx.currentTime;
+  if (sp.schedule.length) {
+    sp.schedule = sp.schedule.filter((entry) => entry.end > now - 0.15);
+  }
+  let activeId = null;
+  for (const entry of sp.schedule) {
+    if (entry.start <= now && now < entry.end) {
+      activeId = entry.id;
+      break;
+    }
+  }
+  if (!state.currentAudio) {
+    if (activeId !== null) markSpeaking(activeId);
+    else clearSpeaking();
+  }
+  if (!sp.schedule.length && sp.timer) {
+    clearInterval(sp.timer);
+    sp.timer = null;
+    if (!state.currentAudio) clearSpeaking();
+  }
+  updatePlaybackUi();
+}
+
+function scheduleStreamChunk(message) {
+  const sp = state.streamPlayer;
+  if (!sp || !message.data || state.streamMutedIds.has(message.id)) return;
+  let bytes;
+  try {
+    bytes = base64ToBytes(message.data);
+  } catch (err) {
+    console.error("PCM decode failed", err);
+    return;
+  }
+  const sampleCount = Math.floor(bytes.byteLength / 2);
+  if (!sampleCount) return;
+  const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, sampleCount);
+  const samples = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i += 1) {
+    samples[i] = pcm[i] / 32768;
+  }
+  const sampleRate = Number(message.sample_rate) || 24000;
+  let buffer;
+  try {
+    buffer = sp.ctx.createBuffer(1, sampleCount, sampleRate);
+    buffer.copyToChannel(samples, 0);
+  } catch (err) {
+    console.error("PCM buffer creation failed", err);
+    return;
+  }
+  if (sp.ctx.state === "suspended") {
+    sp.ctx.resume().catch(() => {});
+  }
+  const now = sp.ctx.currentTime;
+  const start = Math.max(sp.nextTime, now + 0.03);
+  const source = sp.ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(sp.dest);
+  source.start(start);
+  sp.nextTime = start + buffer.duration;
+  sp.schedule.push({
+    id: message.id,
+    start,
+    end: sp.nextTime,
+    source,
+  });
+  const entry = state.entries.get(message.id);
+  if (entry) entry.audioFlag.hidden = false;
+  if (!sp.timer) {
+    sp.timer = setInterval(updateStreamPlayback, 100);
+  }
+  updateStreamPlayback();
+}
+
 function stopAudioQueue() {
   state.audioEpoch += 1;
   if (state.currentAudio) {
@@ -810,6 +985,7 @@ function stopPreview() {
 
 function stopAllPlayback() {
   stopAudioQueue();
+  stopStreamPlayback({ mute: true });
   stopPreview();
   refreshUi();
 }
@@ -1057,6 +1233,7 @@ function openSession() {
           target_lang: els.targetSelect.value,
           speaker: els.voiceSelect.value,
           tts: els.ttsToggle.checked,
+          stream_audio: state.streamAudioReady && els.ttsToggle.checked,
         })
       );
     };
@@ -1072,6 +1249,7 @@ function openSession() {
         if (message.type === "ready") {
           settled = true;
           clearTimeout(timer);
+          state.ttsMode = message.tts_mode || "python";
           resolve(ws);
           return;
         }
@@ -1156,6 +1334,28 @@ function handleMessage(message) {
       enqueueAudio(message);
       break;
     }
+    case "tts_start": {
+      const rec = ensureEntry(message.id);
+      rec.audioFlag.hidden = false;
+      state.streamActiveIds.add(message.id);
+      state.streamMutedIds.delete(message.id);
+      break;
+    }
+    case "pcm": {
+      scheduleStreamChunk(message);
+      break;
+    }
+    case "tts_end": {
+      const rec = ensureEntry(message.id);
+      rec.metrics.tts_ms = message.tts_ms;
+      rec.metrics.total_ms = message.total_ms;
+      rec.metrics.ttft_ms = message.ttft_ms;
+      updateMeta(rec);
+      state.streamActiveIds.delete(message.id);
+      state.streamMutedIds.delete(message.id);
+      updateStreamPlayback();
+      break;
+    }
     case "error":
       handlePipelineError(message);
       break;
@@ -1216,8 +1416,25 @@ async function startSession() {
   }
   hideBanner();
   stopAllPlayback();
+  state.streamMutedIds.clear();
+  state.streamActiveIds.clear();
+  state.streamAudioReady = false;
   state.phase = "starting";
   state.vadActive = false;
+  setStageStatus("正在准备音频输出…");
+  refreshUi();
+
+  if (els.ttsToggle.checked) {
+    try {
+      await prepareStreamPlayer();
+      state.streamAudioReady = true;
+    } catch (err) {
+      console.warn(
+        "streaming audio unavailable; using full-segment synthesis",
+        err
+      );
+    }
+  }
   setStageStatus("正在请求麦克风权限…");
   refreshUi();
 
@@ -1233,6 +1450,12 @@ async function startSession() {
     const ws = await openSession();
     if (state.ws !== ws || ws.readyState !== WebSocket.OPEN) {
       throw new Error("本地服务连接已断开。");
+    }
+    if (state.ttsMode === "stream" && !state.streamAudioReady) {
+      throw new Error("浏览器未能初始化实时音频流。");
+    }
+    if (state.ttsMode !== "stream" && state.streamAudioReady) {
+      await suspendStreamPlayer();
     }
     setStageStatus("正在启动音频采集…");
     resetTranscript();
@@ -1269,6 +1492,7 @@ function cleanupFailedStart() {
   state.vadActive = false;
   state.phase = "idle";
   refreshUi();
+  void suspendStreamPlayer();
 }
 
 async function stopSession() {

@@ -29,6 +29,9 @@ class StartConfig:
     target_code: str
     speaker: str
     tts_enabled: bool
+    # "python" (full WAV fallback), "audiocpp" (audio.cpp full WAV), or
+    # "stream" (audio.cpp SSE PCM streaming to the browser).
+    tts_mode: str = "python"
 
 
 @dataclass
@@ -45,11 +48,15 @@ class LiveSession:
         engine: AppEngine,
         mt_client: httpx.AsyncClient,
         config: StartConfig,
+        tts_client: httpx.AsyncClient | None = None,
+        tts_model: str | None = None,
     ) -> None:
         self.ws = websocket
         self.engine = engine
         self.mt = mt_client
         self.config = config
+        self.tts_client = tts_client
+        self.tts_model = tts_model
         self.vad = StreamingVad()
         self.queue: asyncio.Queue[Segment | None] = asyncio.Queue()
         self._send_lock = asyncio.Lock()
@@ -220,11 +227,58 @@ class LiveSession:
             return
 
         await self._status("synthesizing", "正在合成语音…")
+        if self.config.tts_mode == "stream":
+            await self._tts_stream(item, translation_text, target_code, t0)
+        elif self.config.tts_mode == "audiocpp":
+            await self._tts_audiocpp(item, translation_text, target_code, t0)
+        else:
+            await self._tts_python(item, translation_text, target_code, t0)
+
+    @staticmethod
+    def _error_detail(payload: Any) -> str:
+        if isinstance(payload, (bytes, bytearray)):
+            payload = payload.decode("utf-8", errors="replace")
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except Exception:
+                return payload[:300] or "audio.cpp returned an error"
+        if isinstance(payload, dict):
+            error = payload.get("error")
+            if isinstance(error, dict):
+                return str(error.get("message") or error)
+            if error:
+                return str(error)
+            return str(payload)[:300]
+        return str(payload)[:300]
+
+    def _audiocpp_payload(
+        self, text: str, target_code: str, *, streaming: bool
+    ) -> dict[str, Any]:
+        if self.tts_client is None or not self.tts_model:
+            raise RuntimeError("audio.cpp TTS 未配置")
+        payload: dict[str, Any] = {
+            "model": self.tts_model,
+            "input": text,
+            "voice": self.config.speaker,
+            "language": target_code,
+        }
+        if streaming:
+            payload.update(
+                stream=True,
+                stream_format="sse",
+                response_format="pcm",
+            )
+        return payload
+
+    async def _tts_python(
+        self, item: Segment, text: str, target_code: str, t0: float
+    ) -> None:
         tts_started = time.perf_counter()
         try:
             wav = await asyncio.to_thread(
                 self.engine.synthesize,
-                translation_text,
+                text,
                 target_code,
                 self.config.speaker,
             )
@@ -242,6 +296,145 @@ class LiveSession:
                 "data": base64.b64encode(wav).decode("ascii"),
                 "tts_ms": round(tts_ms, 1),
                 "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "backend": "python",
+            }
+        )
+
+    async def _tts_audiocpp(
+        self, item: Segment, text: str, target_code: str, t0: float
+    ) -> None:
+        if self.tts_client is None:
+            await self._send(
+                {"type": "error", "id": item.id, "message": "audio.cpp TTS 未配置"}
+            )
+            return
+        started = time.perf_counter()
+        try:
+            payload = self._audiocpp_payload(text, target_code, streaming=False)
+            response = await self.tts_client.post(
+                "/v1/audio/speech", json=payload, timeout=120.0
+            )
+            if response.status_code >= 400:
+                raise RuntimeError(self._error_detail(response.text))
+            wav = response.content
+        except Exception as exc:  # noqa: BLE001
+            await self._send(
+                {
+                    "type": "error",
+                    "id": item.id,
+                    "message": f"语音合成失败（audio.cpp）：{exc}",
+                }
+            )
+            return
+        tts_ms = (time.perf_counter() - started) * 1000.0
+        await self._send(
+            {
+                "type": "audio",
+                "id": item.id,
+                "mime": "audio/wav",
+                "data": base64.b64encode(wav).decode("ascii"),
+                "tts_ms": round(tts_ms, 1),
+                "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "backend": "audiocpp",
+            }
+        )
+
+    async def _tts_stream(
+        self, item: Segment, text: str, target_code: str, t0: float
+    ) -> None:
+        if self.tts_client is None:
+            await self._send(
+                {"type": "error", "id": item.id, "message": "audio.cpp TTS 未配置"}
+            )
+            return
+        started = time.perf_counter()
+        await self._send(
+            {
+                "type": "tts_start",
+                "id": item.id,
+                "sample_rate": 24000,
+                "channels": 1,
+                "format": "pcm_s16le",
+                "backend": "audiocpp",
+            }
+        )
+        got_audio = False
+        ttft_ms: float | None = None
+        try:
+            payload = self._audiocpp_payload(text, target_code, streaming=True)
+            async with self.tts_client.stream(
+                "POST",
+                "/v1/audio/speech",
+                json=payload,
+                headers={"Accept": "text/event-stream"},
+                timeout=120.0,
+            ) as response:
+                if response.status_code >= 400:
+                    body = await response.aread()
+                    raise RuntimeError(self._error_detail(body))
+                async for line in response.aiter_lines():
+                    if self._closed:
+                        break
+                    if not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw:
+                        continue
+                    if raw == "[DONE]":
+                        break
+                    try:
+                        event = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    kind = event.get("type")
+                    if kind == "speech.audio.delta":
+                        audio = event.get("audio")
+                        if audio:
+                            got_audio = True
+                            await self._send(
+                                {
+                                    "type": "pcm",
+                                    "id": item.id,
+                                    "data": audio,
+                                    "sample_rate": 24000,
+                                    "channels": 1,
+                                }
+                            )
+                    elif kind in ("error", "speech.error") or "error" in event:
+                        raise RuntimeError(self._error_detail(event))
+                    elif kind == "speech.audio.done":
+                        timing = event.get("timing") or {}
+                        if timing.get("ttft_ms") is not None:
+                            ttft_ms = float(timing["ttft_ms"])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            await self._send(
+                {
+                    "type": "error",
+                    "id": item.id,
+                    "message": f"语音合成失败（audio.cpp）：{exc}",
+                }
+            )
+            return
+        if not got_audio:
+            await self._send(
+                {
+                    "type": "error",
+                    "id": item.id,
+                    "message": "语音合成失败（audio.cpp）：没有返回音频",
+                }
+            )
+            return
+        tts_ms = (time.perf_counter() - started) * 1000.0
+        await self._send(
+            {
+                "type": "tts_end",
+                "id": item.id,
+                "tts_ms": round(tts_ms, 1),
+                "ttft_ms": round(ttft_ms, 1) if ttft_ms is not None else None,
+                "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "backend": "audiocpp",
             }
         )
 
@@ -283,6 +476,7 @@ class LiveSession:
                 "target_lang": self.config.target_code,
                 "speaker": self.config.speaker,
                 "tts": self.config.tts_enabled,
+                "tts_mode": self.config.tts_mode,
             }
         )
         await self._status("listening", "正在聆听…")
