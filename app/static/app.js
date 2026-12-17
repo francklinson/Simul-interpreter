@@ -1,0 +1,1395 @@
+"use strict";
+
+const SETTINGS_KEY = "simul-interpreter-settings-v1";
+const MIC_ICON =
+  '<path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3Z" fill="none" stroke="currentColor" stroke-width="1.9"/>' +
+  '<path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>';
+const STOP_ICON = '<rect x="6" y="6" width="12" height="12" rx="2.4" fill="currentColor"/>';
+
+const els = {
+  banner: document.getElementById("banner"),
+  bannerText: document.getElementById("bannerText"),
+  bannerClose: document.getElementById("bannerClose"),
+  serverPill: document.getElementById("serverPill"),
+  serverPillText: document.getElementById("serverPillText"),
+  stageStatus: document.getElementById("stageStatus"),
+  liveDot: document.getElementById("liveDot"),
+  modeChip: document.getElementById("modeChip"),
+  clearBtn: document.getElementById("clearBtn"),
+  transcriptWrap: document.getElementById("transcriptWrap"),
+  emptyState: document.getElementById("emptyState"),
+  transcript: document.getElementById("transcript"),
+  meterFill: document.getElementById("meterFill"),
+  micState: document.getElementById("micState"),
+  playbackPill: document.getElementById("playbackPill"),
+  playbackText: document.getElementById("playbackText"),
+  micSelect: document.getElementById("micSelect"),
+  outputSelect: document.getElementById("outputSelect"),
+  refreshDevicesBtn: document.getElementById("refreshDevicesBtn"),
+  previewBtn: document.getElementById("previewBtn"),
+  sinkNote: document.getElementById("sinkNote"),
+  sourceSelect: document.getElementById("sourceSelect"),
+  targetSelect: document.getElementById("targetSelect"),
+  voiceSelect: document.getElementById("voiceSelect"),
+  ttsToggle: document.getElementById("ttsToggle"),
+  mtNote: document.getElementById("mtNote"),
+  startBtn: document.getElementById("startBtn"),
+  startBtnText: document.getElementById("startBtnText"),
+  startIcon: document.getElementById("startIcon"),
+  stopPlaybackBtn: document.getElementById("stopPlaybackBtn"),
+};
+
+const state = {
+  config: null,
+  populated: false,
+  phase: "idle",
+  ws: null,
+  micStream: null,
+  audioCtx: null,
+  sourceNode: null,
+  workletNode: null,
+  muteNode: null,
+  vadActive: false,
+  entries: new Map(),
+  audioQueue: [],
+  currentAudio: null,
+  audioEpoch: 0,
+  currentSpeakingId: null,
+  previewBusy: false,
+  currentPreview: null,
+  previewUrl: null,
+  previewToken: 0,
+  supportsSinkId: false,
+  hasDeviceLabels: false,
+  sinkWarned: false,
+  sourceMap: new Map(),
+  targetMap: new Map(),
+  voiceIds: new Set(),
+  saved: null,
+  bootTimer: null,
+  bootInFlight: false,
+  bootFailed: false,
+  bootErrorNotified: false,
+  bannerKind: null,
+  stopTimer: null,
+};
+
+/* ------------------------------------------------------------------ */
+/* Small UI helpers                                                    */
+/* ------------------------------------------------------------------ */
+
+function readSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        source_lang: els.sourceSelect.value,
+        target_lang: els.targetSelect.value,
+        speaker: els.voiceSelect.value,
+        tts: els.ttsToggle.checked,
+        micId: els.micSelect.value,
+        sinkId: els.outputSelect.value,
+      })
+    );
+  } catch {
+    /* localStorage can be disabled; the app still works */
+  }
+}
+
+function modelReady() {
+  return !!(
+    state.config &&
+    state.config.engine &&
+    state.config.engine.ready &&
+    state.config.mt &&
+    state.config.mt.ready
+  );
+}
+
+function setServerPill(kind, text) {
+  els.serverPill.dataset.state = kind;
+  els.serverPillText.textContent = text;
+}
+
+function setStageStatus(text) {
+  els.stageStatus.textContent = text;
+}
+
+function showBanner(message, kind = "general") {
+  els.bannerText.textContent = message;
+  els.banner.hidden = false;
+  state.bannerKind = kind;
+}
+
+function hideBanner() {
+  els.banner.hidden = true;
+  state.bannerKind = null;
+}
+
+function formatLanguage(lang) {
+  if (!lang || !lang.label) return lang ? lang.code : "";
+  if (lang.code === "auto" || !lang.native || lang.label.includes(lang.native)) {
+    return lang.label;
+  }
+  return `${lang.label} · ${lang.native}`;
+}
+
+function formatMs(ms) {
+  if (!Number.isFinite(ms)) return "";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
+}
+
+function updateLiveDot() {
+  const live = state.phase === "active";
+  els.liveDot.classList.toggle("is-live", live);
+  els.liveDot.classList.toggle("is-hot", live && state.vadActive);
+}
+
+function updateMicState() {
+  let text = "未开启";
+  if (state.phase === "starting") {
+    text = state.micStream ? "正在采集" : "等待授权";
+  } else if (state.phase === "active") {
+    text = state.vadActive ? "检测到语音" : "正在采集";
+  } else if (state.phase === "stopping") {
+    text = "已停止";
+  }
+  els.micState.textContent = text;
+}
+
+function updatePlaybackUi() {
+  const hasQueue = !!(state.currentAudio || state.audioQueue.length);
+  const hasPreview = !!state.currentPreview;
+  const count = state.audioQueue.length + (state.currentAudio ? 1 : 0);
+  els.stopPlaybackBtn.disabled = !(hasQueue || hasPreview);
+  els.playbackPill.hidden = count === 0 && !hasPreview;
+  if (state.currentAudio) {
+    els.playbackText.textContent = state.audioQueue.length
+      ? `播放译文 · 队列 ${state.audioQueue.length}`
+      : "正在播放译文";
+  } else if (state.audioQueue.length) {
+    els.playbackText.textContent = `准备播放 · ${state.audioQueue.length} 段`;
+  } else if (hasPreview) {
+    els.playbackText.textContent = "试听中";
+  } else {
+    els.playbackText.textContent = "播放中";
+  }
+}
+
+function updateSinkNote() {
+  if (!state.supportsSinkId) {
+    els.sinkNote.textContent = "当前浏览器只能使用系统默认输出（建议 Chrome / Edge）";
+  } else if (!state.hasDeviceLabels) {
+    els.sinkNote.textContent = "先点“刷新设备”允许麦克风权限，再选择耳机";
+  } else if (els.outputSelect.value === "default") {
+    els.sinkNote.textContent = "当前为系统默认输出；建议改为耳机";
+  } else {
+    els.sinkNote.textContent = "译文将从所选耳机输出";
+  }
+}
+
+function refreshUi() {
+  const phase = state.phase;
+  const ready = modelReady() && !state.bootFailed;
+  const noConfig = !state.populated;
+  const locked = phase !== "idle" || noConfig;
+
+  // Header pill
+  if (phase === "active") {
+    setServerPill("active", "同传中");
+  } else if (phase === "starting" || phase === "stopping") {
+    setServerPill("busy", phase === "starting" ? "启动中" : "收尾中");
+  } else if (state.bootFailed) {
+    setServerPill("error", "连接中断");
+  } else if (ready) {
+    setServerPill("ready", "就绪");
+  } else if (state.config) {
+    setServerPill("busy", "模型加载中");
+  } else {
+    setServerPill("busy", "加载中");
+  }
+
+  // Primary action button
+  els.startBtn.classList.toggle("is-stop", phase === "active");
+  els.startBtn.classList.toggle("is-busy", phase === "starting" || phase === "stopping");
+  if (phase === "idle") {
+    els.startBtn.disabled = !ready;
+    els.startBtnText.textContent = "开始同传";
+    els.startIcon.innerHTML = MIC_ICON;
+  } else if (phase === "active") {
+    els.startBtn.disabled = false;
+    els.startBtnText.textContent = "停止同传";
+    els.startIcon.innerHTML = STOP_ICON;
+  } else if (phase === "starting") {
+    els.startBtn.disabled = true;
+    els.startBtnText.textContent = "正在启动…";
+    els.startIcon.innerHTML = MIC_ICON;
+  } else {
+    els.startBtn.disabled = true;
+    els.startBtnText.textContent = "正在收尾…";
+    els.startIcon.innerHTML = MIC_ICON;
+  }
+
+  // Settings
+  els.sourceSelect.disabled = locked;
+  els.targetSelect.disabled = locked;
+  els.micSelect.disabled = locked;
+  els.outputSelect.disabled = locked || !state.supportsSinkId;
+  els.refreshDevicesBtn.disabled = locked;
+  els.clearBtn.disabled = locked;
+  els.ttsToggle.disabled = locked;
+  els.voiceSelect.disabled = locked || !els.ttsToggle.checked;
+  els.previewBtn.disabled =
+    locked || !els.ttsToggle.checked || state.previewBusy || !ready;
+  els.previewBtn.textContent = state.previewBusy ? "合成中…" : "试听";
+
+  // Mode chip
+  if (phase === "active") {
+    els.modeChip.textContent = "同传中";
+  } else if (phase === "starting") {
+    els.modeChip.textContent = "启动中";
+  } else if (phase === "stopping") {
+    els.modeChip.textContent = "收尾中";
+  } else if (ready) {
+    els.modeChip.textContent = "等待开始";
+  } else if (state.bootFailed) {
+    els.modeChip.textContent = "未连接";
+  } else {
+    els.modeChip.textContent = "加载中";
+  }
+
+  // Idle stage message (active/stopping stages are driven by server events)
+  if (phase === "idle") {
+    if (state.bootFailed) {
+      setStageStatus("无法连接本地服务，正在重试…");
+    } else if (!state.config) {
+      setStageStatus("正在连接本地服务…");
+    } else if (!state.config.engine.ready) {
+      setStageStatus("正在加载本地模型…");
+    } else if (!state.config.mt.ready) {
+      setStageStatus("翻译模型加载中…");
+    } else {
+      setStageStatus("准备就绪");
+    }
+  } else if (phase === "stopping") {
+    setStageStatus("正在处理剩余语音…");
+  }
+
+  updateLiveDot();
+  updateMicState();
+  updateSinkNote();
+
+  // Service notes
+  els.mtNote.classList.remove("is-ready", "is-error");
+  if (ready) {
+    els.mtNote.textContent = "翻译服务已就绪";
+    els.mtNote.classList.add("is-ready");
+  } else if (state.bootFailed) {
+    els.mtNote.textContent = "无法连接本地服务，正在重试…";
+    els.mtNote.classList.add("is-error");
+  } else if (state.config) {
+    els.mtNote.textContent = "翻译模型加载中…";
+  } else {
+    els.mtNote.textContent = "正在连接本地服务…";
+  }
+
+  updatePlaybackUi();
+}
+
+/* ------------------------------------------------------------------ */
+/* Config, language and device setup                                   */
+/* ------------------------------------------------------------------ */
+
+function fillSelect(select, items) {
+  select.replaceChildren();
+  for (const item of items) {
+    const option = document.createElement("option");
+    option.value = item.value;
+    option.textContent = item.label;
+    select.append(option);
+  }
+}
+
+function setSelectValue(select, value) {
+  if ([...select.options].some((option) => option.value === value)) {
+    select.value = value;
+  }
+}
+
+function syncVoiceToTarget() {
+  const target = state.targetMap.get(els.targetSelect.value);
+  if (target && target.default_voice && state.voiceIds.has(target.default_voice)) {
+    els.voiceSelect.value = target.default_voice;
+  }
+}
+
+function applySavedSelections() {
+  const saved = state.saved || {};
+  if (state.sourceMap.has(saved.source_lang)) {
+    els.sourceSelect.value = saved.source_lang;
+  }
+  if (state.targetMap.has(saved.target_lang)) {
+    els.targetSelect.value = saved.target_lang;
+  }
+  if (
+    saved.speaker &&
+    state.voiceIds.has(saved.speaker) &&
+    saved.target_lang === els.targetSelect.value
+  ) {
+    els.voiceSelect.value = saved.speaker;
+  } else {
+    syncVoiceToTarget();
+  }
+  els.ttsToggle.checked = saved.tts !== false;
+}
+
+function populateConfig(config) {
+  state.sourceMap = new Map(config.source_languages.map((l) => [l.code, l]));
+  state.targetMap = new Map(config.target_languages.map((l) => [l.code, l]));
+  state.voiceIds = new Set(config.voices.map((v) => v.id));
+
+  fillSelect(
+    els.sourceSelect,
+    config.source_languages.map((lang) => ({
+      value: lang.code,
+      label: formatLanguage(lang),
+    }))
+  );
+  fillSelect(
+    els.targetSelect,
+    config.target_languages.map((lang) => ({
+      value: lang.code,
+      label: formatLanguage(lang),
+    }))
+  );
+  fillSelect(
+    els.voiceSelect,
+    config.voices.map((voice) => ({ value: voice.id, label: voice.label }))
+  );
+
+  els.sourceSelect.value = state.sourceMap.has("auto")
+    ? "auto"
+    : config.source_languages[0].code;
+  setSelectValue(
+    els.targetSelect,
+    state.targetMap.has("en") ? "en" : config.target_languages[0].code
+  );
+  syncVoiceToTarget();
+  els.ttsToggle.checked = true;
+}
+
+function populateDeviceSelect(select, devices, preferred, fallbackPrefix) {
+  const previous = preferred || select.value;
+  const options = [];
+  const seen = new Set();
+
+  for (const device of devices) {
+    if (!device.deviceId || seen.has(device.deviceId)) continue;
+    seen.add(device.deviceId);
+    const isDefault = device.deviceId === "default";
+    options.push({
+      id: device.deviceId,
+      label:
+        device.label ||
+        (isDefault ? "系统默认" : `${fallbackPrefix} ${options.length + 1}`),
+    });
+  }
+  if (!seen.has("default")) {
+    options.unshift({ id: "default", label: "系统默认" });
+  }
+
+  select.replaceChildren();
+  for (const option of options) {
+    const el = document.createElement("option");
+    el.value = option.id;
+    el.textContent = option.label;
+    select.append(el);
+  }
+  const values = options.map((option) => option.id);
+  let target = previous;
+  if (!values.includes(target)) {
+    target = values.includes("default") ? "default" : values[0];
+  }
+  select.value = target;
+}
+
+async function refreshDevices(preferredMic = null, preferredOut = null) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+    populateDeviceSelect(els.micSelect, [], preferredMic, "麦克风");
+    populateDeviceSelect(els.outputSelect, [], preferredOut, "输出设备");
+    state.hasDeviceLabels = false;
+    return;
+  }
+  let devices = [];
+  try {
+    const enumerated = await Promise.race([
+      navigator.mediaDevices.enumerateDevices(),
+      new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (Array.isArray(enumerated)) {
+      devices = enumerated;
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  const inputs = devices.filter((device) => device.kind === "audioinput");
+  const outputs = devices.filter((device) => device.kind === "audiooutput");
+  state.hasDeviceLabels = devices.some((device) => !!device.label);
+  populateDeviceSelect(
+    els.micSelect,
+    inputs,
+    preferredMic ?? els.micSelect.value,
+    "麦克风"
+  );
+  if (state.supportsSinkId) {
+    populateDeviceSelect(
+      els.outputSelect,
+      outputs,
+      preferredOut ?? els.outputSelect.value,
+      "输出设备"
+    );
+  } else {
+    els.outputSelect.replaceChildren();
+    const option = document.createElement("option");
+    option.value = "default";
+    option.textContent = "系统默认输出";
+    els.outputSelect.append(option);
+  }
+  updateSinkNote();
+}
+
+async function fetchConfig() {
+  const response = await fetch("/api/config", { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function setupFromConfig(config) {
+  state.saved = readSettings();
+  populateConfig(config);
+  applySavedSelections();
+  await refreshDevices(state.saved?.micId || null, state.saved?.sinkId || null);
+  state.populated = true;
+  refreshUi();
+}
+
+async function boot() {
+  if (state.bootInFlight) return;
+  state.bootInFlight = true;
+  clearTimeout(state.bootTimer);
+  state.bootTimer = null;
+  try {
+    const config = await fetchConfig();
+    const recovered = state.bootFailed;
+    state.bootFailed = false;
+    state.bootErrorNotified = false;
+    state.config = config;
+    if (!state.populated) {
+      await setupFromConfig(config);
+    }
+    if (recovered && state.bannerKind === "boot") {
+      hideBanner();
+    }
+    refreshUi();
+    if (!modelReady()) {
+      state.bootTimer = setTimeout(boot, 2000);
+    }
+  } catch (err) {
+    console.error("config fetch failed", err);
+    state.bootFailed = true;
+    const wasPopulated = state.populated;
+    refreshUi();
+    if (!wasPopulated && !state.bootErrorNotified) {
+      state.bootErrorNotified = true;
+      showBanner("无法连接本地服务，正在自动重试。", "boot");
+    }
+    state.bootTimer = setTimeout(boot, 4000);
+  } finally {
+    state.bootInFlight = false;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Transcript rendering                                                */
+/* ------------------------------------------------------------------ */
+
+function scrollTranscriptToBottom() {
+  const wrap = document.getElementById("transcriptWrap");
+  if (wrap) {
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+}
+
+function ensureEntry(id) {
+  const existing = state.entries.get(id);
+  if (existing) return existing;
+
+  for (const other of state.entries.values()) {
+    other.el.classList.remove("newest");
+  }
+
+  const root = document.createElement("article");
+  root.className = "entry newest";
+  root.dataset.id = String(id);
+
+  const top = document.createElement("div");
+  top.className = "entry-top";
+
+  const langChip = document.createElement("span");
+  langChip.className = "lang-chip";
+  langChip.hidden = true;
+
+  const sameChip = document.createElement("span");
+  sameChip.className = "same-chip";
+  sameChip.hidden = true;
+
+  const audioFlag = document.createElement("span");
+  audioFlag.className = "audio-flag";
+  audioFlag.title = "译文语音";
+  audioFlag.hidden = true;
+  const bars = document.createElement("span");
+  bars.className = "speaking-bars";
+  bars.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+  audioFlag.append(bars, document.createTextNode("译文"));
+
+  const time = document.createElement("span");
+  time.className = "entry-time";
+  time.textContent = new Date().toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+  top.append(langChip, sameChip, audioFlag, time);
+
+  const sourceRow = document.createElement("div");
+  sourceRow.className = "source-row";
+  sourceRow.hidden = true;
+
+  const targetRow = document.createElement("div");
+  targetRow.className = "target-row pending";
+  targetRow.textContent = "翻译中";
+
+  const metaRow = document.createElement("div");
+  metaRow.className = "meta-row";
+  metaRow.hidden = true;
+
+  const errorLine = document.createElement("div");
+  errorLine.className = "error-line";
+  errorLine.hidden = true;
+
+  root.append(top, sourceRow, targetRow, metaRow, errorLine);
+  els.transcript.append(root);
+  els.transcriptWrap.classList.remove("is-empty");
+  els.emptyState.hidden = true;
+
+  const rec = {
+    id,
+    el: root,
+    langChip,
+    sameChip,
+    audioFlag,
+    sourceRow,
+    targetRow,
+    metaRow,
+    errorLine,
+    metrics: {},
+    targetPending: true,
+    hasSource: false,
+    hasTranslation: false,
+  };
+  state.entries.set(id, rec);
+  scrollTranscriptToBottom();
+  return rec;
+}
+
+function updateMeta(rec) {
+  const m = rec.metrics;
+  const parts = [];
+  if (m.speech_ms) parts.push(["语音", formatMs(m.speech_ms)]);
+  if (m.asr_ms != null) parts.push(["识别", formatMs(m.asr_ms)]);
+  if (m.mt_ms) parts.push(["翻译", formatMs(m.mt_ms)]);
+  if (m.tts_ms) parts.push(["合成", formatMs(m.tts_ms)]);
+  if (m.total_ms) parts.push(["总计", formatMs(m.total_ms)]);
+  rec.metaRow.replaceChildren();
+  if (!parts.length) {
+    rec.metaRow.hidden = true;
+    return;
+  }
+  rec.metaRow.hidden = false;
+  for (const [label, value] of parts) {
+    const span = document.createElement("span");
+    span.textContent = `${label} ${value}`;
+    if (label === "总计") span.classList.add("latency");
+    rec.metaRow.append(span);
+  }
+}
+
+function resetTranscript() {
+  state.entries.clear();
+  els.transcript.replaceChildren();
+  els.transcriptWrap.classList.add("is-empty");
+  els.emptyState.hidden = false;
+}
+
+function clearTranscript() {
+  if (state.phase !== "idle") return;
+  stopAllPlayback();
+  resetTranscript();
+  hideBanner();
+  refreshUi();
+}
+
+function markSpeaking(id) {
+  for (const other of state.entries.values()) {
+    other.el.classList.toggle("speaking", other.id === id);
+  }
+  state.currentSpeakingId = id;
+}
+
+function clearSpeaking() {
+  for (const entry of state.entries.values()) {
+    entry.el.classList.remove("speaking");
+  }
+  state.currentSpeakingId = null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Audio playback (TTS output)                                         */
+/* ------------------------------------------------------------------ */
+
+function base64ToBlob(base64, mime) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime || "audio/wav" });
+}
+
+async function applyOutputDevice(audioEl) {
+  if (!state.supportsSinkId) return;
+  const sinkId = els.outputSelect.value;
+  if (!sinkId || sinkId === "default") return;
+  try {
+    await audioEl.setSinkId(sinkId);
+  } catch (err) {
+    console.error("setSinkId failed", err);
+    if (!state.sinkWarned) {
+      state.sinkWarned = true;
+      showBanner(
+        "无法使用所选耳机输出，已回退到系统默认输出。请检查设备连接或系统权限。",
+        "sink"
+      );
+    }
+  }
+}
+
+function disposeAudioItem(item) {
+  if (!item || !item.audio) return;
+  item.audio.onended = null;
+  item.audio.onerror = null;
+  try {
+    item.audio.pause();
+    item.audio.removeAttribute("src");
+    item.audio.load();
+  } catch {
+    /* ignore */
+  }
+  if (item.url) URL.revokeObjectURL(item.url);
+}
+
+function finishCurrentAudio(item) {
+  if (state.currentAudio !== item) return;
+  state.currentAudio = null;
+  clearSpeaking();
+  disposeAudioItem(item);
+  updatePlaybackUi();
+  playNextAudio();
+}
+
+async function playNextAudio() {
+  if (state.currentAudio || !state.audioQueue.length) {
+    updatePlaybackUi();
+    return;
+  }
+  const epoch = state.audioEpoch;
+  const item = state.audioQueue.shift();
+  state.currentAudio = item;
+  markSpeaking(item.id);
+  try {
+    await applyOutputDevice(item.audio);
+    if (epoch !== state.audioEpoch || state.currentAudio !== item) {
+      return;
+    }
+    await item.audio.play();
+  } catch (err) {
+    console.error("audio playback failed", err);
+    if (epoch === state.audioEpoch && state.currentAudio === item) {
+      state.audioQueue.length = 0;
+      finishCurrentAudio(item);
+      showBanner("浏览器阻止了语音播放，请点击页面后重新开始同传。", "audio");
+    }
+    return;
+  }
+  updatePlaybackUi();
+}
+
+function enqueueAudio(message) {
+  try {
+    const blob = base64ToBlob(message.data, message.mime || "audio/wav");
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio();
+    audio.src = url;
+    audio.preload = "auto";
+    const item = { id: message.id, audio, url };
+    audio.onended = () => finishCurrentAudio(item);
+    audio.onerror = () => {
+      showBanner("一段译文语音播放失败。", "audio");
+      finishCurrentAudio(item);
+    };
+    state.audioQueue.push(item);
+    const entry = state.entries.get(message.id);
+    if (entry) {
+      entry.audioFlag.hidden = false;
+    }
+    updatePlaybackUi();
+    playNextAudio();
+  } catch (err) {
+    console.error("audio decode failed", err);
+    showBanner("译文语音数据无法播放。", "audio");
+  }
+}
+
+function stopAudioQueue() {
+  state.audioEpoch += 1;
+  if (state.currentAudio) {
+    disposeAudioItem(state.currentAudio);
+    state.currentAudio = null;
+  }
+  for (const item of state.audioQueue) {
+    disposeAudioItem(item);
+  }
+  state.audioQueue.length = 0;
+  clearSpeaking();
+  updatePlaybackUi();
+}
+
+function stopPreview() {
+  state.previewToken += 1;
+  state.previewBusy = false;
+  if (state.currentPreview) {
+    state.currentPreview.onended = null;
+    state.currentPreview.onerror = null;
+    try {
+      state.currentPreview.pause();
+      state.currentPreview.removeAttribute("src");
+      state.currentPreview.load();
+    } catch {
+      /* ignore */
+    }
+    state.currentPreview = null;
+  }
+  if (state.previewUrl) {
+    URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+  }
+  updatePlaybackUi();
+}
+
+function stopAllPlayback() {
+  stopAudioQueue();
+  stopPreview();
+  refreshUi();
+}
+
+async function playPreview() {
+  if (state.phase !== "idle" || !els.ttsToggle.checked || state.previewBusy) return;
+  hideBanner();
+  stopAllPlayback();
+  const token = ++state.previewToken;
+  state.previewBusy = true;
+  refreshUi();
+  try {
+    const lang = els.targetSelect.value;
+    const speaker = els.voiceSelect.value;
+    const url = new URL("/api/preview", window.location.origin);
+    url.searchParams.set("lang", lang);
+    url.searchParams.set("speaker", speaker);
+    url.searchParams.set("t", String(Date.now()));
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const data = await response.json();
+        if (data && data.detail) detail = data.detail;
+      } catch {
+        /* ignore */
+      }
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    if (token !== state.previewToken || state.phase !== "idle") return;
+    const objectUrl = URL.createObjectURL(blob);
+    const audio = new Audio(objectUrl);
+    state.currentPreview = audio;
+    state.previewUrl = objectUrl;
+    state.previewBusy = false;
+    audio.onended = () => {
+      if (state.currentPreview === audio) stopPreview();
+      refreshUi();
+    };
+    audio.onerror = () => {
+      showBanner("试听语音播放失败。", "preview");
+      if (state.currentPreview === audio) stopPreview();
+      refreshUi();
+    };
+    await applyOutputDevice(audio);
+    if (token !== state.previewToken) return;
+    refreshUi();
+    await audio.play();
+  } catch (err) {
+    if (token === state.previewToken) {
+      stopPreview();
+      showBanner(`试听失败：${err.message || err}`, "preview");
+      refreshUi();
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Microphone capture                                                  */
+/* ------------------------------------------------------------------ */
+
+function mediaErrorMessage(err) {
+  if (!err) return "未知错误";
+  if (err.name === "NotAllowedError" || err.name === "SecurityError") {
+    return "麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试。";
+  }
+  if (err.name === "NotFoundError") {
+    return "没有找到可用的麦克风。";
+  }
+  if (err.name === "NotReadableError") {
+    return "麦克风正被其他程序占用，请关闭占用它的程序后重试。";
+  }
+  if (err.name === "OverconstrainedError") {
+    return "所选麦克风不可用，请点击“刷新设备”重新选择。";
+  }
+  return err.message || String(err);
+}
+
+async function acquireMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("当前页面无法访问麦克风。请使用 http://127.0.0.1:8765 在 Chrome / Edge 中打开。");
+  }
+  const selected = els.micSelect.value;
+  const audioConstraints = {
+    channelCount: { ideal: 1 },
+    sampleRate: { ideal: 16000 },
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: true,
+  };
+  if (selected && selected !== "default") {
+    audioConstraints.deviceId = { exact: selected };
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+  } catch (err) {
+    if (
+      selected &&
+      selected !== "default" &&
+      (err.name === "OverconstrainedError" || err.name === "NotFoundError")
+    ) {
+      delete audioConstraints.deviceId;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+      showBanner("找不到所选麦克风，已改用系统默认输入。", "mic");
+      return stream;
+    }
+    throw new Error(mediaErrorMessage(err));
+  }
+}
+
+async function startCapture(stream) {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) {
+    throw new Error("当前浏览器不支持 Web Audio 采集。");
+  }
+  let ctx;
+  try {
+    ctx = new AudioContextClass({ sampleRate: 16000, latencyHint: "interactive" });
+  } catch (err) {
+    throw new Error("浏览器无法创建 16 kHz 音频上下文，请使用最新版 Chrome / Edge。");
+  }
+  if (Math.round(ctx.sampleRate) !== 16000) {
+    await ctx.close().catch(() => {});
+    throw new Error(
+      `浏览器没有提供 16 kHz 采集（当前 ${ctx.sampleRate} Hz），请使用最新版 Chrome / Edge。`
+    );
+  }
+  try {
+    await ctx.audioWorklet.addModule("/static/capture-worklet.js?v=1");
+    const source = ctx.createMediaStreamSource(stream);
+    const worklet = new AudioWorkletNode(ctx, "pcm-capture");
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    source.connect(worklet);
+    worklet.connect(mute);
+    mute.connect(ctx.destination);
+    worklet.port.onmessage = (event) => {
+      const data = event.data;
+      if (!data || data.type !== "audio") return;
+      updateInputLevel(data.level);
+      if (
+        (state.phase === "active" || state.phase === "starting") &&
+        state.ws &&
+        state.ws.readyState === WebSocket.OPEN
+      ) {
+        state.ws.send(data.buffer);
+      }
+    };
+    await ctx.resume();
+    state.audioCtx = ctx;
+    state.sourceNode = source;
+    state.workletNode = worklet;
+    state.muteNode = mute;
+  } catch (err) {
+    await ctx.close().catch(() => {});
+    throw new Error(`启动麦克风采集失败：${err.message || err}`);
+  }
+}
+
+function stopCapture() {
+  if (state.workletNode) {
+    state.workletNode.port.onmessage = null;
+    try {
+      state.workletNode.disconnect();
+    } catch {
+      /* ignore */
+    }
+    state.workletNode = null;
+  }
+  if (state.sourceNode) {
+    try {
+      state.sourceNode.disconnect();
+    } catch {
+      /* ignore */
+    }
+    state.sourceNode = null;
+  }
+  if (state.muteNode) {
+    try {
+      state.muteNode.disconnect();
+    } catch {
+      /* ignore */
+    }
+    state.muteNode = null;
+  }
+  if (state.audioCtx) {
+    state.audioCtx.close().catch(() => {});
+    state.audioCtx = null;
+  }
+  if (state.micStream) {
+    for (const track of state.micStream.getTracks()) {
+      track.stop();
+    }
+    state.micStream = null;
+  }
+  setInputLevel(0);
+}
+
+function setInputLevel(rms) {
+  let percent = 0;
+  if (Number.isFinite(rms) && rms > 0.0006) {
+    const db = 20 * Math.log10(rms);
+    percent = Math.max(0, Math.min(1, (db + 55) / 45));
+  }
+  els.meterFill.style.width = `${Math.round(percent * 100)}%`;
+}
+
+function updateInputLevel(rms) {
+  if (state.phase !== "active" && state.phase !== "starting") {
+    setInputLevel(0);
+    return;
+  }
+  setInputLevel(rms);
+}
+
+/* ------------------------------------------------------------------ */
+/* WebSocket session                                                   */
+/* ------------------------------------------------------------------ */
+
+function websocketUrl() {
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws/stream`;
+}
+
+function openSession() {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(websocketUrl());
+    state.ws = ws;
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error("等待本地服务就绪超时。"));
+        ws.close();
+      }
+    }, 30000);
+
+    ws.onopen = () => {
+      if (state.ws !== ws) return;
+      ws.send(
+        JSON.stringify({
+          type: "start",
+          source_lang: els.sourceSelect.value,
+          target_lang: els.targetSelect.value,
+          speaker: els.voiceSelect.value,
+          tts: els.ttsToggle.checked,
+        })
+      );
+    };
+    ws.onmessage = (event) => {
+      if (state.ws !== ws) return;
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (!settled) {
+        if (message.type === "ready") {
+          settled = true;
+          clearTimeout(timer);
+          resolve(ws);
+          return;
+        }
+        if (message.type === "error") {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error(message.message || "本地服务拒绝了连接。"));
+          return;
+        }
+      }
+      handleMessage(message);
+    };
+    ws.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error("无法连接到本地同传服务。"));
+      }
+    };
+    ws.onclose = (event) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error("连接在就绪前关闭。"));
+        return;
+      }
+      handleSocketClose(ws, event);
+    };
+  });
+}
+
+function handleMessage(message) {
+  switch (message.type) {
+    case "status":
+      if (state.phase === "active" || state.phase === "starting") {
+        setStageStatus(message.message || "正在处理…");
+      }
+      break;
+    case "vad":
+      state.vadActive = !!message.active;
+      updateLiveDot();
+      updateMicState();
+      break;
+    case "source": {
+      const rec = ensureEntry(message.id);
+      rec.hasSource = true;
+      rec.sourceRow.textContent = message.text || "";
+      rec.sourceRow.hidden = false;
+      rec.langChip.textContent = message.language || "未知语言";
+      rec.langChip.hidden = false;
+      rec.metrics.speech_ms = message.speech_ms;
+      rec.metrics.asr_ms = message.asr_ms;
+      updateMeta(rec);
+      break;
+    }
+    case "translation": {
+      const rec = ensureEntry(message.id);
+      rec.targetRow.textContent = message.text || "";
+      rec.targetRow.classList.remove("pending");
+      rec.targetRow.classList.remove("failed");
+      rec.targetPending = false;
+      rec.hasTranslation = true;
+      rec.metrics.mt_ms = message.mt_ms;
+      rec.metrics.total_ms = message.total_ms;
+      if (message.same_language) {
+        rec.el.classList.add("same-language");
+        rec.sameChip.hidden = false;
+        rec.sameChip.textContent = els.ttsToggle.checked ? "直接朗读" : "同语言";
+      } else {
+        rec.el.classList.remove("same-language");
+        rec.sameChip.hidden = true;
+      }
+      updateMeta(rec);
+      break;
+    }
+    case "audio": {
+      const rec = ensureEntry(message.id);
+      rec.audioFlag.hidden = false;
+      rec.metrics.tts_ms = message.tts_ms;
+      rec.metrics.total_ms = message.total_ms;
+      updateMeta(rec);
+      enqueueAudio(message);
+      break;
+    }
+    case "error":
+      handlePipelineError(message);
+      break;
+    case "done":
+      finishStop(false);
+      break;
+    default:
+      break;
+  }
+}
+
+function handlePipelineError(message) {
+  if (message.id == null) {
+    showBanner(message.message || "本地服务发生错误。", "server");
+    return;
+  }
+  const rec = ensureEntry(message.id);
+  if (rec.targetPending) {
+    rec.targetRow.textContent = "未完成";
+    rec.targetRow.classList.remove("pending");
+    rec.targetRow.classList.add("failed");
+    rec.targetPending = false;
+  }
+  rec.el.classList.add("has-error");
+  rec.errorLine.textContent = message.message || "处理失败。";
+  rec.errorLine.hidden = false;
+}
+
+function handleSocketClose(ws, event) {
+  if (state.ws !== ws) return;
+  state.ws = null;
+  if (state.phase === "starting") {
+    return;
+  }
+  clearTimeout(state.stopTimer);
+  state.stopTimer = null;
+  if (state.phase !== "active" && state.phase !== "stopping") {
+    return;
+  }
+  const wasStopping = state.phase === "stopping";
+  stopCapture();
+  state.vadActive = false;
+  state.phase = "idle";
+  refreshUi();
+  if (!wasStopping) {
+    showBanner("与本地服务的连接已断开，请重新开始同传。", "network");
+  } else {
+    showBanner("连接在收尾前断开，可能还有结果未返回。", "network");
+  }
+  state.bootTimer = setTimeout(boot, 1200);
+}
+
+async function startSession() {
+  if (state.phase !== "idle") return;
+  if (!modelReady() || state.bootFailed) {
+    showBanner("模型尚未就绪，请稍候再试。", "start");
+    return;
+  }
+  hideBanner();
+  stopAllPlayback();
+  state.phase = "starting";
+  state.vadActive = false;
+  setStageStatus("正在请求麦克风权限…");
+  refreshUi();
+
+  try {
+    const stream = await acquireMic();
+    state.micStream = stream;
+    setStageStatus("正在连接本地服务…");
+    await refreshDevices();
+    refreshUi();
+    if (state.phase !== "starting") {
+      throw new Error("已取消启动。");
+    }
+    const ws = await openSession();
+    if (state.ws !== ws || ws.readyState !== WebSocket.OPEN) {
+      throw new Error("本地服务连接已断开。");
+    }
+    setStageStatus("正在启动音频采集…");
+    resetTranscript();
+    await startCapture(stream);
+    if (state.ws !== ws || ws.readyState !== WebSocket.OPEN) {
+      throw new Error("本地服务连接已断开。");
+    }
+    state.phase = "active";
+    refreshUi();
+    saveSettings();
+  } catch (err) {
+    console.error("start failed", err);
+    cleanupFailedStart();
+    showBanner(err.message || String(err), "start");
+  }
+}
+
+function cleanupFailedStart() {
+  clearTimeout(state.stopTimer);
+  state.stopTimer = null;
+  stopCapture();
+  const ws = state.ws;
+  state.ws = null;
+  if (ws) {
+    ws.onmessage = null;
+    ws.onclose = null;
+    ws.onerror = null;
+    try {
+      ws.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  state.vadActive = false;
+  state.phase = "idle";
+  refreshUi();
+}
+
+async function stopSession() {
+  if (state.phase !== "active") return;
+  state.phase = "stopping";
+  state.vadActive = false;
+  stopCapture();
+  setStageStatus("正在处理剩余语音…");
+  refreshUi();
+  const ws = state.ws;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "stop" }));
+    state.stopTimer = setTimeout(() => finishStop(true), 60000);
+  } else {
+    finishStop(false);
+  }
+}
+
+function finishStop(timedOut) {
+  clearTimeout(state.stopTimer);
+  state.stopTimer = null;
+  stopCapture();
+  const ws = state.ws;
+  state.ws = null;
+  if (ws) {
+    ws.onmessage = null;
+    ws.onclose = null;
+    ws.onerror = null;
+    try {
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        ws.close(1000);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  state.vadActive = false;
+  state.phase = "idle";
+  refreshUi();
+  if (timedOut) {
+    showBanner("等待收尾超时，已断开当前连接。", "stop");
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Event binding                                                       */
+/* ------------------------------------------------------------------ */
+
+function bindEvents() {
+  els.startBtn.addEventListener("click", () => {
+    if (state.phase === "active") {
+      stopSession();
+    } else if (state.phase === "idle") {
+      startSession();
+    }
+  });
+
+  els.stopPlaybackBtn.addEventListener("click", () => {
+    stopAllPlayback();
+  });
+
+  els.clearBtn.addEventListener("click", clearTranscript);
+
+  els.refreshDevicesBtn.addEventListener("click", async () => {
+    if (state.phase !== "idle") return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      for (const track of stream.getTracks()) track.stop();
+    } catch (err) {
+      showBanner(`无法访问麦克风：${mediaErrorMessage(err)}`, "mic");
+      return;
+    }
+    await refreshDevices();
+    refreshUi();
+  });
+
+  els.previewBtn.addEventListener("click", playPreview);
+
+  els.sourceSelect.addEventListener("change", saveSettings);
+  els.voiceSelect.addEventListener("change", saveSettings);
+  els.micSelect.addEventListener("change", saveSettings);
+  els.outputSelect.addEventListener("change", () => {
+    state.sinkWarned = false;
+    saveSettings();
+    updateSinkNote();
+  });
+  els.targetSelect.addEventListener("change", () => {
+    syncVoiceToTarget();
+    saveSettings();
+    refreshUi();
+  });
+  els.ttsToggle.addEventListener("change", () => {
+    saveSettings();
+    refreshUi();
+  });
+
+  els.bannerClose.addEventListener("click", hideBanner);
+
+  window.addEventListener("beforeunload", () => {
+    const ws = state.ws;
+    state.ws = null;
+    if (ws) {
+      try {
+        ws.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    stopCapture();
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                               */
+/* ------------------------------------------------------------------ */
+
+async function init() {
+  state.supportsSinkId = "setSinkId" in HTMLMediaElement.prototype;
+  bindEvents();
+  refreshUi();
+  await boot();
+}
+
+init();

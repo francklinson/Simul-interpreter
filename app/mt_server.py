@@ -1,0 +1,197 @@
+"""Small HTTP service around the local Hy-MT2 translation model.
+
+The ASR/TTS runtime needs transformers 4.57.x while Hy-MT2 needs 5.6+.
+Running translation in its own process keeps both stacks isolated and lets
+the model stay resident on the GPU.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import threading
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import torch
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+from .languages import LANGUAGES, is_chinese_related
+
+logging.basicConfig(
+    level=os.environ.get("SIMUL_LOG_LEVEL", "INFO"),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+log = logging.getLogger("simul.mt")
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_MODEL = ROOT / "models" / "Hy-MT2-1.8B"
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1)
+    source_lang: str = "auto"
+    target_lang: str
+
+
+class Translator:
+    def __init__(self) -> None:
+        self.model_path = Path(os.environ.get("SIMUL_MT_MODEL", str(DEFAULT_MODEL)))
+        self._model: Any = None
+        self._tokenizer: Any = None
+        self._lock = threading.Lock()
+        self.ready = False
+        self.load_seconds: float | None = None
+
+    @staticmethod
+    def _prompt(text: str, source_code: str, target_code: str) -> str:
+        info = LANGUAGES[target_code]
+        if not info.mt_zh or not info.mt_en:
+            raise ValueError(f"Unsupported target language: {target_code}")
+        # Hy-MT2 supports both instruction languages.  Use Chinese instructions
+        # whenever the pair involves Chinese (including Cantonese).
+        if is_chinese_related(source_code) or is_chinese_related(target_code):
+            return (
+                f"将以下文本翻译为{info.mt_zh}，注意只需要输出翻译后的结果，"
+                f"不要额外解释：\n\n{text}"
+            )
+        return (
+            f"Translate the following text into {info.mt_en}. "
+            "Note that you should only output the translated result without any "
+            f"additional explanation:\n\n{text}"
+        )
+
+    @staticmethod
+    def _clean_output(text: str) -> str:
+        text = text.strip()
+        # Remove a wrapping pair of ASCII or CJK quotes if the model added one.
+        pairs = [('"', '"'), ("“", "”"), ("「", "」"), ("『", "』")]
+        for left, right in pairs:
+            if len(text) > 1 and text.startswith(left) and text.endswith(right):
+                inner = text[1:-1].strip()
+                if inner:
+                    text = inner
+                    break
+        return text
+
+    def load(self) -> None:
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        log.info("loading Hy-MT2 from %s", self.model_path)
+        started = time.perf_counter()
+        self._tokenizer = AutoTokenizer.from_pretrained(
+            str(self.model_path), trust_remote_code=True
+        )
+        self._model = AutoModelForCausalLM.from_pretrained(
+            str(self.model_path),
+            dtype=torch.bfloat16,
+            device_map="auto",
+            trust_remote_code=True,
+        )
+        self._model.eval()
+        self.load_seconds = time.perf_counter() - started
+        self.ready = True
+        log.info("Hy-MT2 ready in %.1fs", self.load_seconds)
+
+    online_model = os.environ.get("SIMUL_MT_SAMPLING", "1").lower() not in {
+        "0", "false", "no", "off",
+    }
+
+    def translate(self, text: str, source_code: str, target_code: str) -> tuple[str, str]:
+        if not self.ready or self._model is None or self._tokenizer is None:
+            raise RuntimeError("Translation model is not loaded")
+        if target_code not in LANGUAGES:
+            raise ValueError(f"Unsupported target language: {target_code}")
+        source_code = source_code or "auto"
+        prompt = self._prompt(text, source_code, target_code)
+        rendered = self._tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}],
+            add_generation_prompt=True,
+            tokenize=False,
+        )
+        inputs = self._tokenizer(rendered, return_tensors="pt").to(self._model.device)
+        input_len = int(inputs["input_ids"].shape[-1])
+        max_new = min(1024, max(128, input_len * 2 + 64))
+        kwargs: dict[str, Any] = {
+            "max_new_tokens": max_new,
+            "pad_token_id": self._tokenizer.eos_token_id,
+        }
+        if self.online_model:
+            kwargs.update(
+                do_sample=True,
+                temperature=0.7,
+                top_p=0.6,
+                top_k=20,
+                repetition_penalty=1.05,
+            )
+        else:
+            kwargs.update(do_sample=False, repetition_penalty=1.05)
+        with self._lock, torch.inference_mode():
+            generated = self._model.generate(**inputs, **kwargs)
+        new_tokens = generated[0, input_len:]
+        output = self._tokenizer.decode(new_tokens, skip_special_tokens=True)
+        return self._clean_output(output), prompt
+
+
+translator = Translator()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(None, translator.load)
+    yield
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+app = FastAPI(title="Local speech interpreter MT service", lifespan=lifespan)
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    return {
+        "ready": translator.ready,
+        "model": translator.model_path.name,
+        "load_seconds": translator.load_seconds,
+        "device": str(getattr(translator._model, "device", "unknown")),
+    }
+
+
+@app.post("/translate")
+def translate(request: TranslateRequest) -> dict[str, Any]:
+    started = time.perf_counter()
+    source_code = request.source_lang or "auto"
+    try:
+        text, prompt = translator.translate(
+            request.text.strip(), source_code, request.target_lang
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - translate into a useful API error
+        log.exception("translation failed")
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    if not text:
+        raise HTTPException(status_code=502, detail="翻译模型返回了空结果")
+    return {
+        "text": text,
+        "target_lang": request.target_lang,
+        "source_lang": source_code,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+        "prompt": prompt,
+    }
+
+
+def main() -> None:
+    import uvicorn
+
+    host = os.environ.get("SIMUL_MT_HOST", "127.0.0.1")
+    port = int(os.environ.get("SIMUL_MT_PORT", "8002"))
+    uvicorn.run(app, host=host, port=port, log_level="info")
+
+
+if __name__ == "__main__":
+    main()

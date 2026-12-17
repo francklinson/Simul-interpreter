@@ -1,0 +1,21 @@
+[Unit]
+Description=Local simultaneous interpreter - ASR/TTS gateway
+Wants=network.target simul-interpreter-mt.service
+After=network.target simul-interpreter-mt.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/simul-interpreter
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_VERBOSITY=error
+Environment=SIMUL_HOST=127.0.0.1
+Environment=SIMUL_PORT=8765
+Environment=SIMUL_MT_URL=http://127.0.0.1:8002
+ExecStart=%h/Audio/simul-interpreter/.venv/bin/python -m app.main
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

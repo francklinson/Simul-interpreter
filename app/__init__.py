@@ -1,0 +1,1 @@
+"""Local simultaneous interpreter application."""

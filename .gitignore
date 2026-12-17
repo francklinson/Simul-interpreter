@@ -1,0 +1,7 @@
+.venv/
+.venv-mt/
+models/
+tests_output/
+logs/
+__pycache__/
+*.pyc

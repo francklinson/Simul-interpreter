@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1019" />
+    <title>本地同声传译</title>
+    <link rel="stylesheet" href="/static/style.css?v=3" />
+  </head>
+  <body>
+    <div class="ambient ambient-a"></div>
+    <div class="ambient ambient-b"></div>
+
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" role="img">
+              <path d="M8 25c0-8 6-14 14-14s14 6 14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              <path d="M15 28c0-4 3-7 7-7s7 3 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+              <circle cx="22" cy="33" r="3.5" fill="currentColor"/>
+              <path d="M31 32c2.6 1.4 4.5 3.8 5.8 6.6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".6"/>
+            </svg>
+          </div>
+          <div>
+            <h1>本地同声传译</h1>
+            <p>离线语音识别 · 翻译 · 合成</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="pill" id="serverPill">
+            <span class="dot" id="serverDot"></span>
+            <span id="serverPillText">加载中</span>
+          </div>
+          <span class="local-badge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2M5.5 10h13v10h-13z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            声音不离开本机
+          </span>
+        </div>
+      </header>
+
+      <div id="banner" class="banner" role="alert" hidden>
+        <span id="bannerText"></span>
+        <button id="bannerClose" class="banner-close" aria-label="关闭提示">×</button>
+      </div>
+
+      <main class="layout">
+        <section class="panel stage" aria-label="同传字幕">
+          <div class="stage-head">
+            <div class="live-state">
+              <span class="live-dot" id="liveDot"></span>
+              <span class="live-text" id="stageStatus">正在加载模型…</span>
+            </div>
+            <div class="stage-head-right">
+              <span class="mode-chip" id="modeChip">等待开始</span>
+              <button class="ghost-btn" id="clearBtn" type="button">清空</button>
+            </div>
+          </div>
+
+          <div class="transcript-wrap is-empty" id="transcriptWrap">
+            <div class="empty-state" id="emptyState">
+              <div class="wave-art" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <h2>准备就绪</h2>
+              <p>
+                点击右侧「开始同传」，对着耳机麦克风说话。<br />
+                一句话停顿片刻后，译文会从所选耳机输出。
+              </p>
+              <p class="empty-sub">
+                支持 22 种中文方言：粤语、四川话、吴语、闽南话、东北话等
+              </p>
+            </div>
+            <div class="transcript" id="transcript" aria-live="polite" aria-atomic="false"></div>
+          </div>
+
+          <div class="stage-foot">
+            <div class="meter-wrap">
+              <span class="meter-label">输入</span>
+              <div class="meter" aria-hidden="true"><div class="meter-fill" id="meterFill"></div></div>
+              <span class="meter-state" id="micState">未开启</span>
+            </div>
+            <div class="playback-wrap">
+              <span class="playback-pill" id="playbackPill" hidden>
+                <span class="playing-bars"><i></i><i></i><i></i></span>
+                <span id="playbackText">播放中</span>
+              </span>
+              <button class="stage-stop-btn" id="stopPlaybackBtn" type="button" disabled>停止播放</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel controls" aria-label="设置">
+          <div class="control-scroll">
+            <section class="control-group">
+              <div class="group-head">
+                <h2>音频设备</h2>
+                <button class="text-btn" id="refreshDevicesBtn" type="button">刷新设备</button>
+              </div>
+              <label class="field">
+                <span class="field-label">麦克风</span>
+                <select id="micSelect" aria-label="麦克风"></select>
+              </label>
+              <label class="field">
+                <span class="field-label">耳机输出</span>
+                <select id="outputSelect" aria-label="耳机输出"></select>
+              </label>
+              <div class="device-row">
+                <span class="mini-note" id="sinkNote">首次使用请允许麦克风权限</span>
+                <button class="small-btn" id="previewBtn" type="button">试听</button>
+              </div>
+            </section>
+
+            <section class="control-group">
+              <div class="group-head">
+                <h2>翻译设置</h2>
+              </div>
+              <label class="field">
+                <span class="field-label">源语言</span>
+                <select id="sourceSelect" aria-label="源语言"></select>
+              </label>
+              <label class="field">
+                <span class="field-label">目标语言</span>
+                <select id="targetSelect" aria-label="目标语言"></select>
+              </label>
+              <label class="field">
+                <span class="field-label">合成音色</span>
+                <select id="voiceSelect" aria-label="合成音色"></select>
+              </label>
+              <label class="switch-row">
+                <span>
+                  <span class="field-label">合成语音</span>
+                  <span class="mini-note">关闭后只显示译文</span>
+                </span>
+                <input type="checkbox" id="ttsToggle" checked />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+
+            </section>
+          </div>
+
+          <div class="cta-area">
+            <div class="hint-line" id="mtNote">检查翻译服务…</div>
+            <button class="primary-btn" id="startBtn" type="button" disabled>
+              <svg id="startIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3Z" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+              <span id="startBtnText">开始同传</span>
+            </button>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="footer">
+        <span>Qwen3-ASR 0.6B · Hy-MT2 1.8B · Qwen3-TTS 0.6B</span>
+        <span>所有推理在本机显卡完成</span>
+      </footer>
+    </div>
+
+    <script src="/static/app.js?v=3" defer></script>
+  </body>
+</html>
