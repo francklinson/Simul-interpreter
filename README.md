@@ -32,6 +32,12 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  audio.
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待
 
+## 文档
+
+- [实时性能实测](docs/performance.md)：方法、分用例结果、原始数据
+- [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
+- [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
+
 ## 使用
 
 1. 在本机用 **Chrome / Chromium** 打开 <http://127.0.0.1:8765>。

@@ -1,0 +1,46 @@
+{
+  "case": "zh_human_to_en",
+  "speech_text": "今天天气不错，我们一起去公园散步吧。",
+  "translation_text": "The weather is nice today; let’s go for a walk in the park together.",
+  "unit": "ms after the last speech sample",
+  "baseline": {
+    "source": "docs/benchmarks/baseline-python.json / zh_human_to_en / round 1",
+    "asr_ms": 177.6,
+    "first_source_e2e_ms": 690.4,
+    "mt_ms": 237.7,
+    "first_translation_e2e_ms": 927.9,
+    "tts_ms": 2313.6,
+    "first_audio_e2e_ms": 3251.3
+  },
+  "audiocpp_stream": {
+    "source": "single manual WebSocket trace with the audio.cpp streaming path",
+    "asr_ms": 183.8,
+    "first_source_e2e_ms": 697.7,
+    "mt_ms": 237.7,
+    "first_translation_e2e_ms": 935.2,
+    "tts_start_e2e_ms": 935.3,
+    "ttft_ms": 27.3,
+    "first_pcm_e2e_ms": 963.4,
+    "tts_end_e2e_ms": 1719.8,
+    "tts_ms": 784.6
+  },
+  "derived_critical_path": {
+    "baseline": {
+      "vad_wait_and_overhead_ms": 512.8,
+      "asr_ms": 177.6,
+      "mt_ms": 237.5,
+      "tts_to_first_audio_ms": 2323.4
+    },
+    "audiocpp_stream": {
+      "vad_wait_and_overhead_ms": 513.9,
+      "asr_ms": 183.8,
+      "mt_ms": 237.5,
+      "tts_to_first_audio_ms": 28.2
+    }
+  },
+  "notes": [
+    "The trace is illustrative, not a median over the benchmark runs.",
+    "The baseline first-audio time uses the full Python WAV synthesis; the streaming trace only waits for the first PCM chunk.",
+    "vad_wait_and_overhead is derived as first_source_e2e minus server asr_ms; client and server clocks are not directly synchronized, so these are approximate decompositions."
+  ]
+}

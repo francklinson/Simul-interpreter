@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-18",
+  "gpu": "NVIDIA GeForce RTX 3090 24 GB",
+  "unit": "MiB, nvidia-smi --query-compute-apps",
+  "production": {
+    "audio.cpp_qwen3_tts_streaming": 2330,
+    "python_gateway_asr_plus_python_tts_fallback": 4010,
+    "python_hy_mt2": 4454,
+    "total": 10794
+  },
+  "audiocpp_asr_tts_spike": {
+    "description": "One temporary audio.cpp process with Qwen3-ASR (offline) and Qwen3-TTS (streaming), measured after both models had been run once.",
+    "loaded_before_inference": 3510,
+    "after_both_models_ran": 4620,
+    "python_hy_mt2_unchanged": 4454,
+    "consolidated_total_if_python_gateway_removed": 9074
+  },
+  "notes": [
+    "The spike was temporary; production services were not changed.",
+    "The highest measured consolidated total saving is 10794 - 9074 = 1720 MiB, and only if the Python ASR and Python TTS fallback are removed.",
+    "The Python gateway also serves the web UI and orchestrates sessions; removing its models does not remove the web process, only its GPU residency."
+  ]
+}
