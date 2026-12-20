@@ -2,7 +2,11 @@
 
 测试日期：2026-12-18（Asia/Shanghai）
 
-## 结论
+2026-12-21 更新：生产默认已切换为 **Qwen3-ASR-1.7B + audio.cpp
+Qwen3-TTS-1.7B 流式**（Python TTS 0.6B 仍作回退）。同一组用例的复测见下方
+“质量档复测”；实时性能仍为亚秒级。
+
+## 结论（0.6B 基线）
 
 同一组 5 个双语句子、同一套实时发送方式下，从最后一个语音采样到浏览器收到
 第一块译文音频的时间：
@@ -20,7 +24,36 @@
 （预热后）就开始返回，因此用户不必等整段音频生成完。此时剩下的主要固定
 等待是 VAD 的 0.55 秒停顿。
 
-## 测试环境
+## 质量档复测（2026-12-21，ASR 1.7B + TTS 1.7B）
+
+使用同一组 5 个用例、相同的实时发送节奏和 VAD 参数，只把 ASR 从 0.6B 升级到
+1.7B、audio.cpp TTS 从 0.6B 升级到 1.7B；MT 仍为 Hy-MT2-1.8B。
+
+| 指标 | 0.6B 基线 | 1.7B 质量档 | 变化 |
+|---|---:|---:|---:|
+| 端到端首音 P50 | 829.8 ms | 842.5 ms | +12.7 ms |
+| 端到端首音 P90 | 929.0 ms | 937.7 ms | +8.7 ms |
+| 端到端首音范围 | 786.5–934.4 ms | 793.8–946.2 ms | — |
+| ASR 中位数 | 172.8 ms | 183.7 ms | +10.9 ms |
+| MT 中位数 | 140.5 ms | 137.7 ms | -2.8 ms |
+| TTS 完整合成中位数 | 668.3 ms | 706.4 ms | +38.1 ms |
+| 三个服务显存合计（nvidia-smi 进程值） | 10,794 MiB | 15,056 MiB | +4,262 MiB |
+
+分用例端到端首音中位数：
+
+| 用例 | 1.7B 质量档 |
+|---|---:|
+| `zh_human_to_en` | 937.7 ms |
+| `zh_tts_to_en` | 806.6 ms |
+| `en_tts_to_zh` | 797.4 ms |
+| `fr_tts_to_zh` | 842.5 ms |
+| `ja_tts_to_en` | 884.8 ms |
+
+结论：模型质量档带来的首音代价约 10–15 ms，本机仍低于 1 秒；远程 1–2 秒预算
+主要留给网络 RTT 和客户端侧。显存仍低于 20 GiB，有桌面和突发空间。原始数据见
+[audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)。
+
+## 测试环境（0.6B 基线）
 
 - GPU：NVIDIA GeForce RTX 3090 24 GB，驱动 570.211.01，CUDA 12.8
 - ASR：Qwen3-ASR-0.6B（Python）
@@ -32,7 +65,7 @@
   流式播放另见下文
 - 测试时没有其他推理请求；网关启动预热和每个用例的预热轮次都已完成
 
-## 测试方法
+## 测试方法（0.6B 基线）
 
 - 每个用例是一段 16 kHz 单声道 WAV，内含一个语音段和尾部静音。
 - 按浏览器麦克风相同的方式实时发送：每次 512 个采样（32 ms），发送完整段落后
@@ -62,7 +95,7 @@
 
 `zh_human_to_en` 来自 `samples/zh_test.mp3`，其余输入由本地 Qwen3-TTS 生成。
 
-## 分用例结果
+## 分用例结果（0.6B 基线）
 
 下表均为端到端首音时间的中位数。
 
@@ -74,7 +107,7 @@
 | `fr_tts_to_zh` | 2405.9 ms | 829.8 ms | 65.5% |
 | `ja_tts_to_en` | 3326.5 ms | 874.7 ms | 73.7% |
 
-## 组件耗时
+## 组件耗时（0.6B 基线）
 
 所有轮次的中位数：
 
@@ -91,7 +124,7 @@ audio.cpp 服务报告的 `ttft_ms` 在预热后通常为 17–27 ms；刚重启
 包含 VAD / ASR / MT 的端到端时间。「总计」是服务器处理时间，不包含 VAD 的
 0.55 秒等待。
 
-## 浏览器端验证
+## 浏览器端验证（0.6B 基线）
 
 - 流式音频通过 Web Audio 的 `MediaStreamAudioDestinationNode` 接到一个隐藏
   `<audio>`，再对该元素调用 `setSinkId`，因此仍然输出到页面中选择的耳机。
@@ -124,6 +157,7 @@ audio.cpp 服务报告的 `ttft_ms` 在预热后通常为 17–27 ms；刚重启
 
 - [baseline-python.json](benchmarks/baseline-python.json)
 - [audiocpp-stream.json](benchmarks/audiocpp-stream.json)
+- [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)（1.7B 质量档）
 
 复测工具是 [scripts/benchmark_pipeline.py](../scripts/benchmark_pipeline.py)：
 
@@ -137,3 +171,5 @@ cd ~/Audio/simul-interpreter
 
 `cases.json` 是一个 JSON 数组，每项包含 `name`、`audio`（16 kHz 单声道 WAV）、
 `source`、`target` 和 `speaker`。脚本要求每个 WAV 只有一个语音段。
+远程网关启用访问令牌时，可用 `--token` 或 `SIMUL_ACCESS_TOKEN` 传入 Bearer
+令牌。

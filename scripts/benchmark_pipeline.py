@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import json
 import math
+import os
 import statistics
 import time
 from pathlib import Path
@@ -55,7 +56,9 @@ def read_case(case: dict[str, Any], vad_model: Any) -> dict[str, Any]:
     return case
 
 
-async def run_round(case: dict[str, Any], url: str) -> dict[str, Any]:
+async def run_round(
+    case: dict[str, Any], url: str, token: str = ""
+) -> dict[str, Any]:
     pcm = case["_pcm"]
     speech_end_sample = case["_speech_end_sample"]
     speech_end_wall: float | None = None
@@ -64,7 +67,10 @@ async def run_round(case: dict[str, Any], url: str) -> dict[str, Any]:
     translation_wall: float | None = None
     wall_start = time.perf_counter()
 
-    async with websockets.connect(url, max_size=64 * 1024 * 1024) as ws:
+    headers = {"Authorization": f"Bearer {token}"} if token else None
+    async with websockets.connect(
+        url, max_size=64 * 1024 * 1024, additional_headers=headers
+    ) as ws:
         await ws.send(
             json.dumps(
                 {
@@ -184,10 +190,10 @@ async def main_async(args: argparse.Namespace) -> int:
             flush=True,
         )
         for _ in range(args.warmup):
-            await run_round(case, args.url)
+            await run_round(case, args.url, args.token)
         rows = []
         for round_index in range(args.rounds):
-            row = await run_round(case, args.url)
+            row = await run_round(case, args.url, args.token)
             rows.append(row)
             print(
                 f"  round {round_index + 1}: first audio {row['first_audio_e2e_ms']} ms, "
@@ -230,6 +236,10 @@ def main() -> int:
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--output", default="")
     parser.add_argument("--url", default="ws://127.0.0.1:8765/ws/stream")
+    parser.add_argument(
+        "--token", default=os.environ.get("SIMUL_ACCESS_TOKEN", ""),
+        help="Bearer token when the gateway has access control enabled",
+    )
     args = parser.parse_args()
     return asyncio.run(main_async(args))
 

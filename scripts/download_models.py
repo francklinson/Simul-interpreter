@@ -9,8 +9,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 MODELS = {
     "asr": [("Qwen/Qwen3-ASR-0.6B", "Qwen3-ASR-0.6B")],
+    "asr_quality": [("Qwen/Qwen3-ASR-1.7B", "Qwen3-ASR-1.7B")],
     "tts": [
         ("Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice", "Qwen3-TTS-12Hz-0.6B-CustomVoice"),
+    ],
+    "tts_quality": [
+        (
+            "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+            "Qwen3-TTS-12Hz-1.7B-CustomVoice",
+        ),
     ],
     "mt": [("Tencent-Hunyuan/Hy-MT2-1.8B", "Hy-MT2-1.8B")],
 }

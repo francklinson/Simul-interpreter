@@ -1,0 +1,1603 @@
+{
+  "dataset": "google/fleurs validation",
+  "model": "models/Qwen3-ASR-0.6B",
+  "name": "qwen3-asr-0.6b",
+  "mode": "hint",
+  "limit_per_language": 50,
+  "seed": 20261221,
+  "device": "cuda:0",
+  "load_seconds": 0.77,
+  "languages": {
+    "en_us": {
+      "language": "English",
+      "primary_metric": "wer",
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0311,
+        "mean": 0.0307,
+        "wer": 0.0311,
+        "wer_mean": 0.0307,
+        "cer": 0.0188
+      },
+      "count": 50,
+      "latency_ms": {
+        "p50": 194.3,
+        "p90": 277.5
+      },
+      "examples": [
+        {
+          "latency_ms": 137.3,
+          "recognized_language": "English",
+          "reference": "when you call someone who is thousands of miles away you are using a satellite",
+          "hypothesis": "when you call someone who is thousands of miles away you are using a satellite"
+        },
+        {
+          "latency_ms": 168.5,
+          "recognized_language": "English",
+          "reference": "in this dynamic transport shuttle everyone is somehow connected with and supporting a transport system based on private cars",
+          "hypothesis": "in this dynamic transport shuttle everyone is show connected with and supporting a transport system based on private cars"
+        },
+        {
+          "latency_ms": 157.5,
+          "recognized_language": "English",
+          "reference": "they are still trying to determine just how large the crash was and how the earth will be affected",
+          "hypothesis": "they are still trying to determine just how large the crash was and how the earth will be affected"
+        },
+        {
+          "latency_ms": 242.6,
+          "recognized_language": "English",
+          "reference": "if you visit the arctic or antarctic areas in the winter you will experience the polar night which means that the sun doesn t rise above the horizon",
+          "hypothesis": "if you visit the arctic or antarctic areas in the winter you will experience the polar night which means that the sun doesn t rise above the horizon"
+        },
+        {
+          "latency_ms": 260.2,
+          "recognized_language": "English",
+          "reference": "some reports put the official death toll at eight and official reports confirm that up to 30 were injured but final numbers are not yet known",
+          "hypothesis": "some reports put the official death toll at eight and official reports confirm that up to thirty were injured but final numbers are not yet known"
+        },
+        {
+          "latency_ms": 149.1,
+          "recognized_language": "English",
+          "reference": "although three people were inside the house when the car impacted it none of them were hurt",
+          "hypothesis": "although three people were inside the house when the car impacted it none of them were hurt"
+        },
+        {
+          "latency_ms": 254.7,
+          "recognized_language": "English",
+          "reference": "next some saddles particularly english saddles have safety bars that allow a stirrup leather to fall off the saddle if pulled backwards by a falling rider",
+          "hypothesis": "next some saddles particularly english saddles that have safety bars that allow a stirrup leather to fall off the saddle if pulled backwards by a falling rider"
+        },
+        {
+          "latency_ms": 262.1,
+          "recognized_language": "English",
+          "reference": "we can start living more friendly to the environment we can join to the environmental movement and we can even be activists in order to reduce the future suffering in some degree",
+          "hypothesis": "we can start living more friendly to the environment we can join to the environmental movement and we can even be activists in order to reduce the future suffering in some degree"
+        },
+        {
+          "latency_ms": 85.3,
+          "recognized_language": "English",
+          "reference": "the major religion in moldova is orthodox christian",
+          "hypothesis": "the major religion in moldova is orthodox christian"
+        },
+        {
+          "latency_ms": 205.8,
+          "recognized_language": "English",
+          "reference": "examples of on site activities include hunting fishing photography bird watching and visiting parks and studying information about the ecosystem",
+          "hypothesis": "examples on off site activities including hunting fishing photography bird watching and visiting parks and studying information about the ecosystem"
+        },
+        {
+          "latency_ms": 140.3,
+          "recognized_language": "English",
+          "reference": "water is spilling over the levee in a section 100 feet wide",
+          "hypothesis": "water is spilling over the levee in a section 100 feet wide"
+        },
+        {
+          "latency_ms": 183.3,
+          "recognized_language": "English",
+          "reference": "many common formats aps family of formats for example are equal to or closely approximate this aspect ratio",
+          "hypothesis": "many common formats eps family of formats for example are equal to or closely approximate this aspect ratio"
+        },
+        {
+          "latency_ms": 138.1,
+          "recognized_language": "English",
+          "reference": "the patient had been to nigeria where some cases of the ebola virus have occurred",
+          "hypothesis": "the patient had been to nigeria where some cases of the ebola virus have occurred"
+        },
+        {
+          "latency_ms": 300.4,
+          "recognized_language": "English",
+          "reference": "across the united states of america there are approximately 400 000 known cases of multiple sclerosis ms leaving it as the leading neurological disease in younger and middle aged adults",
+          "hypothesis": "across the united states of america there are approximately 400 000 known cases of multiple sclerosis leaving it as the leading neurological disease in younger and middle aged adults"
+        },
+        {
+          "latency_ms": 190.6,
+          "recognized_language": "English",
+          "reference": "some patients might have contracted the bug in the hospital dr moll thinks and at least two were hospital health workers",
+          "hypothesis": "some patients might have contracted the bug in the hospital dr mold thinks and at least two were hospital health workers"
+        },
+        {
+          "latency_ms": 175.1,
+          "recognized_language": "English",
+          "reference": "new kingdom ancient egyptians marvelled at their predecessors monuments which were then well over a thousand year old",
+          "hypothesis": "new kingdom ancient egyptians marvelled at the predecessor s monuments which were then well over a thousand years old"
+        },
+        {
+          "latency_ms": 251.8,
+          "recognized_language": "English",
+          "reference": "this new environment has different resources and different competitors so the new population will need different features or adaptations to be a strong competitor than what they had needed before",
+          "hypothesis": "this new environment has different resources and different competitors so the new population will need different features or adaptations to be a strong competitor than what they had needed before"
+        },
+        {
+          "latency_ms": 277.9,
+          "recognized_language": "English",
+          "reference": "i lost my sister and her friend and on my way there were two disabled people in wheelchairs people just jumping over and pushing them armand versace said",
+          "hypothesis": "i lost my sister and her friend and on my way there were two disabled people in wheelchairs people just jumping over and pushing them armand versace said"
+        },
+        {
+          "latency_ms": 195.3,
+          "recognized_language": "English",
+          "reference": "combined with its relative inaccessibility timbuktu has come to be used as a metaphor for exotic distant lands",
+          "hypothesis": "combined with its relative inaccessibility timbuktu has come to be used as a metaphor for exotic distant lands"
+        },
+        {
+          "latency_ms": 122.4,
+          "recognized_language": "English",
+          "reference": "police said that the body appeared to have been there for about a day",
+          "hypothesis": "police said that the body appeared to have been there for about a day"
+        },
+        {
+          "latency_ms": 252.3,
+          "recognized_language": "English",
+          "reference": "it uses satellite based technology as opposed to older ground radar based technology to allow air traffic controllers to pinpoint aircraft with greater precision and give pilots more accurate information",
+          "hypothesis": "it uses satellite based technology as opposed to older ground radar based technology to allow air traffic controllers to pinpoint aircraft with greater precision and give pilots more accurate information"
+        },
+        {
+          "latency_ms": 148.9,
+          "recognized_language": "English",
+          "reference": "this became common practice but the iron caused more wear on the wooden wheels of the wagons",
+          "hypothesis": "this became common practice but the iron caused more wear on the wooden wheels of wagons"
+        },
+        {
+          "latency_ms": 157.6,
+          "recognized_language": "English",
+          "reference": "handicraft products might be defined as antiques though they are younger than similar mass produced goods",
+          "hypothesis": "handcrafted products might be defined as antiques though they are younger than similar mass produced goods"
+        },
+        {
+          "latency_ms": 312.4,
+          "recognized_language": "English",
+          "reference": "his 1 000th stamp was the magnificent great deeds by swedish kings by david klöcker ehrenstrahl in 2000 which is listed in the guinness book of world records",
+          "hypothesis": "his 1 000th stamp was the magnificent great deeds by swedish kings by david cocker as straw in 2000 which is listed in the guinness book of world records"
+        },
+        {
+          "latency_ms": 190.0,
+          "recognized_language": "English",
+          "reference": "scientists say this animal s plumage was chestnut brown on top with a pale or carotenoid colored underside",
+          "hypothesis": "scientists say this animal s plumage was just not brown on top with a pale or carotenoid colored underside"
+        },
+        {
+          "latency_ms": 113.9,
+          "recognized_language": "English",
+          "reference": "most of the life of the hebrew family happened in the open air",
+          "hypothesis": "most of the life of the hebrew family happened in the open air"
+        },
+        {
+          "latency_ms": 127.0,
+          "recognized_language": "English",
+          "reference": "the east african islands are in the indian ocean off the eastern coast of africa",
+          "hypothesis": "the east african islands are in the indian ocean off the eastern coast of africa"
+        },
+        {
+          "latency_ms": 278.3,
+          "recognized_language": "English",
+          "reference": "i lost my sister and her friend and on my way there were two disabled people in wheelchairs people just jumping over and pushing them armand versace said",
+          "hypothesis": "i lost my sister and her friend and on my way there were two disabled people in wheelchairs people just jumping over and pushing them armand visagey said"
+        },
+        {
+          "latency_ms": 135.6,
+          "recognized_language": "English",
+          "reference": "at the beginning dress was heavily influenced by the byzantine culture in the east",
+          "hypothesis": "at the beginning dress was heavily influenced by the byzantine culture in the east"
+        },
+        {
+          "latency_ms": 189.8,
+          "recognized_language": "English",
+          "reference": "scientists say this animal s plumage was chestnut brown on top with a pale or carotenoid colored underside",
+          "hypothesis": "scientists say this animal s plumage was chestnut brown on top with a pale or carotenoid colored underside"
+        },
+        {
+          "latency_ms": 123.0,
+          "recognized_language": "English",
+          "reference": "police said that the body appeared to have been there for about a day",
+          "hypothesis": "police said that the body appeared to have been there for about a day"
+        },
+        {
+          "latency_ms": 259.1,
+          "recognized_language": "English",
+          "reference": "a satellite phone is not generally a replacement for a mobile phone as you have to be outdoors with clear line of sight to the satellite to make a phone call",
+          "hypothesis": "a satellite phone is not generally a replacement for a mobile phone as you have to be outdoors with clear line of sight to the satellite to make a phone call"
+        },
+        {
+          "latency_ms": 218.3,
+          "recognized_language": "English",
+          "reference": "skiing is a major travelling activity with many enthusiasts occasionally known as ski bums planning entire vacations around skiing at a particular location",
+          "hypothesis": "skiing is a major activity with many enthusiasts occasionally known as ski bumbs planning entire vacations around skiing at a particular location"
+        },
+        {
+          "latency_ms": 214.6,
+          "recognized_language": "English",
+          "reference": "ancient roman meals couldn t have included foods that came to europe from america or from asia in later centuries",
+          "hypothesis": "ancient roman meals couldn t have included foods that came from europe that came to europe from america or from asia in later centuries"
+        },
+        {
+          "latency_ms": 214.3,
+          "recognized_language": "English",
+          "reference": "over time as the new population begins to adapt to their new environment they start to look less and less like the other population",
+          "hypothesis": "over time as the new population begins to adapt to their new environment they start to look less and less like the other population"
+        },
+        {
+          "latency_ms": 222.0,
+          "recognized_language": "English",
+          "reference": "the researchers suggested that even though this is the tail of a young dinosaur the sample shows adult plumage and not a chick s down",
+          "hypothesis": "the researchers suggested that even though this is the tail of a young dinosaur the sample shows adult plumage and not a chick s down"
+        },
+        {
+          "latency_ms": 229.1,
+          "recognized_language": "English",
+          "reference": "science s main goal is to figure out the way the world works through the scientific method this method in fact guides most scientific research",
+          "hypothesis": "science s main goal is to figure out the way the world works through the scientific method this method in fact guides most scientific research"
+        },
+        {
+          "latency_ms": 246.2,
+          "recognized_language": "English",
+          "reference": "it warns no one can guarantee that any course of action in iraq at this point will stop sectarian warfare growing violence or a slide toward chaos",
+          "hypothesis": "it warns no one can guarantee that any course of action in iraq at this point will stop sectarian warfare growing violence or a slide towards chaos"
+        },
+        {
+          "latency_ms": 277.5,
+          "recognized_language": "English",
+          "reference": "i lost my sister and her friend and on my way there were two disabled people in wheelchairs people just jumping over and pushing them armand versace said",
+          "hypothesis": "i lost my sister and her friend and on my way there were two disabled people in wheelchairs people just jumping over and pushing them armand versace said"
+        },
+        {
+          "latency_ms": 195.4,
+          "recognized_language": "English",
+          "reference": "before an organization can be innovative leadership must create a culture of innovation as well as shared knowledge and organizational learning",
+          "hypothesis": "before an organization can be innovative leadership must create a culture of innovation as well as shared knowledge and organizational learning"
+        },
+        {
+          "latency_ms": 230.3,
+          "recognized_language": "English",
+          "reference": "in japan the first cherry blossom parties were hosted by the emperor only for himself and other members of the aristocracy around the imperial court",
+          "hypothesis": "in japan the first cherry blossom parties were hosted by the emperor only for himself and other members of the aristocracy around the imperial court"
+        },
+        {
+          "latency_ms": 184.0,
+          "recognized_language": "English",
+          "reference": "scientists say this animal s plumage was chestnut brown on top with a pale or carotenoid colored underside",
+          "hypothesis": "scientists say this animal s plumage was chestnut brown on top with a pale or carotenoid colored underside"
+        },
+        {
+          "latency_ms": 180.5,
+          "recognized_language": "English",
+          "reference": "ancient roman meals couldn t have included foods that came to europe from america or from asia in later centuries",
+          "hypothesis": "ancient roman meals couldn t have included foods that came to europe from america or from asia in later centuries"
+        },
+        {
+          "latency_ms": 180.2,
+          "recognized_language": "English",
+          "reference": "the views presented are often cursory general and oversimplified compared to the more detailed information available elsewhere",
+          "hypothesis": "the views presented are often cursory general and oversimplified compared to the more detailed information available elsewhere"
+        },
+        {
+          "latency_ms": 242.1,
+          "recognized_language": "English",
+          "reference": "if you visit the arctic or antarctic areas in the winter you will experience the polar night which means that the sun doesn t rise above the horizon",
+          "hypothesis": "if you visit the arctic or antarctic areas in the winter you will experience the polar night which means that the sun doesn t rise above the horizon"
+        },
+        {
+          "latency_ms": 194.3,
+          "recognized_language": "English",
+          "reference": "there are many beaches due to auckland s straddling of two harbours the most popular ones are in three areas",
+          "hypothesis": "there are many beaches due to auckland s straddling of two harbors the most popular ones are in three areas"
+        },
+        {
+          "latency_ms": 277.1,
+          "recognized_language": "English",
+          "reference": "arly velasquez of mexico finished fifteenth in the men s sitting super g new zealand s adam hall finished ninth in the men s standing super g",
+          "hypothesis": "arly velasquez of mexico finished 15th in the men s sitting super g new zealand s adam hall finished 9th in the men s standing super g"
+        },
+        {
+          "latency_ms": 351.4,
+          "recognized_language": "English",
+          "reference": "his 1 000th stamp was the magnificent great deeds by swedish kings by david klöcker ehrenstrahl in 2000 which is listed in the guinness book of world records",
+          "hypothesis": "his 1 000th stamp was the magnificent great deeds by swedish kings by david cronkite shroald in 2000 which is listed in the guinness book of world records"
+        },
+        {
+          "latency_ms": 114.5,
+          "recognized_language": "English",
+          "reference": "the spaniards started the colonization period which lasted for three centuries",
+          "hypothesis": "the spaniards started the colonization period which lasted for three centuries"
+        },
+        {
+          "latency_ms": 166.2,
+          "recognized_language": "English",
+          "reference": "thousands of years ago a man called aristarchus said that the solar system moved around the sun",
+          "hypothesis": "thousands of years ago a man called aristarchus said that the solar system moved around the sun"
+        }
+      ]
+    },
+    "cmn_hans_cn": {
+      "language": "Chinese",
+      "primary_metric": "cer",
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0687,
+        "mean": 0.0606
+      },
+      "count": 50,
+      "latency_ms": {
+        "p50": 185.4,
+        "p90": 250.7
+      },
+      "examples": [
+        {
+          "latency_ms": 227.9,
+          "recognized_language": "Chinese",
+          "reference": "报 告 警 告 称 没 有 人 能 保 证 目 前 在 伊 拉 克 采 取 的 任 何 行 动 能 够 阻 止 宗 派 战 争 不 断 增 长 的 暴 力 或 走 向 混 乱",
+          "hypothesis": "报告警告称 没有人能保证目前在伊拉克采取的任何行动 能够阻止宗派战争不断增长的暴力或走向混乱"
+        },
+        {
+          "latency_ms": 189.9,
+          "recognized_language": "Chinese",
+          "reference": "最 终 木 轮 被 铁 轮 所 取 代 1767 年 第 一 条 全 铁 轨 道 问 世",
+          "hypothesis": "最终 木轮被铁轮所取代 1767年 第一条全铁轨道问世"
+        },
+        {
+          "latency_ms": 149.5,
+          "recognized_language": "Chinese",
+          "reference": "新 王 国 时 期 的 古 埃 及 人 惊 叹 于 其 前 辈 的 已 有 一 千 多 年 历 史 的 纪 念 碑",
+          "hypothesis": "新国王时期的古埃及人惊叹于其前辈的已有一千多年的历史的纪念碑"
+        },
+        {
+          "latency_ms": 91.8,
+          "recognized_language": "Chinese",
+          "reference": "内 陆 水 道 可 以 作 为 假 期 游 玩 的 一 个 不 错 的 主 题",
+          "hypothesis": "内陆水道可以作为假期游玩的一个不错的主题"
+        },
+        {
+          "latency_ms": 302.2,
+          "recognized_language": "Chinese",
+          "reference": "这 位 奥 运 会 金 牌 得 主 本 应 参 加 100 米 和 200 米 自 由 泳 和 英 联 邦 运 动 会 的 三 项 接 力 赛 但 由 于 他 的 抱 怨 他 的 健 康 状 况 一 直 受 到 质 疑",
+          "hypothesis": "这位奥运会金牌得主本应该参加100米和200米自由泳和英联邦运动会的三项接力赛 但由于他的抱怨 他的健康状况一直受到质疑"
+        },
+        {
+          "latency_ms": 119.0,
+          "recognized_language": "Chinese",
+          "reference": "然 后 拉 卡 辛 格 带 头 唱 了 拜 赞 歌",
+          "hypothesis": "然后 拉卡辛格带头唱了 拜赞歌"
+        },
+        {
+          "latency_ms": 87.6,
+          "recognized_language": "Chinese",
+          "reference": "绘 图 分 析 的 结 果 将 发 布 在 公 网 上",
+          "hypothesis": "绘图分析的结果将发布在公网上"
+        },
+        {
+          "latency_ms": 128.8,
+          "recognized_language": "Chinese",
+          "reference": "有 些 音 乐 节 会 为 带 小 孩 的 家 庭 设 立 特 别 的 露 营 区",
+          "hypothesis": "有些音乐节会为带小孩子的家庭设立特别的露营区"
+        },
+        {
+          "latency_ms": 120.2,
+          "recognized_language": "Chinese",
+          "reference": "这 是 马 特 利 martelly 四 年 来 第 五 次 入 选 海 地 临 时 选 举 委 员 会 cep",
+          "hypothesis": "这是马特利第四年来第五次入选海地临时选举委员会"
+        },
+        {
+          "latency_ms": 207.4,
+          "recognized_language": "Chinese",
+          "reference": "女 性 应 该 意 识 到 文 化 差 异 可 能 会 导 致 她 们 所 认 为 的 骚 扰 行 为 而 且 被 人 尾 随 抓 胳 膊 等 情 况 并 不 少 见",
+          "hypothesis": "女性应该意识到文化差异可能会导致她们所认为的骚扰行为 而且被人尾随 抓胳膊等情况并不少见"
+        },
+        {
+          "latency_ms": 377.0,
+          "recognized_language": "Chinese",
+          "reference": "108 碟 珍 馐 奉 纳 chhappan bhog 在 印 度 教 中 chhappan bhog 指 供 奉 神 灵 的 56 种 不 同 食 物 其 中 包 括 糖 果 水 果 坚 果 菜 品 等 物 供 奉 给 baba shyam",
+          "hypothesis": "一百零八碟珍馐奉纳 在印度教中 champagogue指供奉神灵的五十六种不同食物 其中包括糖果 水果 坚果 菜品等物 供奉给巴巴沙亚"
+        },
+        {
+          "latency_ms": 196.4,
+          "recognized_language": "Chinese",
+          "reference": "阿 拉 伯 人 也 把 伊 斯 兰 教 带 到 了 这 片 土 地 这 一 教 义 在 科 摩 罗 和 马 约 特 国 家 盛 行",
+          "hypothesis": "阿拉伯人也把伊斯兰教带到了这片土地 这一教义在科摩罗和马约特国家盛行"
+        },
+        {
+          "latency_ms": 201.4,
+          "recognized_language": "Chinese",
+          "reference": "不 过 这 些 森 林 不 仅 仅 是 红 树 林 沼 泽 里 面 还 有 一 些 巨 大 丛 林 的 遗 迹 这 些 丛 林 曾 经 长 满 了 恒 河 平 原",
+          "hypothesis": "不过 这些森林不仅仅是红树林沼泽 里面还有一些巨大丛林的遗迹 这些丛林曾经长满了恒河平原"
+        },
+        {
+          "latency_ms": 194.2,
+          "recognized_language": "Chinese",
+          "reference": "东 非 岛 屿 位 于 非 洲 东 海 岸 外 的 印 度 洋 上",
+          "hypothesis": "东非岛屿位于北 东非岛屿位于北 东非岛屿位于非洲东海岸外的印度洋上"
+        },
+        {
+          "latency_ms": 136.4,
+          "recognized_language": "Chinese",
+          "reference": "大 多 数 地 区 都 能 坐 到 舒 适 结 实 的 日 本 coaster 小 巴 车",
+          "hypothesis": "大多数地区都能坐到舒适结实的日本 coast 小巴小巴车"
+        },
+        {
+          "latency_ms": 183.6,
+          "recognized_language": "Chinese",
+          "reference": "然 而 大 多 数 指 示 牌 都 只 使 用 加 泰 罗 尼 亚 语 因 为 这 是 法 律 规 定 的 第 一 官 方 语 言",
+          "hypothesis": "然而 大多数指示牌都只使用加泰罗尼亚语 因为这是法律规定的第一官方语言"
+        },
+        {
+          "latency_ms": 90.5,
+          "recognized_language": "Chinese",
+          "reference": "他 称 他 制 作 了 一 个 wifi 门 铃",
+          "hypothesis": "他称 他制作了一个wifi门铃"
+        },
+        {
+          "latency_ms": 188.4,
+          "recognized_language": "Chinese",
+          "reference": "最 后 结 果 是 一 分 险 胜 比 分 为 21 比 20 结 束 了 全 黑 队 连 胜 15 场 的 局 面",
+          "hypothesis": "最后结果是一分险胜 比分为二十一比二十 结束了全黑队连胜十五场的局面"
+        },
+        {
+          "latency_ms": 234.3,
+          "recognized_language": "Chinese",
+          "reference": "藏 传 佛 教 以 佛 陀 的 教 义 为 基 础 但 通 过 大 乘 佛 教 的 普 世 之 爱 和 印 度 瑜 伽 的 许 多 技 巧 得 到 了 拓 展",
+          "hypothesis": "藏传佛教以佛陀的教义为基础 但通过大乘佛教的普世之爱和印度瑜伽的许多技巧得到了拓展"
+        },
+        {
+          "latency_ms": 158.7,
+          "recognized_language": "Chinese",
+          "reference": "这 名 患 者 曾 去 过 尼 日 利 亚 当 地 曾 出 现 数 宗 埃 博 拉 病 毒 的 病 例",
+          "hypothesis": "这名患者曾去过尼日利亚 当地曾出现宿踪埃博拉病毒的病例"
+        },
+        {
+          "latency_ms": 121.3,
+          "recognized_language": "Chinese",
+          "reference": "有 些 音 乐 节 会 为 带 小 孩 的 家 庭 设 立 特 别 的 露 营 区",
+          "hypothesis": "有些音乐节会为带小孩的家庭设立特别的露营区"
+        },
+        {
+          "latency_ms": 185.4,
+          "recognized_language": "Chinese",
+          "reference": "随 着 时 间 的 推 移 新 的 种 群 开 始 适 应 新 的 环 境 它 们 开 始 变 得 与 其 他 种 群 越 来 越 不 相 似 了",
+          "hypothesis": "随着时间的推移 新的种群开始适应新的环境 它们开始变得与其他种群越来越不相似了"
+        },
+        {
+          "latency_ms": 222.3,
+          "recognized_language": "Chinese",
+          "reference": "藏 传 佛 教 以 佛 陀 的 教 义 为 基 础 但 通 过 大 乘 佛 教 的 普 世 之 爱 和 印 度 瑜 伽 的 许 多 技 巧 得 到 了 拓 展",
+          "hypothesis": "藏传佛教以佛陀的教义为基础 但通过大乘佛教的普世之爱和印度瑜伽的许多技巧得到了拓展"
+        },
+        {
+          "latency_ms": 142.6,
+          "recognized_language": "Chinese",
+          "reference": "对 于 那 些 计 划 怎 么 度 过 空 档 年 的 人 来 说 游 学 成 为 越 来 越 受 欢 迎 的 选 择",
+          "hypothesis": "对于那些计划怎么度过空档年的人来说 游学成为越来越受欢迎的选择"
+        },
+        {
+          "latency_ms": 196.0,
+          "recognized_language": "Chinese",
+          "reference": "日 本 拥 有 近 7000 个 岛 屿 最 大 的 是 本 州 岛 这 让 日 本 成 为 了 世 界 第 七 大 岛 国",
+          "hypothesis": "日本拥有近7000个岛屿 最大的是本州岛 这让日本成为了世界第七大岛国"
+        },
+        {
+          "latency_ms": 150.9,
+          "recognized_language": "Chinese",
+          "reference": "这 成 了 普 遍 做 法 但 铁 片 会 使 木 制 的 马 车 轮 子 磨 损 更 严 重",
+          "hypothesis": "这成了普遍做法 但铁片会使木质的马车轮子磨损更严重"
+        },
+        {
+          "latency_ms": 100.6,
+          "recognized_language": "Chinese",
+          "reference": "警 方 说 尸 体 看 上 去 在 那 里 放 了 一 天 左 右",
+          "hypothesis": "警方说 尸体看上去在那里放了一天左右"
+        },
+        {
+          "latency_ms": 213.0,
+          "recognized_language": "Chinese",
+          "reference": "报 告 警 告 称 没 有 人 能 保 证 目 前 在 伊 拉 克 采 取 的 任 何 行 动 能 够 阻 止 宗 派 战 争 不 断 增 长 的 暴 力 或 走 向 混 乱",
+          "hypothesis": "报告警告称 没有人能保证目前在伊拉克采取的任何行动能够阻止中派战争 不断增长的暴力或走向混乱"
+        },
+        {
+          "latency_ms": 174.7,
+          "recognized_language": "Chinese",
+          "reference": "与 其 他 地 方 提 供 的 更 详 细 的 信 息 相 比 这 里 所 提 供 的 建 议 往 往 较 为 粗 略 笼 统 且 过 于 简 单",
+          "hypothesis": "与其他地方提供的更详细的信息相比 这里所提供的建议往往较为粗略 笼统且过于简单"
+        },
+        {
+          "latency_ms": 190.7,
+          "recognized_language": "Chinese",
+          "reference": "当 你 刚 出 国 时 人 们 可 能 会 很 有 耐 心 很 体 谅 你 因 为 他 们 知 道 旅 行 者 来 到 新 国 家 需 要 适 应",
+          "hypothesis": "当你刚出国时 人们可能会很有耐心 很体谅你 因为他们知道旅行者来到新国家需要适应"
+        },
+        {
+          "latency_ms": 232.4,
+          "recognized_language": "Chinese",
+          "reference": "这 个 新 的 环 境 有 不 同 的 资 源 和 不 同 的 竞 争 对 手 所 以 新 的 种 群 将 需 要 不 同 的 特 征 或 适 应 能 力 来 成 为 一 个 强 有 力 的 竞 争 对 手 而 不 是 它 们 之 前 所 需 要 的 那 些",
+          "hypothesis": "这个新的环境有不同的资源和不同的竞争对手 所以新的种群需要不同的特征和适应能力来成为一个强有力的竞争对手 而不是他们之前所需要的那些"
+        },
+        {
+          "latency_ms": 131.3,
+          "recognized_language": "Chinese",
+          "reference": "圣 诞 节 是 基 督 教 最 重 要 的 节 日 之 一 是 为 了 庆 祝 基 督 诞 辰 而 设 立 的",
+          "hypothesis": "圣诞节是基督教最重要的节日之一 是为了庆祝基督诞辰而设立的"
+        },
+        {
+          "latency_ms": 252.0,
+          "recognized_language": "Chinese",
+          "reference": "北 部 或 者 说 森 蒂 纳 尔 岭 拥 有 南 极 洲 最 高 的 山 脉 文 森 山 脉 最 高 峰 是 4892 米 的 文 森 峰",
+          "hypothesis": "北部 或者说 森迪纳尔岭拥有南极洲最高的山脉 文森山脉 最高峰是4 292米的文森峰"
+        },
+        {
+          "latency_ms": 178.4,
+          "recognized_language": "Chinese",
+          "reference": "几 个 世 纪 后 从 美 洲 或 亚 洲 传 入 欧 洲 的 食 物 不 可 能 出 现 在 古 罗 马 人 的 饮 食 当 中",
+          "hypothesis": "几个世纪后 从美洲或亚洲传入欧洲的食物不可能出现在古罗马人的饮食当中"
+        },
+        {
+          "latency_ms": 243.3,
+          "recognized_language": "Chinese",
+          "reference": "这 个 新 的 环 境 有 不 同 的 资 源 和 不 同 的 竞 争 对 手 所 以 新 的 种 群 将 需 要 不 同 的 特 征 或 适 应 能 力 来 成 为 一 个 强 有 力 的 竞 争 对 手 而 不 是 它 们 之 前 所 需 要 的 那 些",
+          "hypothesis": "这个新的环境有不同的资源和不同的竞争对手 所以新的种群将需要不同的特征或适应能力来成为一个强有力的竞争对手 而不是他们之前所需要的那些"
+        },
+        {
+          "latency_ms": 263.9,
+          "recognized_language": "Chinese",
+          "reference": "她 的 第 一 个 项 目 是 障 碍 滑 雪 并 在 第 一 回 合 以 未 完 成 的 成 绩 结 束 比 赛 该 比 赛 116 名 参 赛 者 中 有 36 人 取 得 了 相 同 的 成 绩",
+          "hypothesis": "他的第一个项目是障碍滑雪 并在第一回合以未完成的成绩结束比赛 该比赛一百一十六名参赛者中有三十六人取得了相同的成绩"
+        },
+        {
+          "latency_ms": 243.7,
+          "recognized_language": "Chinese",
+          "reference": "当 被 要 求 发 表 看 法 时 米 勒 说 迈 克 在 听 证 会 上 说 了 很 多 我 当 时 正 在 做 准 备 所 以 没 听 清 他 在 说 什 么",
+          "hypothesis": "当被要求发表看法时 米勒说 麦克在听证会上说了很多 我当时正在做准备 所以没有听清他在说什么"
+        },
+        {
+          "latency_ms": 299.5,
+          "recognized_language": "Chinese",
+          "reference": "罗 宾 乌 萨 帕 robin uthappa 取 得 了 本 局 的 最 高 分 投 出 了 11 个 四 分 球 和 2 个 六 分 球 仅 投 出 41 个 球 便 赢 得 70 分",
+          "hypothesis": "罗宾 乌萨帕取得了本局的最高分 投出了十一个四分球和两个六分球 仅投出四十一个球便赢得七十分"
+        },
+        {
+          "latency_ms": 148.9,
+          "recognized_language": "Chinese",
+          "reference": "现 场 活 动 包 括 打 猎 钓 鱼 摄 影 观 鸟 参 观 公 园 和 研 究 生 态 系 统",
+          "hypothesis": "现场活动包括打猎 钓鱼 摄影 观鸟 参观公园和研究生态系统"
+        },
+        {
+          "latency_ms": 235.0,
+          "recognized_language": "Chinese",
+          "reference": "科 学 家 认 为 美 洲 豹 猫 是 通 过 气 味 和 嗅 探 猎 物 在 地 面 上 的 踪 迹 来 跟 踪 和 寻 找 要 捕 食 的 动 物 的",
+          "hypothesis": "科学家认为 美洲豹猫是通过气味和嗅探猎物在地面上的踪迹来跟踪和寻找要捕食的动物的"
+        },
+        {
+          "latency_ms": 202.3,
+          "recognized_language": "Chinese",
+          "reference": "当 你 刚 出 国 时 人 们 可 能 会 很 有 耐 心 很 体 谅 你 因 为 他 们 知 道 旅 行 者 来 到 新 国 家 需 要 适 应",
+          "hypothesis": "当你刚出国时 人们可能会很有耐心 很体谅你 因为他们知道旅行者来到新国家需要适应"
+        },
+        {
+          "latency_ms": 172.3,
+          "recognized_language": "Chinese",
+          "reference": "许 多 常 见 格 式 例 如 aps 格 式 系 列 都 与 这 个 长 宽 比 相 同 或 相 当 接 近",
+          "hypothesis": "许多常见格式 例如 aps 格式系列 都与这个长宽比相同或相当接近"
+        },
+        {
+          "latency_ms": 168.1,
+          "recognized_language": "Chinese",
+          "reference": "一 般 来 说 卫 星 电 话 不 能 取 代 移 动 电 话 因 为 只 有 在 卫 星 信 号 畅 通 的 室 外 才 能 进 行 通 话",
+          "hypothesis": "一般来说 卫星电话不能取代移动电话 因为只有在卫星信号畅通的室外才能进行通话"
+        },
+        {
+          "latency_ms": 242.4,
+          "recognized_language": "Chinese",
+          "reference": "科 学 家 认 为 美 洲 豹 猫 是 通 过 气 味 和 嗅 探 猎 物 在 地 面 上 的 踪 迹 来 跟 踪 和 寻 找 要 捕 食 的 动 物 的",
+          "hypothesis": "科学家认为 美洲豹猫是通过气味和嗅探猎物在地面上的踪迹来跟踪和寻找要捕食的动物的"
+        },
+        {
+          "latency_ms": 127.0,
+          "recognized_language": "Chinese",
+          "reference": "人 工 智 能 ai 的 研 究 涉 及 制 造 机 器 让 需 要 智 能 行 为 的 任 务 自 动 化",
+          "hypothesis": "人工智能 ai 的研究涉及制造机器 让需要智能行为的任务自动化"
+        },
+        {
+          "latency_ms": 191.2,
+          "recognized_language": "Chinese",
+          "reference": "手 工 艺 品 可 能 会 被 定 义 为 古 董 尽 管 相 比 于 批 量 生 产 的 同 类 产 品 手 工 艺 品 的 年 份 要 短 得 多",
+          "hypothesis": "手工艺品可能会被定义为古董 尽管相比于批量生产的同类产品 手工艺品的年份要短得多"
+        },
+        {
+          "latency_ms": 113.0,
+          "recognized_language": "Chinese",
+          "reference": "东 非 岛 屿 位 于 非 洲 东 海 岸 外 的 印 度 洋 上",
+          "hypothesis": "东非岛屿位于非洲东海岸外的印度洋上"
+        },
+        {
+          "latency_ms": 111.2,
+          "recognized_language": "Chinese",
+          "reference": "人 工 智 能 ai 的 研 究 涉 及 制 造 机 器 让 需 要 智 能 行 为 的 任 务 自 动 化",
+          "hypothesis": "人工智能的研究涉及制造机器 让需要智能行为的任务自动化"
+        },
+        {
+          "latency_ms": 250.7,
+          "recognized_language": "Chinese",
+          "reference": "这 些 条 款 必 须 得 到 所 有 州 的 一 致 同 意 才 能 进 行 修 改 而 各 州 对 待 中 央 政 府 的 态 度 十 分 轻 慢 以 至 于 其 州 立 代 表 经 常 缺 席",
+          "hypothesis": "这些条款必须得到所有州的一致同意才能进行修改 而各州对待中央政府的态度十分轻慢 以至于七州立代表经常缺席"
+        },
+        {
+          "latency_ms": 113.0,
+          "recognized_language": "Chinese",
+          "reference": "他 们 仍 在 努 力 确 定 这 次 撞 击 的 规 模 以 及 对 地 球 的 影 响",
+          "hypothesis": "他们仍在努力确定这次撞击的规模以及对地球的影响"
+        }
+      ]
+    },
+    "ja_jp": {
+      "language": "Japanese",
+      "primary_metric": "cer",
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0796,
+        "mean": 0.0752
+      },
+      "count": 50,
+      "latency_ms": {
+        "p50": 252.7,
+        "p90": 341.6
+      },
+      "examples": [
+        {
+          "latency_ms": 194.1,
+          "recognized_language": "Japanese",
+          "reference": "多くの場合 海外のギャップイヤーコースに入学することで 帰国後に実際に大学に進学しやすくなります",
+          "hypothesis": "多くの場合 海外のギャップイヤコースに入学することで 企画後に実際に大学に進学しやすくなります"
+        },
+        {
+          "latency_ms": 210.3,
+          "recognized_language": "Japanese",
+          "reference": "全国から集まった有名な歌手たちがシュリーシャムの足元にバジャン聖歌を捧げました",
+          "hypothesis": "全国から集まった有名な歌手たちが ジョリー シャムの足元にバジャン成果を捧げました"
+        },
+        {
+          "latency_ms": 252.3,
+          "recognized_language": "Japanese",
+          "reference": "手工芸品は 大量生産された類似品よりも歴史は浅いのですが 骨董品と定義されることもあります",
+          "hypothesis": "試造原品は大量生産された類似品よりも歴史は浅いのですが コットン品と定義されることもあります"
+        },
+        {
+          "latency_ms": 301.0,
+          "recognized_language": "Japanese",
+          "reference": "しかし カタルーニャ語が第一公用語として法律で定められているため ほとんどの標識がカタルーニャ語のみで表示されています",
+          "hypothesis": "しかし カタルーニャ語が第一公言語として法律に定められているため ほとんどの標識がカタルーニャ語の文で表示されています"
+        },
+        {
+          "latency_ms": 333.9,
+          "recognized_language": "Japanese",
+          "reference": "現地での活動の例としては 狩猟 釣り 写真撮影 バードウォッチング 公園の見学や生態系に関する情報調査などが挙げられます",
+          "hypothesis": "現地での活動の例としては 狩猟 釣り 写真撮影 バードウォッチング 公園の見学や生態系に関する情報調査などが挙げられます"
+        },
+        {
+          "latency_ms": 212.2,
+          "recognized_language": "Japanese",
+          "reference": "また nhkは新潟県の柏崎刈羽原発が正常に稼働していると報道していました",
+          "hypothesis": "また n h k は新潟県の柏崎港には原発が正常に稼働していると報道していました"
+        },
+        {
+          "latency_ms": 197.0,
+          "recognized_language": "Japanese",
+          "reference": "水は幅100フィートの範囲にわたって堤防の上にこぼれ落ちています",
+          "hypothesis": "水は幅100フィートの範囲にわたって堤防の上にこぼれ落ちています"
+        },
+        {
+          "latency_ms": 265.9,
+          "recognized_language": "Japanese",
+          "reference": "日本で最初に開かれた花見は 天皇が自らと朝廷周辺に住まう貴族のためだけに主催したものでした",
+          "hypothesis": "日本で最初に開かれた花見は天皇が自らと朝廷周辺に住む貴族のためだけに主催したものでした"
+        },
+        {
+          "latency_ms": 280.6,
+          "recognized_language": "Japanese",
+          "reference": "条項の改正には 全州から全会一致の同意が必要でしたが 各州は中央政府を軽視していたので 代表者が欠席することもしばしばでした",
+          "hypothesis": "条項の改正には前州から全会一致の同意が必要でしたが 各州は中央政府を継承していたので代表者が決議することもしばしばした"
+        },
+        {
+          "latency_ms": 333.9,
+          "recognized_language": "Japanese",
+          "reference": "北部のセンティネル山脈には 南極大陸最高峰のヴィンソン山脈があり 標高4892mのヴィンソン山がそびえています",
+          "hypothesis": "北部のセントネル300には南極大陸最高峰のビンソン300があり 標高4 892メートルのビンソン山がそびえています"
+        },
+        {
+          "latency_ms": 340.5,
+          "recognized_language": "Japanese",
+          "reference": "私は妹やその友人とはぐれてしまったのですが 途中で車椅子に乗った障害者が2人いて 飛び越えて車椅子を押している人たちがいました とアルマン ヴェルサーチさんは語っています",
+          "hypothesis": "私は妹やその友人とはぐりてしまったのですが 途中で車椅子に乗った障害者が二人いて飛び越えて車椅子をしているたちがいました とアルマ アンビルサッチさんは語っています"
+        },
+        {
+          "latency_ms": 347.5,
+          "recognized_language": "Japanese",
+          "reference": "ロビン ウタッパは 11本のフォーと2本のシックスを打って わずか41球でイニング最高得点となる70ランを記録した",
+          "hypothesis": "ロビン ウタッパは11本のフォート 2本のシックスを打ってわずか41球でイニング最高得点となる70ランを記録した"
+        },
+        {
+          "latency_ms": 322.2,
+          "recognized_language": "Japanese",
+          "reference": "公園の面積は19 500 km2にわたり 14の生態圏に分かれており 各圏に異なる野生生物が生息しています",
+          "hypothesis": "公園の面積は19 500キロ平方メートルにわたり 14の生態系に分かれており 各県に異なる野生生物が生息しています"
+        },
+        {
+          "latency_ms": 339.8,
+          "recognized_language": "Japanese",
+          "reference": "北部のセンティネル山脈には 南極大陸最高峰のヴィンソン山脈があり 標高4892mのヴィンソン山がそびえています",
+          "hypothesis": "北部のセントネル300には南極大陸最高峰のヴィンソン300があり 標高4 892メートルのヴィンソン山がそびえています"
+        },
+        {
+          "latency_ms": 115.5,
+          "recognized_language": "Japanese",
+          "reference": "彼はwi fiで鳴るドアベルを作ったそうです",
+          "hypothesis": "彼は wi fi でなるドアベルを作ったそうです"
+        },
+        {
+          "latency_ms": 200.2,
+          "recognized_language": "Japanese",
+          "reference": "何千年も前に アリスタルコスという学者が 太陽系は太陽の周りを移動していると言いました",
+          "hypothesis": "何千年も前にアリストテレスという学者が太陽系は太陽の周りを移動していると言いました"
+        },
+        {
+          "latency_ms": 216.3,
+          "recognized_language": "Japanese",
+          "reference": "今年最大の大会は12月にラスカニタスのポロ競技場で開催されます",
+          "hypothesis": "今年最大の大会は10月にラスカニタスのポロ競技場で開催されます"
+        },
+        {
+          "latency_ms": 306.8,
+          "recognized_language": "Japanese",
+          "reference": "まもなく暴動鎮圧用の装備を着用した警官たちが収容所に入り 催涙ガスで受刑者を追い詰めました",
+          "hypothesis": "まもなくボード浸圧用の装備を着用した警官たちが収容所に入り 再類ガスで受刑者を追い詰めました"
+        },
+        {
+          "latency_ms": 277.4,
+          "recognized_language": "Japanese",
+          "reference": "ティンブクトゥ という地名は 簡単には行けない場所であることと相まって エキゾチックで遠い土地の隠喩として使われるようになりました",
+          "hypothesis": "ティンブクトという地名は簡単に行けない場所であることと相まって エキゾチックで遠い土地の因由として使われるようになりました"
+        },
+        {
+          "latency_ms": 208.8,
+          "recognized_language": "Japanese",
+          "reference": "全国から集まった有名な歌手たちがシュリーシャムの足元にバジャン聖歌を捧げました",
+          "hypothesis": "全国から集まった有名な歌手たちがシュリー シャムの足元にバジャン聖歌を捧げました"
+        },
+        {
+          "latency_ms": 171.6,
+          "recognized_language": "Japanese",
+          "reference": "しかし 変更願いや要望は ホテルに直接ではなく まず旅行代理店に連絡してください",
+          "hypothesis": "しかし変更願いや要望はホテルに直接ではなく まず旅行代理店に連絡してください"
+        },
+        {
+          "latency_ms": 281.5,
+          "recognized_language": "Japanese",
+          "reference": "自治体は 原発周辺の住民に屋外に出ないように警告し エアコンを切り 水道水を飲まないように警告しています",
+          "hypothesis": "自治体は原発周辺の住民に屋外に出ないように警告し エアコンを切り 水道水を飲まないように警告しています"
+        },
+        {
+          "latency_ms": 238.1,
+          "recognized_language": "Japanese",
+          "reference": "何千マイルも離れた場所にいる相手に電話をかけると自動的に衛星を経由した通話になります",
+          "hypothesis": "何千マイルも離れた場所にいる相手に電話をかけると自動的に衛星を経由した通話になります"
+        },
+        {
+          "latency_ms": 216.2,
+          "recognized_language": "Japanese",
+          "reference": "新王国の古代エジプト人たちは 当時千年以上前に建てられた前身のモニュメントに驚嘆しました",
+          "hypothesis": "新王国の古代ギブト人たちは当時千年以上前に建てられた全身のモリメントに共闘しました"
+        },
+        {
+          "latency_ms": 187.0,
+          "recognized_language": "Japanese",
+          "reference": "これが一般的になりましたが 鉄は馬車の木製車輪の摩耗が進む原因になりました",
+          "hypothesis": "これが一般的になりましたが 鉄は場所の木製シャ輪の間をが進む原因になりました"
+        },
+        {
+          "latency_ms": 252.7,
+          "recognized_language": "Japanese",
+          "reference": "最終スコア21対20の1点差勝利で オールブラックスの15連勝に終止符が打たれました",
+          "hypothesis": "最終スコア二十一対二十一点差勝利でオールブラックスの十五連勝に終止符が打たれました"
+        },
+        {
+          "latency_ms": 261.1,
+          "recognized_language": "Japanese",
+          "reference": "組織が革新的であるためには リーダーシップにより 知識の共有や組織学習だけでなく イノベーション文化を創造しなければなりません",
+          "hypothesis": "組織が革新的であるためにはリーダーシップにより知識の共有や組織学習だけでなく イノベーション文化を創造しなければなりません"
+        },
+        {
+          "latency_ms": 394.3,
+          "recognized_language": "Japanese",
+          "reference": "メキシコのアーリー ベラスケスは 男子シッティングスーパーgで15位に終わりました ニュージーランドのアダム ホールは 男子スタンディング スーパーgで9位に入賞しました",
+          "hypothesis": "メキシコのアーリーベラスケスは男子シッティングスーパージで15位に終わりました ニュージーランドのアダムホールは男子スタンディングスーパージで9位に入賞しました"
+        },
+        {
+          "latency_ms": 133.7,
+          "recognized_language": "Japanese",
+          "reference": "その後 ラッカ シンが先頭に立ってバジャンを歌いました",
+          "hypothesis": "その後 落下シンが先頭に立ってバジャンを歌いました"
+        },
+        {
+          "latency_ms": 341.1,
+          "recognized_language": "Japanese",
+          "reference": "この森林はただマングローブが生えているだけの沼地ではありません 森林には かつてヒンドゥスターン平野を覆っていた広大なジャングルが残っている最後の場所も含まれています",
+          "hypothesis": "この森林はただマングロバが生えているだけの町ではありません 森林にはかつてインドスタンヘアを覆っていた高台なジャングルが残っている最後の場所も含まれています"
+        },
+        {
+          "latency_ms": 122.4,
+          "recognized_language": "Japanese",
+          "reference": "マルテリーにとっては4年間で5度目のcepです",
+          "hypothesis": "マルテリーにとっては4年間で5度目のcepです"
+        },
+        {
+          "latency_ms": 236.5,
+          "recognized_language": "Japanese",
+          "reference": "日本には約7 000の島々があり その最大は本州列島で 世界で7番目に大きい島とされています",
+          "hypothesis": "日本には約7000の島々があり その最大は本州列島で 世界で7番目に大きい島とされています"
+        },
+        {
+          "latency_ms": 282.3,
+          "recognized_language": "Japanese",
+          "reference": "また 国連では 地球温暖化の影響を被っている国々がその影響に対処できるように支援するための基金について最終決定したいと考えています",
+          "hypothesis": "また国連では地球温暖化の影響をこうむっているグリグリがその影響に対処できるように支援するための基金について最終決定したいと考えています"
+        },
+        {
+          "latency_ms": 171.6,
+          "recognized_language": "Japanese",
+          "reference": "内陸の水路に沿った散策は休日を過ごすうえで面白いテーマになるでしょう",
+          "hypothesis": "内陸の水路に沿った散策は休日を過ごす上で面白いテーマになるでしょう"
+        },
+        {
+          "latency_ms": 252.8,
+          "recognized_language": "Japanese",
+          "reference": "イランでは航空事故は珍しくありません 軍民ともに老朽化した整備不足の艦隊を抱え 事故が多発しています",
+          "hypothesis": "イランでは航空事故は珍しくありません 軍民ともに老朽化した設備不足の問題を抱え事故が多発しています"
+        },
+        {
+          "latency_ms": 253.3,
+          "recognized_language": "Japanese",
+          "reference": "サファリはおそらくアフリカで最高の観光名所であり 多くの観光客にとって観光の目玉です",
+          "hypothesis": "サファリはおそらくアフリカで最高の観光名所であり 多くの観光客にとって観光の目玉です"
+        },
+        {
+          "latency_ms": 314.9,
+          "recognized_language": "Japanese",
+          "reference": "提示された見解は 他の場所で入手可能なより詳細な情報に比べて 大雑把で単純化されすぎた上っ面だけのものが多い",
+          "hypothesis": "掲示された見解は 他の場所で入手可能なより詳細な情報に比べて大ざっぱで単純化されすぎたわっつらだけのものが多い"
+        },
+        {
+          "latency_ms": 189.4,
+          "recognized_language": "Japanese",
+          "reference": "しかし 変更願いや要望は ホテルに直接ではなく まず旅行代理店に連絡してください",
+          "hypothesis": "しかし変更願いや要望はホテル連絡接続ではなく まず旅行代理店に連絡してください"
+        },
+        {
+          "latency_ms": 158.9,
+          "recognized_language": "Japanese",
+          "reference": "興味をそそられる村を30分ほど散策するのは価値があります",
+          "hypothesis": "興味を誘られる村を30分ほど散策するのは価値があります"
+        },
+        {
+          "latency_ms": 148.7,
+          "recognized_language": "Japanese",
+          "reference": "そういったものは 実生活の問題解決に焦点を当てた別の分野になっています",
+          "hypothesis": "そういったものは実生活の問題解決に焦点を当てた別の分野になっています"
+        },
+        {
+          "latency_ms": 341.6,
+          "recognized_language": "Japanese",
+          "reference": "彼女がこの結論に至ったのは 避妊薬が医学的に必要であると考えるよう促す多くの肯定的な意見や励ましが女男性双方から寄せられたためです",
+          "hypothesis": "彼女がこんな結論に至ったのは ヒロイン役が学的に必要であると考えるを促す多くの肯定的な意見や励ましが 男 男性双方から寄せられたためです"
+        },
+        {
+          "latency_ms": 318.5,
+          "recognized_language": "Japanese",
+          "reference": "このダイナミックな往復輸送においては 誰もが自家用車をベースにした輸送系と何らかの形でつながり それを支えています",
+          "hypothesis": "このダイナミックな往復輸送においては 誰もが自家用車をベースにした輸送系と何らかの形でつながり それを支えています"
+        },
+        {
+          "latency_ms": 224.2,
+          "recognized_language": "Japanese",
+          "reference": "フェスティバルによっては 幼いお子供連れ家族向けに特別なキャンプ場を設けているところもあります",
+          "hypothesis": "フェスティバルによっては お幼いお子供連れ家族向けに特別なキャンプ場も設けているところもあります"
+        },
+        {
+          "latency_ms": 244.8,
+          "recognized_language": "Japanese",
+          "reference": "大陸から離れているため 哺乳類は旅をすることができず ゾウガメはガラパゴスの主要な草食動物になりました",
+          "hypothesis": "大陸から離れているため 哺乳類は旅をすることができず ゾウカメやガラパゴスの主要な餌食動物になりました"
+        },
+        {
+          "latency_ms": 369.3,
+          "recognized_language": "Japanese",
+          "reference": "メートル法の採用 絶対主義から共和主義への移行 愛国心 そして国は単独支配者ではなく国民のものであるという信念など 多くの社会的政治的影響がありました",
+          "hypothesis": "メートル法の採用 絶対主義から共和主義への移行 愛国心 そして国は単独支配者ではなく国民のものであるという信念など 多くの社会的政治的影響がありました"
+        },
+        {
+          "latency_ms": 433.2,
+          "recognized_language": "Japanese",
+          "reference": "従来の地上レーダー型技術とは対照的な衛星型技術を採用しており 管制官がより正確に航空機を特定し より正確な情報を操縦士に提供できるようになっている",
+          "hypothesis": "従来の地上レーダーや型技術とは対象的な衛星型技術を採用しており 観測間がより正確に航空機を特定し より正確な情報を操縦士に提供できるようになっている"
+        },
+        {
+          "latency_ms": 136.4,
+          "recognized_language": "Japanese",
+          "reference": "警察によると その遺体は1日ほど前からそこにあったという",
+          "hypothesis": "警察によると その遺体は1日ほど前からそこにあったという"
+        },
+        {
+          "latency_ms": 507.6,
+          "recognized_language": "Japanese",
+          "reference": "ポーランドの視覚障害者スキーヤー マキエイ クレツェルとガイドのアンナ オガルジンスカはスーパーgで13位に入賞した 韓国のパク ジョンソークは 男子シッティング スーパーgで24位に終わった",
+          "hypothesis": "ポーランドの資格障害者スキヤーメキエクレズルとガイドのアンナオガルジンスカはスーパージーで13位に入賞した 韓国のパクジョンソクは男子シッティングスーパージーで24位に終わった"
+        },
+        {
+          "latency_ms": 259.7,
+          "recognized_language": "Japanese",
+          "reference": "新しい集団が新しい環境に適応し始めると 時間の経過とともに 他の集団とは異なる様相を呈し始めます",
+          "hypothesis": "新しい集団が新しい環境に適応し始めると 時間の経過とともに他の集団とは異なる要素を停止始めます"
+        },
+        {
+          "latency_ms": 161.7,
+          "recognized_language": "Japanese",
+          "reference": "その普遍的な力は 王から平民に至るまで すべての人に影響を与えていました",
+          "hypothesis": "その普遍的な力は王から平民に至るまで すべての人に影響を与えていました"
+        }
+      ]
+    },
+    "fr_fr": {
+      "language": "French",
+      "primary_metric": "wer",
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0668,
+        "mean": 0.0683,
+        "wer": 0.0668,
+        "wer_mean": 0.0683,
+        "cer": 0.0317
+      },
+      "count": 50,
+      "latency_ms": {
+        "p50": 288.1,
+        "p90": 397.8
+      },
+      "examples": [
+        {
+          "latency_ms": 463.4,
+          "recognized_language": "French",
+          "reference": "il y a de nombreuses répercussions sociales et politiques telles que l utilisation du système métrique le passage de l absolutisme au républicanisme le nationalisme et la conviction que le pays appartient au peuple et non à un seul dirigeant",
+          "hypothesis": "il y a de nombreuses répercussions sociales et politiques telles que l utilisation du système métrique le passage de l absolutisme au républicanisme le nationalisme et la conviction que le pays appartient au peuple et non à un seul dirigeant"
+        },
+        {
+          "latency_ms": 315.2,
+          "recognized_language": "French",
+          "reference": "avant qu une organisation ne soit innovante sa direction doit créer une culture de l innovation des connaissances partagées et sa propre culture de l apprentissage",
+          "hypothesis": "avant qu une organisation ne soit innovante sa direction doit créer une culture de l innovation des connaissances partagées et sa propre culture de l apprentissage"
+        },
+        {
+          "latency_ms": 149.2,
+          "recognized_language": "French",
+          "reference": "le patient s était rendu au nigeria où certains cas de virus ebola se sont produits",
+          "hypothesis": "le patient s était rendu au nigeria où certains cas de virus ebola se sont produits"
+        },
+        {
+          "latency_ms": 309.7,
+          "recognized_language": "French",
+          "reference": "je ne sais pas si vous vous en rendez compte mais la plupart des marchandises en provenance d amérique centrale sont entrées dans notre pays exonérées de taxes",
+          "hypothesis": "je ne sais pas si vous en vous rendez compte mais la plupart des marchandises en provenance d amérique centrale sont entrées dans nos pays exonérés de taxes"
+        },
+        {
+          "latency_ms": 371.0,
+          "recognized_language": "French",
+          "reference": "le ski est une activité de voyage majeure qui compte de nombreux aficionados parfois appelés ski bums qui organisent leurs vacances entières en fonction du ski dans des endroits spécifiques",
+          "hypothesis": "le ski est une activité de voyage majeure qui compte de nombreux affiches unidos parfois appelés de ski bum qui organisent leurs vacances entières en fonction du ski dans des endroits spécifiques"
+        },
+        {
+          "latency_ms": 210.4,
+          "recognized_language": "French",
+          "reference": "il devait être abattu mardi mais il a été sauvé suite à une décision d urgence du tribunal",
+          "hypothesis": "il devait être abattu mardi mais il a été sauvé suite à une décision d urgence du tribunal"
+        },
+        {
+          "latency_ms": 397.8,
+          "recognized_language": "French",
+          "reference": "israël exige une présence militaire permanente dans la vallée pour une durée de dix années à compter de la signature d un accord tandis que l autorité palestinienne ne consent qu à une durée de cinq ans",
+          "hypothesis": "israël exige une présence militaire permanente dans la vallée pour une durée de dix années à compter de la signature d un accord tandis que l autorité palestinienne consent à une durée de cinq ans"
+        },
+        {
+          "latency_ms": 177.7,
+          "recognized_language": "French",
+          "reference": "cela vaut la peine de se promener pendant une demi heure dans ce village fascinant",
+          "hypothesis": "cela vaut la peine de se promener pendant une demi heure dans ce village fascinant"
+        },
+        {
+          "latency_ms": 270.3,
+          "recognized_language": "French",
+          "reference": "le japon compte près de 7 000 îles la plus grande étant honshu ce qui en fait la 7e plus grande île au monde",
+          "hypothesis": "le japon compte près de sept mille îles la plus grande étant honshu ce qui en fait le septième plus grand île du monde"
+        },
+        {
+          "latency_ms": 170.3,
+          "recognized_language": "French",
+          "reference": "ensuite lakkha singh a pris l initiative de chanter les bhajans",
+          "hypothesis": "ensuite la casseing a pris l initiative de chanter les bas de jean"
+        },
+        {
+          "latency_ms": 313.3,
+          "recognized_language": "French",
+          "reference": "veuillez traiter le site avec toute la dignité la solennité et le respect qu il mérite ne faites pas de blagues sur l holocauste ou les nazis",
+          "hypothesis": "veuillez traiter le site avec toute la dignité la solennité et le respect qu il mérite ne faites pas de blagues sur l holocauste ou les nazis"
+        },
+        {
+          "latency_ms": 269.1,
+          "recognized_language": "French",
+          "reference": "ceux qui prévoient une année sabbatique ont la possibilité d apprendre en voyageant et de plus en plus d entre eux choisissent cette possibilité",
+          "hypothesis": "ce qui prévoit une année sabbatique on a possibilité d apprendre en voyageant et de plus en plus d entre eux choisissent cette possibilité"
+        },
+        {
+          "latency_ms": 210.4,
+          "recognized_language": "French",
+          "reference": "les plages sont nombreuses car auckland est à cheval sur deux ports les plus populaires se trouvent dans trois zones",
+          "hypothesis": "les plages sont nombreuses car auckland est à cheval sur deux ports les plus populaires se trouvent dans trois zones"
+        },
+        {
+          "latency_ms": 128.4,
+          "recognized_language": "French",
+          "reference": "le président américain george w bush a accueilli cette annonce avec satisfaction",
+          "hypothesis": "le président américain george w bush a accueilli cette annonce avec satisfaction"
+        },
+        {
+          "latency_ms": 468.8,
+          "recognized_language": "French",
+          "reference": "la solution est apportée par la technologie sous la forme de sorties éducatives virtuelles les élèves peuvent regarder les objets anciens d un musée visiter un aquarium ou admirer une superbe œuvre d art tout en restant assis avec leur classe",
+          "hypothesis": "la solution est apportée par la technologie sous la forme de sorties éducatives virtuelles les élèves peuvent regarder les objets anciens d un musée visiter un aquarium admirer une superbe œuvre d art tout en restant ainsi avec leur classe"
+        },
+        {
+          "latency_ms": 302.8,
+          "recognized_language": "French",
+          "reference": "les accidents aériens sont fréquents en iran qui dispose d une flotte vieillissante et mal entretenue autant pour les vols civils que militaires",
+          "hypothesis": "les accidents aériens sont fréquents en iran qui dispose d une flotte vieillissante et mal entretenue autant pour les vols civils que militaires"
+        },
+        {
+          "latency_ms": 301.3,
+          "recognized_language": "French",
+          "reference": "avant qu une organisation ne soit innovante sa direction doit créer une culture de l innovation des connaissances partagées et sa propre culture de l apprentissage",
+          "hypothesis": "avant qu une organisation ne soit innovante sa direction doit créer une culture de l innovation des connaissances partagées et sa propre culture de l apprentissage"
+        },
+        {
+          "latency_ms": 221.3,
+          "recognized_language": "French",
+          "reference": "le plus grand tournoi de l année se déroule en décembre sur les terrains de polo de las cañitas",
+          "hypothesis": "le plus grand tournoi de l année se déroule en décembre sur les terrains de polo de la scandinave"
+        },
+        {
+          "latency_ms": 293.2,
+          "recognized_language": "French",
+          "reference": "il y a quelques milliers d années un homme appelé aristarque a affirmé que le système solaire se déplaçait autour du soleil",
+          "hypothesis": "il y a quelques milliers d années un homme appelé aristarque a affirmé que le système solaire se déplaçait au dessus du soleil"
+        },
+        {
+          "latency_ms": 175.3,
+          "recognized_language": "French",
+          "reference": "un plat au curry peut être solide ou liquide selon la quantité de sauce qu il contient",
+          "hypothesis": "un plat au curry peut être solide ou liquide selon la quantité de sauce qu il contient"
+        },
+        {
+          "latency_ms": 303.5,
+          "recognized_language": "French",
+          "reference": "toutefois la plupart des panneaux sont uniquement en catalan car la loi établit qu il s agit de la première langue officielle",
+          "hypothesis": "toutefois la plupart des panneaux sont uniquement en catalan car la loi établit qu il s agit de la première langue officielle"
+        },
+        {
+          "latency_ms": 363.6,
+          "recognized_language": "French",
+          "reference": "le mexicain arly velasquez a terminé quinzième au super g masculin assis le néo zélandais adam hall a terminé à la neuvième place du super g masculin debout",
+          "hypothesis": "le mexicain arly valasquez a terminé quinzième au super g masculin ainsi le néozélandais adam hall a terminé à la neuvième place au super g masculin debout"
+        },
+        {
+          "latency_ms": 265.6,
+          "recognized_language": "French",
+          "reference": "selon la police il est peu probable que le conducteur du véhicule ayant heurté le photographe fasse l objet de poursuites pénales",
+          "hypothesis": "selon la police il est peu probable que le conducteur du véhicule ayant heurté le photographe fasse objet de poursuite pénale"
+        },
+        {
+          "latency_ms": 276.0,
+          "recognized_language": "French",
+          "reference": "il y a quelques milliers d années un homme appelé aristarque a affirmé que le système solaire se déplaçait autour du soleil",
+          "hypothesis": "il y a quelques milliers d années un homme appelé aristarque a affirmé que le système solaire se déplaçait autour du soleil"
+        },
+        {
+          "latency_ms": 264.5,
+          "recognized_language": "French",
+          "reference": "un ancien policier philippin a pris en otage des touristes de hong kong en détournant leur bus à manille la capitale des philippines",
+          "hypothesis": "un ancien policier philippin a pris en otage des touristes de hong kong en détournant leur bus à manille la capitale des philippines"
+        },
+        {
+          "latency_ms": 288.1,
+          "recognized_language": "French",
+          "reference": "les égyptiens antiques du nouvel empire étaient émerveillés par les monuments de leurs prédécesseurs qui avaient alors bien plus de mille ans",
+          "hypothesis": "les égyptiens antiques du nouveau empire étaient émerveillés par les monuments de leurs prédécesseurs qui avaient alors bien plus de mille ans"
+        },
+        {
+          "latency_ms": 322.7,
+          "recognized_language": "French",
+          "reference": "les repas romains de l antiquité ne pouvaient pas inclure ces aliments d origine américaine ou asiatique qui ont été introduits en europe des siècles plus tard",
+          "hypothesis": "les repins romains de l antiquité ne pouvaient pas inclure ces aliments d origine américaine ou asiatique qui ont été introduits en europe des siècles plus tard"
+        },
+        {
+          "latency_ms": 317.9,
+          "recognized_language": "French",
+          "reference": "les repas romains de l antiquité ne pouvaient pas inclure ces aliments d origine américaine ou asiatique qui ont été introduits en europe des siècles plus tard",
+          "hypothesis": "les repas romains à l antiquité ne pouvaient pas inclure ces aliments d origine américaine ou asiatique qui ont été introduits en europe des siècles plus tard"
+        },
+        {
+          "latency_ms": 322.0,
+          "recognized_language": "French",
+          "reference": "les crocodiles d eau salée ne vivent pas activement dans l océan leur habitat principal se trouve dans les estuaires des rivières au nord de rockhampton",
+          "hypothesis": "les crocodiles d eau salée ne vivent pas activement dans l océan leur habitat principal se trouve dans les estuaires des rivières au nord de rockhampton"
+        },
+        {
+          "latency_ms": 314.7,
+          "recognized_language": "French",
+          "reference": "l objectif principal de la science est de comprendre la façon dont le monde fonctionne grâce à la méthode scientifique cette méthode guide en fait la plupart des recherches scientifiques",
+          "hypothesis": "l objectif principal de la science est de comprendre la façon dont le monde fonctionne grâce à la méthode scientifique cette méthode guide en fait la plupart des recherches scientifiques"
+        },
+        {
+          "latency_ms": 250.9,
+          "recognized_language": "French",
+          "reference": "avec seulement dix huit médailles disponibles par jour un certain nombre de pays n ont pas réussi à monter sur le podium des médaillés",
+          "hypothesis": "avec seulement 18 médailles disponibles par jour un certain nombre de pays n ont pas réussi à monter sur le podium des médailleurs"
+        },
+        {
+          "latency_ms": 432.7,
+          "recognized_language": "French",
+          "reference": "les femmes doivent réaliser que certaines différences culturelles peuvent entraîner des comportements qu elles considèrent comme du harcèlement il est en effet courant qu elles soient suivies attrapées par le bras etc",
+          "hypothesis": "les femmes doivent réaliser que certaines différences culturelles peuvent entraîner des comportements qu elles considèrent comme du harcèlement il est en effet courant qu elles soient suivies attrapées par le bras etc"
+        },
+        {
+          "latency_ms": 162.9,
+          "recognized_language": "French",
+          "reference": "les premiers cas de cette maladie saisonnière ont été déclarés fin juillet",
+          "hypothesis": "les premiers cas de cette maladie saisonnière ont été déclarés fin juillet"
+        },
+        {
+          "latency_ms": 375.6,
+          "recognized_language": "French",
+          "reference": "la cuisine majorquine comme celle des zones similaires de la méditerranée est basée sur le pain les légumes et la viande surtout du porc et fait appel à l huile d olive",
+          "hypothesis": "la cuisine majorquine comme celle des zones similaires de la méditerranée est basée sur le pain les légumes et la viande surtout du porc et fait appel à l huile d olive"
+        },
+        {
+          "latency_ms": 291.0,
+          "recognized_language": "French",
+          "reference": "pourtant 80 de nos marchandises étaient taxées par des droits de douane dans les pays d amérique centrale nous vous soignons",
+          "hypothesis": "pourtant quatre vingt pour cent des marchandises étaient taxées par des droits de douane dans les pays d amérique centrale où vous soignons"
+        },
+        {
+          "latency_ms": 390.3,
+          "recognized_language": "French",
+          "reference": "au japon les premières fêtes des cerisiers en fleurs ont été organisées par l empereur uniquement pour lui même et les autres membres de l aristocratie proche autour de la cour impériale",
+          "hypothesis": "au japon les premières fêtes des cerisiers en fleurs ont été organisées par l empereur uniquement pour lui même et les autres membres de l aristocratie proches autour de la cour impériale"
+        },
+        {
+          "latency_ms": 485.4,
+          "recognized_language": "French",
+          "reference": "la solution est apportée par la technologie sous la forme de sorties éducatives virtuelles les élèves peuvent regarder les objets anciens d un musée visiter un aquarium ou admirer une superbe œuvre d art tout en restant assis avec leur classe",
+          "hypothesis": "la solution est apportée par la technologie sous la forme de sorties éducatives virtuelles les élèves peuvent regarder les objets anciens d un musée visiter un aquarium ou admirer une superbe œuvre d art tout en restant assis avec leur chaise classe"
+        },
+        {
+          "latency_ms": 249.0,
+          "recognized_language": "French",
+          "reference": "toute modification ou demande doit cependant être adressée à l agence de voyages d abord et non directement à l hôtel",
+          "hypothesis": "toute modification demandée doit cependant être adressée à l agence de voyages d abord et non directement à l hôtel"
+        },
+        {
+          "latency_ms": 190.7,
+          "recognized_language": "French",
+          "reference": "trois autres bombes ont explosé près des bâtiments du gouvernement en l espace de deux heures",
+          "hypothesis": "trois autres bombes ont explosé près des bâtiments du gouvernement en l espace de deux heures"
+        },
+        {
+          "latency_ms": 250.2,
+          "recognized_language": "French",
+          "reference": "des produits artisanaux peuvent être considérés comme des antiquités même s ils sont moins anciens que des produits industriels similaires",
+          "hypothesis": "des produits artisanaux peuvent être considérés comme des antiquités même si ils sont moins anciens que des produits industriels similaires"
+        },
+        {
+          "latency_ms": 283.0,
+          "recognized_language": "French",
+          "reference": "selon la police il est peu probable que le conducteur du véhicule ayant heurté le photographe fasse l objet de poursuites pénales",
+          "hypothesis": "selon la police il est peu probable que le conducteur du véhicule ait entorté le photographe face à l objet de poursuite pénale"
+        },
+        {
+          "latency_ms": 181.9,
+          "recognized_language": "French",
+          "reference": "les espagnols ont inauguré la période de la colonisation laquelle a duré trois siècles",
+          "hypothesis": "les espagnols ont inauguré la période de la colonisation laquelle a duré trois siècles"
+        },
+        {
+          "latency_ms": 303.2,
+          "recognized_language": "French",
+          "reference": "au début lorsque vous vous rendiez à l étranger les gens étaient probablement patients et compréhensifs sachant que les voyageurs dans un nouveau pays doivent s adapter",
+          "hypothesis": "au début lorsque vous vous rendez à l étranger les gens étaient probablement patients et compréssifs sachant que les voyageurs dans un nouveau pays doivent s adapter"
+        },
+        {
+          "latency_ms": 384.5,
+          "recognized_language": "French",
+          "reference": "ce nouvel environnement a des ressources et des concurrents différents de sorte que la nouvelle population aura besoin de caractéristiques ou d adaptations nouvelles pour être un concurrent puissant par rapport à ce dont elle avait besoin auparavant",
+          "hypothesis": "ce nouvel environnement a des ressources et des concurrents différents de sorte que la nouvelle population aura besoin de caractéristiques ou d adaptations nouvelles pour être un concurrent puissant par rapport à ceux dont elle avait besoin auparavant"
+        },
+        {
+          "latency_ms": 222.7,
+          "recognized_language": "French",
+          "reference": "les naturalistes et les philosophes se sont concentrés sur les textes anciens et en particulier sur la bible en latin",
+          "hypothesis": "les naturalistes et les philosophes se sont concentrés sur les textes anciens en particulier sur la bible en latin"
+        },
+        {
+          "latency_ms": 243.4,
+          "recognized_language": "French",
+          "reference": "toute modification ou demande doit cependant être adressée à l agence de voyages d abord et non directement à l hôtel",
+          "hypothesis": "toute modification ou demande doit cependant être adressée à l agence de voyage d abord et non directement à l hôtel"
+        },
+        {
+          "latency_ms": 265.9,
+          "recognized_language": "French",
+          "reference": "le match s est joué à un point 21 à 20 mettant fin à la série de 15 victoires des all blacks",
+          "hypothesis": "le match s est joué à un point 21 à 20 mettant fin à la série de 15 victoires des all blacks"
+        },
+        {
+          "latency_ms": 329.9,
+          "recognized_language": "French",
+          "reference": "pourtant 80 de nos marchandises étaient taxées par des droits de douane dans les pays d amérique centrale nous vous soignons",
+          "hypothesis": "pourtant quatre vingts pour cent de nos marchandises étaient taxées par des droits de douane dans les pays d amérique centrale nous vous soignons"
+        },
+        {
+          "latency_ms": 166.3,
+          "recognized_language": "French",
+          "reference": "les scientifiques affirment que l explosion causée par la collision a été massive",
+          "hypothesis": "les scientifiques affirment que l explosion causée par la collision a été massive"
+        },
+        {
+          "latency_ms": 414.7,
+          "recognized_language": "French",
+          "reference": "le médaillé d or olympique devait nager au 100 m et au 200 m nage libre et dans trois relais aux jeux du commonwealth mais en raison de ses plaintes sa condition physique a été mise en doute",
+          "hypothesis": "la médaille d or olympique devait nager aux cent mètres et aux deux cents mètres nage libre et dans trois relais aux jeux de commonwealth mais en raison de ses plaintes sa condition physique a été mise en doute"
+        }
+      ]
+    },
+    "yue_hant_hk": {
+      "language": "Cantonese",
+      "primary_metric": "cer",
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0729,
+        "mean": 0.0647
+      },
+      "count": 50,
+      "latency_ms": {
+        "p50": 201.0,
+        "p90": 315.1
+      },
+      "examples": [
+        {
+          "latency_ms": 236.2,
+          "recognized_language": "Cantonese",
+          "reference": "傷 員 送 往 醫 院 後 打 鬥 停 止 這 時 剩 下 的 囚 犯 中 約 有 40 人 留 在 庭 院 中 拒 絕 回 去 自 己 的 牢 房",
+          "hypothesis": "雙元送往醫院後 打鬥停止 這時剩下的囚犯中 若有四十人留在庭院中 拒絕回去自己的牢房"
+        },
+        {
+          "latency_ms": 340.8,
+          "recognized_language": "Cantonese",
+          "reference": "它 使 用 基 於 衛 星 的 技 術 而 基 於 地 面 雷 達 的 舊 技 術 來 讓 空 中 交 通 管 制 員 更 精 準 地 定 位 飛 機 並 為 飛 行 員 提 供 更 準 確 的 資 訊",
+          "hypothesis": "它使用基於衛星的技術 以及於地面雷達的舊技術 來讓空中交通管制員更精準地定位飛機 並為飛行員提供更準確的資訊"
+        },
+        {
+          "latency_ms": 177.1,
+          "recognized_language": "Cantonese",
+          "reference": "太 空 中 的 人 造 衛 星 接 收 到 訊 號 並 在 瞬 間 將 訊 號 反 射 回 地 球",
+          "hypothesis": "太空中的人造衛星接受接收到訊號 並在瞬間將訊號反射回地球"
+        },
+        {
+          "latency_ms": 235.3,
+          "recognized_language": "Cantonese",
+          "reference": "使 次 文 化 得 以 確 立 的 特 質 可 能 為 語 言 美 學 宗 教 政 治 性 別 地 理 或 各 種 因 素 的 結 合",
+          "hypothesis": "此次文化得以確立的特質 可能為語言 美學 宗教 政治 性別 地理或各種因素的結合"
+        },
+        {
+          "latency_ms": 281.4,
+          "recognized_language": "Cantonese",
+          "reference": "科 學 家 認 為 美 洲 豹 貓 憑 靠 嗅 覺 跟 蹤 和 尋 找 獵 物 用 嗅 聞 的 方 式 找 出 獵 物 出 沒 的 地 點",
+          "hypothesis": "科學家認為 美洲豹貓憑靠嗅覺跟蹤和尋找獵物 用嗅聞的方式找出獵物出沒的地點"
+        },
+        {
+          "latency_ms": 151.1,
+          "recognized_language": "Cantonese",
+          "reference": "其 無 所 不 在 的 能 力 影 響 所 有 人 上 至 國 王 下 至 平 民",
+          "hypothesis": "其無所不在的能力 影響所有人 上至國王 下至平民"
+        },
+        {
+          "latency_ms": 269.5,
+          "recognized_language": "Cantonese",
+          "reference": "它 警 告 說 沒 人 能 保 證 此 時 在 伊 拉 克 採 取 的 任 何 行 動 方 針 將 阻 止 宗 派 戰 爭 持 續 成 長 的 暴 力 或 陷 入 混 亂",
+          "hypothesis": "他警告說 沒人能保證此時在伊拉克採取的任何行動方針將阻止中派戰爭持續成長的暴力或陷入混亂"
+        },
+        {
+          "latency_ms": 181.7,
+          "recognized_language": "Cantonese",
+          "reference": "針 對 有 幼 童 的 家 庭 有 些 節 慶 會 場 會 安 排 專 屬 的 露 營 區 域",
+          "hypothesis": "針對有幼童的家庭 有些節慶會場有會場會安排專屬的露營區域"
+        },
+        {
+          "latency_ms": 303.2,
+          "recognized_language": "Cantonese",
+          "reference": "群 島 上 唯 一 的 銀 行 位 於 史 坦 利 在 福 克 蘭 群 島 公 司 fic西 店 的 對 面 是 唯 一 能 夠 兌 換 貨 幣 的 地 點",
+          "hypothesis": "羣島上唯一的銀行位於史坦利 在福克蘭羣島公司 f i c 西點的對面 是唯一能夠兑換貨幣的地點"
+        },
+        {
+          "latency_ms": 201.3,
+          "recognized_language": "Cantonese",
+          "reference": "最 後 鐵 輪 取 代 了 木 輪 1767年 第 一 條 全 鐵 的 鐵 道 問 世",
+          "hypothesis": "最後 鐵輪取代了木輪 1767年 第一條全鐵的鐵道問世"
+        },
+        {
+          "latency_ms": 176.8,
+          "recognized_language": "Cantonese",
+          "reference": "這 成 為 常 見 作 法 但 鐵 會 使 馬 車 的 木 輪 上 出 現 更 多 磨 損",
+          "hypothesis": "這成為常見狀況 但鐵會使馬車的木輪上出現更多磨損"
+        },
+        {
+          "latency_ms": 218.4,
+          "recognized_language": "Cantonese",
+          "reference": "不 過 大 部 分 的 標 誌 都 只 用 加 泰 隆 語 顯 示 因 為 它 是 法 律 規 定 的 第 一 官 方 語 言",
+          "hypothesis": "不過 大部分的標誌都只用加隆泰加泰隆語表顯示 因為它是法律規定的第一官方語言"
+        },
+        {
+          "latency_ms": 150.8,
+          "recognized_language": "Cantonese",
+          "reference": "這 些 理 論 認 為 人 們 有 一 些 需 求 或 渴 望 在 長 大 成 人 的 過 程 中 內 化 了",
+          "hypothesis": "這些理論認為 人們有一些需求或渴望 在長大成人的過程中內化了"
+        },
+        {
+          "latency_ms": 315.1,
+          "recognized_language": "Cantonese",
+          "reference": "牠 們 在 夜 晚 擁 有 良 好 的 夜 視 能 力 還 可 以 靜 悄 悄 地 移 動 虎 貓 狩 獵 的 方 式 是 與 周 圍 環 境 融 為 一 體 然 後 再 撲 向 獵 物",
+          "hypothesis": "他們在夜晚擁有良好的夜視能力 還可以靜悄悄地移動 虎貓狩獵的方式是與周圍環境融為一體 然後再撲向獵物"
+        },
+        {
+          "latency_ms": 196.7,
+          "recognized_language": "Cantonese",
+          "reference": "不 過 若 遇 到 任 何 需 要 改 善 的 問 題 或 有 任 何 要 求 應 該 要 先 聯 絡 旅 行 社 而 非 直 接 聯 絡 旅 館",
+          "hypothesis": "不過 若遇到任何需要改善的問題或有任何要求 應該要先聯絡旅行社 而非直接聯絡旅館"
+        },
+        {
+          "latency_ms": 202.2,
+          "recognized_language": "Cantonese",
+          "reference": "見 證 第 一 次 世 界 大 戰 的 恐 懼 和 暴 行 後 各 國 均 希 望 避 免 這 種 情 況 未 來 再 次 發 生",
+          "hypothesis": "見證第一次世界大戰的恐懼和暴行後 各國軍希望避免這種情況未來再次發生"
+        },
+        {
+          "latency_ms": 122.6,
+          "recognized_language": "Cantonese",
+          "reference": "本 季 該 疾 病 的 首 個 案 例 是 在 七 月 底 上 報 的",
+          "hypothesis": "本季該疾病的首個案例是在7月底上報的"
+        },
+        {
+          "latency_ms": 134.9,
+          "recognized_language": "Cantonese",
+          "reference": "兩 小 時 內 有 另 外 三 顆 炸 彈 在 政 府 大 樓 附 近 爆 炸",
+          "hypothesis": "兩小時內有另外三顆炸彈在政府大樓附近爆炸"
+        },
+        {
+          "latency_ms": 396.3,
+          "recognized_language": "Cantonese",
+          "reference": "現 在 整 個 印 尼 都 能 吃 到 的 爪 哇 菜 以 各 種 經 過 簡 單 調 味 的 菜 餚 為 主 最 常 使 用 的 調 味 品 是 花 生 辣 椒 糖 尤 其 是 爪 哇 椰 子 糖 和 各 種 香 氣 濃 郁 的 香 料",
+          "hypothesis": "現在整個印尼都能吃到的爪哇菜 以各種經過簡單調味的菜芽為主 最常使用的調味品是花生 辣椒 糖 尤其是爪哇椰子糖和各種香氣濃郁的香料"
+        },
+        {
+          "latency_ms": 177.4,
+          "recognized_language": "Cantonese",
+          "reference": "警 方 表 示 撞 到 該 攝 影 師 的 駕 駛 人 可 能 不 會 面 臨 刑 事 指 控",
+          "hypothesis": "警方表示 撞到該攝影師的駕駛人可能不會面臨刑事指控"
+        },
+        {
+          "latency_ms": 276.4,
+          "recognized_language": "Cantonese",
+          "reference": "科 技 提 供 虛 擬 校 外 教 學 做 為 解 決 方 法 學 生 可 以 坐 在 教 室 裡 參 觀 博 物 館 藝 術 品 參 訪 水 族 館 或 欣 賞 美 麗 的 藝 術",
+          "hypothesis": "科技提供虛擬校外教學作為解決方法 學生可以坐在教室裡 參觀博物館藝術品 參訪水族館 或欣賞美麗的藝術"
+        },
+        {
+          "latency_ms": 188.7,
+          "recognized_language": "Cantonese",
+          "reference": "手 工 藝 品 雖 然 比 其 他 同 類 型 量 產 商 品 的 存 在 時 間 還 要 短 卻 有 可 能 會 被 認 定 為 古 董",
+          "hypothesis": "手工艺术品虽然比其他同类型量产商品的存在时间还要短 却有可能会被认定为古董"
+        },
+        {
+          "latency_ms": 181.8,
+          "recognized_language": "Cantonese",
+          "reference": "聯 合 國 也 希 望 敲 定 一 筆 經 費 幫 助 受 全 球 暖 化 影 響 的 國 家 解 決 衍 生 問 題",
+          "hypothesis": "聯合國也希望敲定一筆經費 幫助受全球暖化影響的國家解決現生問題"
+        },
+        {
+          "latency_ms": 201.0,
+          "recognized_language": "Cantonese",
+          "reference": "莫 爾 醫 生 認 為 有 些 病 人 可 能 是 在 醫 院 中 感 染 上 病 菌 且 至 少 有 兩 個 病 例 為 醫 護 人 員",
+          "hypothesis": "莫爾醫生認為 有些病人可能是在醫院中感染上病菌 且至少有兩個病例為醫護人員"
+        },
+        {
+          "latency_ms": 293.2,
+          "recognized_language": "Cantonese",
+          "reference": "這 位 奧 運 金 牌 選 手 原 本 要 參 加 大 英 國 協 運 動 會 的 100 公 尺 和 200 公 尺 自 由 式 比 賽 以 及 三 項 游 泳 接 力 賽 但 他 的 症 狀 卻 讓 人 懷 疑 他 的 身 體 狀 況",
+          "hypothesis": "这位奥运金牌选手原本要参加大英国协运动会的一百公尺和二百公尺自由式比赛 以及三项游泳接力赛 但他的症状却让人怀疑他身体状况"
+        },
+        {
+          "latency_ms": 166.9,
+          "recognized_language": "Cantonese",
+          "reference": "由 於 一 天 只 頒 發 18 面 獎 牌 許 多 國 家 都 無 法 站 上 領 獎 台",
+          "hypothesis": "由於一天只頒發十八面獎牌 許多國家都無法站上領獎台"
+        },
+        {
+          "latency_ms": 152.6,
+          "recognized_language": "Cantonese",
+          "reference": "這 些 事 情 發 展 成 為 不 同 的 學 科 重 點 在 於 為 現 實 生 活 的 問 題 找 到 解 決 方 式",
+          "hypothesis": "這些事情發展成為不同的學科 重點在於為現實生活的問題找到解決方式"
+        },
+        {
+          "latency_ms": 168.8,
+          "recognized_language": "Cantonese",
+          "reference": "隨 著 時 間 過 去 新 生 人 口 開 始 適 應 新 環 境 他 們 的 外 表 便 與 其 他 人 越 來 越 不 同",
+          "hypothesis": "隨著時間過去 新生人口開始適應新環境 他們的外表便與其他人越來越不同"
+        },
+        {
+          "latency_ms": 260.6,
+          "recognized_language": "Cantonese",
+          "reference": "部 分 報 導 的 官 方 死 亡 人 數 是 八 人 官 方 報 導 則 證 實 多 達 30 人 受 傷 但 真 正 的 人 數 仍 不 得 而 知",
+          "hypothesis": "部分報道的官方死亡人數是八人 官方報道則證實多達三十人受傷 但真實的人數仍不得而知"
+        },
+        {
+          "latency_ms": 129.5,
+          "recognized_language": "Cantonese",
+          "reference": "他 們 仍 在 試 著 判 斷 撞 擊 的 規 模 以 及 對 地 球 的 影 響",
+          "hypothesis": "他們仍在試著判斷撞擊的規模以及對地球的影響"
+        },
+        {
+          "latency_ms": 216.4,
+          "recognized_language": "Cantonese",
+          "reference": "公 園 占 地 一 萬 九 千 平 方 公 里 劃 分 為 十 四 個 生 態 區 棲 息 不 同 的 野 生 動 植 物",
+          "hypothesis": "公園佔地19 000平方公里 劃分為14個生態區 棲息不同的野生動植物"
+        },
+        {
+          "latency_ms": 190.8,
+          "recognized_language": "Cantonese",
+          "reference": "古 羅 馬 的 餐 飲 並 不 包 含 日 後 幾 個 世 紀 從 美 洲 或 亞 洲 傳 入 歐 洲 的 食 物",
+          "hypothesis": "古羅馬的餐飲並不包含日後幾個世紀從美洲或亞洲傳入歐洲的食物"
+        },
+        {
+          "latency_ms": 321.3,
+          "recognized_language": "Cantonese",
+          "reference": "馬 略 卡 島 飲 食 ㄆ就 跟 地 中 海 的 其 他 類 似 地 區 一 樣 以 麵 包 蔬 菜 和 肉 類 特 別 是 豬 肉 為 主 而 且 普 遍 使 用 橄 欖 油",
+          "hypothesis": "馬六甲島飲食就跟地中海的其他類似地區一樣 以麵包 蔬菜和肉類 特別是豬肉為主 而且普遍是用橄欖油"
+        },
+        {
+          "latency_ms": 208.3,
+          "recognized_language": "Cantonese",
+          "reference": "其 無 所 不 在 的 能 力 影 響 所 有 人 上 至 國 王 下 至 平 民",
+          "hypothesis": "其無所不在的能力 影響所有人 上至國王 下至平民"
+        },
+        {
+          "latency_ms": 137.2,
+          "recognized_language": "Cantonese",
+          "reference": "這 是 馬 德 立 四 年 內 的 第 五 個 臨 時 選 舉 委 員 會",
+          "hypothesis": "這是馬德拉斯年內的第五個臨時選舉委員會"
+        },
+        {
+          "latency_ms": 160.0,
+          "recognized_language": "Cantonese",
+          "reference": "在 教 堂 的 院 落 中 一 些 墓 碑 上 有 一 些 有 趣 的 鴿 子 大 理 石 雕 像",
+          "hypothesis": "在教堂的院落中 一些墓碑上有一些有趣的鴿子大理石雕像"
+        },
+        {
+          "latency_ms": 142.5,
+          "recognized_language": "Cantonese",
+          "reference": "你 可 以 在 黑 夜 中 看 到 金 字 塔 並 能 在 表 演 開 始 前 靜 靜 地 觀 賞",
+          "hypothesis": "你可以在黑夜中看到金字塔 並能在表演開始前靜靜地觀賞"
+        },
+        {
+          "latency_ms": 319.9,
+          "recognized_language": "Cantonese",
+          "reference": "次 文 化 的 成 員 通 常 透 過 特 殊 有 象 徵 意 義 的 形 式 彰 顯 他 們 的 屬 於 該 群 體 其 中 包 括 穿 著 打 扮 行 為 舉 止 及 暗 語 的 使 用",
+          "hypothesis": "此文化的成員通常透過特殊 有象徵意義的形飾 彰顯他們的屬於該羣體 其中包括穿著 打扮 行為舉止及暗語的使用"
+        },
+        {
+          "latency_ms": 218.1,
+          "recognized_language": "Cantonese",
+          "reference": "地 方 政 府 警 告 該 工 廠 附 近 的 居 民 待 在 室 內 關 閉 冷 氣 空 調 且 勿 飲 用 自 來 水",
+          "hypothesis": "地方政府警告 該工廠附近的居民待在室內 關閉冷氣空調 且勿飲用自來水"
+        },
+        {
+          "latency_ms": 168.7,
+          "recognized_language": "Cantonese",
+          "reference": "年 度 最 大 的 賽 事 會 於 十 二 月 在 拉 斯 卡 尼 塔 斯 的 馬 球 場 舉 行",
+          "hypothesis": "年度最大的賽事會於十二月在拉斯卡尼塔斯的馬球場舉行"
+        },
+        {
+          "latency_ms": 218.4,
+          "recognized_language": "Cantonese",
+          "reference": "數 千 年 前 一 位 名 叫 阿 里 斯 塔 克 斯 的 人 說 太 陽 系 是 繞 著 太 陽 轉 動 的",
+          "hypothesis": "數千年前 一名名叫阿里斯塔克斯的人說 太陽係是圍著 繞著太陽轉動的"
+        },
+        {
+          "latency_ms": 248.6,
+          "recognized_language": "Cantonese",
+          "reference": "一 名 前 菲 律 賓 員 警 在 菲 律 賓 的 首 都 馬 尼 拉 劫 持 香 港 觀 光 客 的 巴 士 並 把 他 們 當 作 人 質",
+          "hypothesis": "一名前菲律賓援警在菲律賓的首都馬尼拉 協持香港觀光客的巴士 並把他們當做人質"
+        },
+        {
+          "latency_ms": 175.5,
+          "recognized_language": "Cantonese",
+          "reference": "美 國 帝 國 主 義 征 戰 菲 律 賓 的 戰 爭 支 出 則 由 菲 律 賓 人 民 自 身 繳 納",
+          "hypothesis": "美國帝國主義精選菲律賓的戰爭支出 則由菲律賓人民自身繳納"
+        },
+        {
+          "latency_ms": 196.7,
+          "recognized_language": "Cantonese",
+          "reference": "人 工 智 慧 研 究 的 內 容 之 一 是 製 造 出 可 自 動 執 行 需 以 智 慧 行 為 完 成 任 務 的 機 器",
+          "hypothesis": "人工智慧研究的內容之一是製造出可自動執行 需以智慧行為完成任務的機器"
+        },
+        {
+          "latency_ms": 259.7,
+          "recognized_language": "Cantonese",
+          "reference": "這 片 森 林 不 是 只 有 紅 樹 林 沼 澤 也 包 含 一 部 分 曾 遍 及 恆 河 平 原 如 今 所 剩 無 幾 的 巨 大 叢 林",
+          "hypothesis": "這片森林不是指有紅樹林沼澤 也包含一部分層片及恆河平原 如今所剩無幾的巨大松林"
+        },
+        {
+          "latency_ms": 385.6,
+          "recognized_language": "Cantonese",
+          "reference": "現 在 整 個 印 尼 都 能 吃 到 的 爪 哇 菜 以 各 種 經 過 簡 單 調 味 的 菜 餚 為 主 最 常 使 用 的 調 味 品 是 花 生 辣 椒 糖 尤 其 是 爪 哇 椰 子 糖 和 各 種 香 氣 濃 郁 的 香 料",
+          "hypothesis": "現在整個印尼都能吃到的炸蛙菜 以各種經過簡單調味的菜芽為主 最常使用的調味品是花生 辣椒糖 尤其是炸蛙椰子糖和各種香氣濃郁的香料"
+        },
+        {
+          "latency_ms": 192.1,
+          "recognized_language": "Cantonese",
+          "reference": "義 大 利 文 的 發 音 相 對 簡 單 畢 竟 多 數 單 字 的 拼 法 與 讀 音 一 模 一 樣",
+          "hypothesis": "意大利文的發音相對簡單 畢竟多數單字的拼法與讀音一模一樣"
+        },
+        {
+          "latency_ms": 106.1,
+          "recognized_language": "Cantonese",
+          "reference": "西 班 牙 人 開 始 了 長 達 三 個 世 紀 的 殖 民 時 期",
+          "hypothesis": "西班牙人開拓長達三個世紀的殖民時期"
+        },
+        {
+          "latency_ms": 203.9,
+          "recognized_language": "Cantonese",
+          "reference": "見 證 第 一 次 世 界 大 戰 的 恐 懼 和 暴 行 後 各 國 均 希 望 避 免 這 種 情 況 未 來 再 次 發 生",
+          "hypothesis": "見證第一次世界大戰的恐懼和報恨後 各國均希望避免這種情況未來再次發生"
+        },
+        {
+          "latency_ms": 256.8,
+          "recognized_language": "Cantonese",
+          "reference": "舉 例 來 說 學 習 和 社 會 化 皆 可 說 是 使 用 網 際 網 路 的 重 要 動 機 詹 姆 斯 等 1995 年",
+          "hypothesis": "舉例來説 學習和社會化皆可說是使用網絡 網際網路的重要動機 詹姆斯等 1995年"
+        }
+      ]
+    }
+  },
+  "gpu_peak_allocated_mib": 1789.2,
+  "macro_primary_metric": {
+    "value": 0.0638,
+    "kind": "lower_is_better"
+  }
+}

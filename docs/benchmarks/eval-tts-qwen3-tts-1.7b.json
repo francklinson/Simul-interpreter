@@ -1,0 +1,730 @@
+{
+  "tts_url": "http://127.0.0.1:8094",
+  "tts_model": "qwen3-tts-stream-17b",
+  "name": "qwen3-tts-1.7b",
+  "asr_model": "/home/zhouchenghao/Audio/simul-interpreter/models/Qwen3-ASR-0.6B",
+  "limit_per_language": 20,
+  "seed": 20261221,
+  "load_seconds": 0.77,
+  "languages": {
+    "en": {
+      "voice": "Ryan",
+      "count": 20,
+      "roundtrip": {
+        "metric": "wer",
+        "corpus": 0.0145,
+        "mean": 0.0149,
+        "wer": 0.0145,
+        "wer_mean": 0.0149,
+        "cer": 0.0025
+      },
+      "ttft_ms": {
+        "p50": 21.4,
+        "p90": 22.4
+      },
+      "total_ms_p50": 1675.1,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "No major damage or injuries have been reported in Tonga, but power was temporarily lost, which reportedly prevented Tongan authorities from receiving the tsunami warning issued by the PTWC.",
+          "asr": "no major damage or injuries have been reported in tonga but power was temporarily lost which reportedly prevented tongan authorities from receiving the tsunami warning issued by the ptwc",
+          "ttft_ms": 27.3,
+          "total_ms": 3207.1,
+          "asr_ms": 279.0,
+          "audio_seconds": 16.4
+        },
+        {
+          "input": "The pyramid sound and light show is one of the most interesting things in the area for kids.",
+          "asr": "the pyramids sound and light show is one of the most interesting things in the area for kids",
+          "ttft_ms": 22.1,
+          "total_ms": 1131.1,
+          "asr_ms": 174.8,
+          "audio_seconds": 5.36
+        },
+        {
+          "input": "The result of plotting analysis will be posted to a public website.",
+          "asr": "the result of plotting analysis will be posted to a public website",
+          "ttft_ms": 20.8,
+          "total_ms": 893.1,
+          "asr_ms": 113.9,
+          "audio_seconds": 4.16
+        },
+        {
+          "input": "The scenes are displayed on the pyramids and the different pyramids are lit up.",
+          "asr": "the scenes are displayed on the pyramids and the different pyramids are lit up",
+          "ttft_ms": 21.3,
+          "total_ms": 1485.2,
+          "asr_ms": 153.7,
+          "audio_seconds": 7.12
+        },
+        {
+          "input": "Traffic Flow is the study of the movement of individual drivers and vehicles between two points and the interactions they make with one another.",
+          "asr": "traffic flow is the study of the movement of individual drivers in vehicles between two points and the interactions they make with one another",
+          "ttft_ms": 21.4,
+          "total_ms": 1788.4,
+          "asr_ms": 198.1,
+          "audio_seconds": 8.72
+        },
+        {
+          "input": "On the outlying islands credit cards will probably not be accepted, although British and United States currency may be taken; check with the owners in advance to determine what is an acceptable payment method.",
+          "asr": "on the outlying islands credit cards will probably not be accepted although british and united states currency may be taken check with the owners in advance to determine what is an acceptable payment method",
+          "ttft_ms": 22.5,
+          "total_ms": 2913.2,
+          "asr_ms": 304.9,
+          "audio_seconds": 14.56
+        },
+        {
+          "input": "Some patients might have contracted the bug in the hospital, Dr. Moll thinks, and at least two were hospital health workers.",
+          "asr": "some patients might have contracted the bug in the hospital dr moll thinks and at least two were hospital health workers",
+          "ttft_ms": 21.6,
+          "total_ms": 1728.9,
+          "asr_ms": 204.0,
+          "audio_seconds": 8.48
+        },
+        {
+          "input": "It can be pulled into thin wire, which can be twisted and plaited. It can be hammered or rolled into sheets.",
+          "asr": "it can be pulled into thin wire which can be twisted and plated it can be hammered or rolled into sheets",
+          "ttft_ms": 22.4,
+          "total_ms": 1675.1,
+          "asr_ms": 190.5,
+          "audio_seconds": 8.16
+        },
+        {
+          "input": "This is called a chemical's pH. You can make an indicator using red cabbage juice.",
+          "asr": "this is called a chemical s ph you can make an indicator using red cabbage juice",
+          "ttft_ms": 21.0,
+          "total_ms": 1329.1,
+          "asr_ms": 148.5,
+          "audio_seconds": 6.4
+        },
+        {
+          "input": "According to police, the driver of the vehicle that hit the photographer is unlikely to face criminal charges.",
+          "asr": "according to police the driver of the vehicle that hit the photographer is unlikely to face criminal charges",
+          "ttft_ms": 21.8,
+          "total_ms": 1549.9,
+          "asr_ms": 160.3,
+          "audio_seconds": 7.6
+        },
+        {
+          "input": "However, people who know a little Spanish may hastily conclude that Portuguese is close enough that it need not be studied separately.",
+          "asr": "however people who know a little spanish may hastily conclude that portuguese is close enough that it need not be studied separately",
+          "ttft_ms": 21.5,
+          "total_ms": 2066.6,
+          "asr_ms": 193.1,
+          "audio_seconds": 10.24
+        },
+        {
+          "input": "\"He [Wales] basically lied to us from the start. First, by acting as if this was for legal reasons. Second, by pretending he was listening to us, right up to his art deletion.\"",
+          "asr": "he wales basically lied to us from the start first by acting as if this was for legal reasons second by pretending he was listening to us right up to his art deletion",
+          "ttft_ms": 21.9,
+          "total_ms": 2573.7,
+          "asr_ms": 306.2,
+          "audio_seconds": 12.8
+        },
+        {
+          "input": "He was subsequently relocated to Addenbrooke's Hospital in Cambridge.",
+          "asr": "he was subsequently relocated to addenbrooke s hospital in cambridge",
+          "ttft_ms": 21.2,
+          "total_ms": 956.5,
+          "asr_ms": 114.4,
+          "audio_seconds": 4.56
+        },
+        {
+          "input": "Eventually, after thousands or even millions of years, the two populations will look so different that they can't be called the same species.",
+          "asr": "eventually after thousands or even millions of years the two populations will look so different that they can t be called the same species",
+          "ttft_ms": 20.5,
+          "total_ms": 1978.0,
+          "asr_ms": 212.2,
+          "audio_seconds": 9.84
+        },
+        {
+          "input": "As long as you stay in this zone, you can generally cross borders without going through passport control checkpoints again.",
+          "asr": "as long as you stay in this zone you can generally cross borders without going through passport control checkpoints again",
+          "ttft_ms": 21.8,
+          "total_ms": 2039.0,
+          "asr_ms": 176.9,
+          "audio_seconds": 10.08
+        },
+        {
+          "input": "High winds, hail, excessive precipitation, and wildfires are forms and effects of severe weather, as are thunderstorms, tornadoes, waterspouts, and cyclones.",
+          "asr": "high winds hail excessive precipitation and wildfires are forms and effects of severe weather as are thunderstorms tornadoes water spouts and cyclones",
+          "ttft_ms": 21.6,
+          "total_ms": 2440.8,
+          "asr_ms": 262.0,
+          "audio_seconds": 12.16
+        },
+        {
+          "input": "Research in AI involves making machines to automate tasks that require intelligent behavior.",
+          "asr": "research in ai involves making machines to automate tasks that require intelligent behavior",
+          "ttft_ms": 20.7,
+          "total_ms": 1173.3,
+          "asr_ms": 115.4,
+          "audio_seconds": 5.68
+        },
+        {
+          "input": "The Arabs also brought Islam to the lands, and it took in a big way in the Comoros and Mayotte.",
+          "asr": "the arabs also brought islam to the lands and it took in a big way in the comoros and mayotte",
+          "ttft_ms": 20.6,
+          "total_ms": 1413.9,
+          "asr_ms": 193.9,
+          "audio_seconds": 6.96
+        },
+        {
+          "input": "Due to the long distance from the continent mammals were unable to make the journey making the giant tortoise the primary grazing animal in the Galapagos.",
+          "asr": "due to the long distance from the continent mammals were unable to make the journey making the giant tortoise the primary grazing animal in the galapagos",
+          "ttft_ms": 20.8,
+          "total_ms": 1718.6,
+          "asr_ms": 244.9,
+          "audio_seconds": 8.48
+        },
+        {
+          "input": "While he was working at the hospital Liggins began to investigate premature labor during his spare time.",
+          "asr": "while he was working at the hospital higgins began to investigate premature labor during his spare time",
+          "ttft_ms": 20.9,
+          "total_ms": 1414.8,
+          "asr_ms": 152.8,
+          "audio_seconds": 6.96
+        }
+      ]
+    },
+    "zh": {
+      "voice": "Vivian",
+      "count": 20,
+      "roundtrip": {
+        "metric": "cer",
+        "corpus": 0.0287,
+        "mean": 0.0285
+      },
+      "ttft_ms": {
+        "p50": 21.5,
+        "p90": 22.3
+      },
+      "total_ms_p50": 1949.3,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "同理，有了申根签证，你就不必分别向每个申根成员国申请签证，从而节省了时间、金钱和手续。",
+          "asr": "同理 有了申根签证 你就不必分别向每个申根成员国申请签证 从而节省了时间 金钱和手续",
+          "ttft_ms": 20.8,
+          "total_ms": 2033.6,
+          "asr_ms": 227.1,
+          "audio_seconds": 10.0
+        },
+        {
+          "input": "一名观察者形容比什凯克（Bishkek）正在陷入“无政府“ 状态，成群的人们在街上游荡，掠夺商店里的消费品。",
+          "asr": "一名观察者形容比什凯克 比什凯克正在陷入无政府状态 成群的人们在街上游荡 掠夺商店里的消费品",
+          "ttft_ms": 21.2,
+          "total_ms": 2277.1,
+          "asr_ms": 271.6,
+          "audio_seconds": 11.28
+        },
+        {
+          "input": "迈克尔·舒马赫在阿隆索退赛后不久也退出了比赛，因为在比赛的多次竞逐中，悬架受到了损伤。",
+          "asr": "迈克尔 舒马赫在阿隆索退赛后不久也退出了比赛 因为在比赛的多次竞逐中 悬架受到了损伤",
+          "ttft_ms": 21.3,
+          "total_ms": 1739.2,
+          "asr_ms": 254.8,
+          "audio_seconds": 8.56
+        },
+        {
+          "input": "克鲁格国家公园 (KNP) 位于南非东北部，东部与莫桑比克接壤，北部与津巴布韦接壤，南部以鳄鱼河 (Crocodile River) 为边境。",
+          "asr": "克鲁格国家公园 knp 位于南非东北部 东部与莫桑比克接壤 北部与津巴布韦接壤 南部以鳄鱼河 crocodile river 为边境",
+          "ttft_ms": 21.6,
+          "total_ms": 2971.8,
+          "asr_ms": 357.2,
+          "audio_seconds": 14.72
+        },
+        {
+          "input": "尽管石制金字塔的建造一直持续到古王国末期，但吉萨金字塔的宏大的规模和高超的建造技术从未被超越。",
+          "asr": "尽管石质金字塔的建造一直持续到古王国末期 但吉萨金字塔的宏大的规模和高超的建造技术从未被超越",
+          "ttft_ms": 21.0,
+          "total_ms": 2353.8,
+          "asr_ms": 252.1,
+          "audio_seconds": 11.6
+        },
+        {
+          "input": "这一发现也有助于深入了解鸟类羽毛的进化。",
+          "asr": "这一发现也有助于深入了解鸟类羽毛的进化",
+          "ttft_ms": 22.1,
+          "total_ms": 1038.4,
+          "asr_ms": 93.9,
+          "audio_seconds": 4.96
+        },
+        {
+          "input": "与其他地方提供的更详细的信息相比，这里所提供的建议往往较为粗略、笼统且过于简单。",
+          "asr": "与其他地方提供的更详细的信息相比 这里所提供的建议往往较为粗略 笼统且过于简单",
+          "ttft_ms": 21.6,
+          "total_ms": 2326.9,
+          "asr_ms": 177.2,
+          "audio_seconds": 11.44
+        },
+        {
+          "input": "它们脚上有鳞片和爪子，会产卵，还像霸王龙一样用两条后腿走路。",
+          "asr": "它们脚上有鳞片和爪子 会产卵 还像霸王龙一样用两条后腿走路",
+          "ttft_ms": 21.5,
+          "total_ms": 1365.5,
+          "asr_ms": 187.7,
+          "audio_seconds": 6.56
+        },
+        {
+          "input": "这是亨利·路易斯·盖茨 (Henry Louis Gates) 在美国公共广播公司的《非洲世界的奇迹》特别节目中的重要一站。",
+          "asr": "这是亨利 路易斯 盖茨 henry louis gates 在美国公共广播公司的 非洲世界的奇迹 特别节目中的重要一站",
+          "ttft_ms": 22.3,
+          "total_ms": 1908.0,
+          "asr_ms": 238.3,
+          "audio_seconds": 9.28
+        },
+        {
+          "input": "在独立战争期间，十三个州最初根据《联邦条例》组成了弱小的中央政府（国会是其唯一的组成部分）。",
+          "asr": "在独立战争期间 十三个州最初根据联邦条例组成了弱小的中央政府 国会是其唯一的组成部分",
+          "ttft_ms": 21.5,
+          "total_ms": 2001.7,
+          "asr_ms": 207.1,
+          "audio_seconds": 9.84
+        },
+        {
+          "input": "这是马特利 (Martelly) 四年来第五次入选海地临时选举委员会 (CEP)。",
+          "asr": "这是马克利 martelli 四年来第五次入选海地临时选举委员会 cep",
+          "ttft_ms": 21.1,
+          "total_ms": 1949.3,
+          "asr_ms": 180.1,
+          "audio_seconds": 9.52
+        },
+        {
+          "input": "大多数典型的波罗的海游轮都会在俄罗斯圣彼得堡逗留较长时间。",
+          "asr": "大多数典型的波罗的海游轮都会在俄罗斯圣彼得堡逗留较长时间",
+          "ttft_ms": 21.1,
+          "total_ms": 1436.0,
+          "asr_ms": 159.9,
+          "audio_seconds": 6.96
+        },
+        {
+          "input": "巴厘岛会议议程中的其他议题还包括拯救世界上现存的森林，分享技术以帮助发展中国家以污染较少的方式发展。",
+          "asr": "巴黎岛会议议程中的其他议题还包括拯救世界上现存的森林 分享技术 以帮助发展中国家以污染较少的方式发展",
+          "ttft_ms": 20.7,
+          "total_ms": 2513.7,
+          "asr_ms": 234.2,
+          "audio_seconds": 12.32
+        },
+        {
+          "input": "此后，阿德克雅被控谋杀她的儿子，于爱丁堡治安法庭受审。",
+          "asr": "此后 阿德克亚被控谋杀他的儿子 于海丁堡治安法庭受审",
+          "ttft_ms": 23.0,
+          "total_ms": 1849.3,
+          "asr_ms": 181.1,
+          "audio_seconds": 8.96
+        },
+        {
+          "input": "这让它们有了更多小面积空间来躲避捕食者。",
+          "asr": "这让他们有了更多小面积空间来躲避捕食者",
+          "ttft_ms": 21.4,
+          "total_ms": 943.8,
+          "asr_ms": 111.5,
+          "audio_seconds": 4.4
+        },
+        {
+          "input": "澳大利亚新州国家公园和野生动物服务中心（NPWS）保护和遗产管理处代理主任米克·奥弗林（Mick O’flynn）表示：选中参与第一次射击行动的四名枪手均已接受全面的安全及培训指导。",
+          "asr": "澳大利亚新州国家公园和野生动物服务中心 n p w s 保护和遗产管理处代理主任米克 奥弗林 michael o flann 表示 选中参与第一次射击行动的四名枪手均已接受全面的安全及培训指导",
+          "ttft_ms": 24.9,
+          "total_ms": 3567.3,
+          "asr_ms": 424.0,
+          "audio_seconds": 17.6
+        },
+        {
+          "input": "有些邮轮在宣传手册上以德国柏林为亮点。正如从上面地图中看到的那样，柏林并没有靠近大海的地方，而且游船价格并不包括游览这座城市的费用。",
+          "asr": "有些游轮在宣传手册上以德国柏林为亮点 正如从上面地图中看到的那样 柏林并没有靠近大海的地方 而且游船价格并不包括游览这座城市的费用",
+          "ttft_ms": 22.2,
+          "total_ms": 3099.7,
+          "asr_ms": 322.0,
+          "audio_seconds": 15.36
+        },
+        {
+          "input": "如果没有熨斗，或者你不喜欢穿熨烫过的袜子，那你可以用吹风机试试（如果有的话）。",
+          "asr": "如果没有运动 或者你不喜欢穿熨烫过的袜子 那你可以用吹风机试试 如果有的话",
+          "ttft_ms": 21.9,
+          "total_ms": 1567.2,
+          "asr_ms": 193.7,
+          "audio_seconds": 7.6
+        },
+        {
+          "input": "亚里士多德就所有科学领域的问题（包括心理学在内）所发表的观点都被一一接纳。",
+          "asr": "亚里士多德就所有科学领域的问题 包括心理学在内 所发表的观点都被一一接纳",
+          "ttft_ms": 22.1,
+          "total_ms": 1572.8,
+          "asr_ms": 182.2,
+          "audio_seconds": 7.6
+        },
+        {
+          "input": "奥亚波克河大桥是一座斜拉桥，横跨奥亚波克河，连接巴西奥亚波克和法属圭亚那的圣乔治。",
+          "asr": "奥亚波克河大桥是一座斜拉桥 横跨奥亚波克河 连接巴西奥亚波克和法属圭亚那的圣乔治",
+          "ttft_ms": 21.7,
+          "total_ms": 2077.7,
+          "asr_ms": 275.2,
+          "audio_seconds": 10.08
+        }
+      ]
+    },
+    "ja": {
+      "voice": "Ono_Anna",
+      "count": 20,
+      "roundtrip": {
+        "metric": "cer",
+        "corpus": 0.0852,
+        "mean": 0.0819
+      },
+      "ttft_ms": {
+        "p50": 21.7,
+        "p90": 22.6
+      },
+      "total_ms_p50": 1868.6,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "この伝統については、もちろんキリスト教における神学的な説明がありますが、西暦紀元前に見られた春と豊穣の儀式にちなむ可能性があります。",
+          "asr": "この伝統についてはもちろんキリスト教における浸没的な説明がありますが アチョーフのほのきにビヨカさんの教派の儀式に繋む可能性があります",
+          "ttft_ms": 22.4,
+          "total_ms": 2348.6,
+          "asr_ms": 328.0,
+          "audio_seconds": 11.6
+        },
+        {
+          "input": "お気づきかどうかわかりませんが、中米からこの国に入って来る商品のほとんどは無税でした。",
+          "asr": "気づきかどうかわかりませんが 中米からこの国に入ってくる商品のほとんどは無税でした",
+          "ttft_ms": 21.2,
+          "total_ms": 1557.4,
+          "asr_ms": 175.6,
+          "audio_seconds": 7.6
+        },
+        {
+          "input": "免税ショッピングとは、特定の場所で消費税や物品税が免税された商品を買い物できる機会のことです。",
+          "asr": "免税ショッピングとは特定の場所で消費税や物品税が免税された商品を買い物できる機会のことです",
+          "ttft_ms": 20.9,
+          "total_ms": 1702.3,
+          "asr_ms": 217.1,
+          "audio_seconds": 8.32
+        },
+        {
+          "input": "人々は神々に生け贄を捧げ、祭司は儀式や祭りを通して神々の望みに応えようとしました。",
+          "asr": "人々は神々にイケずよさあげ 再次は儀式や祭りを通して神々の望みに応えようとしました",
+          "ttft_ms": 21.0,
+          "total_ms": 1569.6,
+          "asr_ms": 257.5,
+          "audio_seconds": 7.68
+        },
+        {
+          "input": "荒野でのサバイバルを扱った本や雑誌は珍しくありませんが、紛争地域を扱った出版物はごくわずかです。",
+          "asr": "親でのサバイバルを扱った本や雑誌は珍しくありませんが 紛争地域を扱った出版物はごくわずかです",
+          "ttft_ms": 21.8,
+          "total_ms": 1743.6,
+          "asr_ms": 291.4,
+          "audio_seconds": 8.56
+        },
+        {
+          "input": "ヘブライ人家族はほとんど戸外で暮らしていました。",
+          "asr": "ヘブライ人家族はほとんど戸座街で暮らしていました",
+          "ttft_ms": 21.7,
+          "total_ms": 1045.0,
+          "asr_ms": 123.7,
+          "audio_seconds": 5.04
+        },
+        {
+          "input": "ノバスコシア州ハリファックスにあるダルハウジー大学医学部教授でカナダ糖尿病協会の臨床・科学部門の責任者を務めるエフード・ウル博士は、この研究はまだ初期段階にあるとして注意を促しました。",
+          "asr": "ノバスコシ野州ハリファックスにあるダルハウジ大学医学部教授で カナダ糖尿病協会の臨床科学部門の責任者を務めるエフドール博士は この研究はまだ初期段階にあるとして注意を促しました",
+          "ttft_ms": 24.5,
+          "total_ms": 3230.6,
+          "asr_ms": 460.4,
+          "audio_seconds": 16.08
+        },
+        {
+          "input": "悪天候とは、物理的被害、深刻な社会的混乱、人命に関わる被害につながりうる危険な気象現象の総称です。",
+          "asr": "悪天候とは物理的被害 深刻な社会的混乱 人命に関わる被害に繋がりうる危険な気象現象の総称です",
+          "ttft_ms": 21.9,
+          "total_ms": 2023.0,
+          "asr_ms": 313.0,
+          "audio_seconds": 9.92
+        },
+        {
+          "input": "この議論は、ハリケーン・カトリーナの去った後の救済と復興にかかる支出をめぐる論争に端を発していました。一部の財政保守派は、ユーモアを込めてこれを「ブッシュのニューオリンズ政策」と呼んでいます。",
+          "asr": "この議論はハリケーンカトリーナの去った後の救済と復興にかかる支出を巡る論争に橋を走っていました 一部の財政保守派はユーモアを込めてこれを ブッシュのニュオリンズ政策 と呼んでいます",
+          "ttft_ms": 25.1,
+          "total_ms": 3107.9,
+          "asr_ms": 486.4,
+          "audio_seconds": 15.52
+        },
+        {
+          "input": "里親制度では、安全な家庭、愛情ある育児、確かな教育、信頼できる医療を提供することになっています。",
+          "asr": "萨托や制度では安全な家庭 愛情ある育児 たすかな教育 信頼できる医療を提供することになっています",
+          "ttft_ms": 21.4,
+          "total_ms": 1868.6,
+          "asr_ms": 239.1,
+          "audio_seconds": 9.12
+        },
+        {
+          "input": "日本で最初に開かれた花見は、天皇が自らと朝廷周辺に住まう貴族のためだけに主催したものでした。",
+          "asr": "日本で最初に開かれた花見は 天皇が自らと朝廷周辺に住む貴族のためだけに主催したものでした",
+          "ttft_ms": 21.9,
+          "total_ms": 1696.6,
+          "asr_ms": 273.7,
+          "audio_seconds": 8.24
+        },
+        {
+          "input": "起訴を全面的に担当する王座裁判所刑事部は、記者団に対して、少なくとも起訴されるまではこれ以上のコメントはしないとの意向を示しています。",
+          "asr": "機組を全面的に担当する大沢裁判所刑事部は 記者団に対して少なくとも機組されるまではこれ以上のコメントはしないとの意向を示しています",
+          "ttft_ms": 21.6,
+          "total_ms": 2069.8,
+          "asr_ms": 294.5,
+          "audio_seconds": 10.08
+        },
+        {
+          "input": "事故現場近くの車庫で働いていた男性は、「道を渡ろうと待っている子供たちがみんな泣き叫んでいた。」と語りました。",
+          "asr": "事故現場近くのお車庫で働いていた男性は 道を渡ろうと待っている子どもたちがみんな泣き叫んでいたと語りました",
+          "ttft_ms": 22.1,
+          "total_ms": 1892.9,
+          "asr_ms": 258.3,
+          "audio_seconds": 9.2
+        },
+        {
+          "input": "これも入口にある受付で借してもらえますが、利用者ごとに洗濯しているわけではないことを考えると、履くのに抵抗がある人もいるかもしれません。男性用のワンサイズです。",
+          "asr": "これも入り口にある受け付けで保してもらえますが 利用者ごとに選択しているわけではないことを考えると 白のに抵抗がある人もいるかもしれません 男性用のワンサイズです",
+          "ttft_ms": 22.6,
+          "total_ms": 2474.1,
+          "asr_ms": 313.8,
+          "audio_seconds": 12.16
+        },
+        {
+          "input": "確かなことはわかりませんが、先が分岐した二枚舌だったかもません。カメや大きな魚を食べ、共食いつまり他のモササウルスを食べていた可能性もあります。",
+          "asr": "確かなことはわかりませんが 酒が分気した二枚地だったかもません カメや大きな魚を食べ 定食五マリ他のモササウルスを食べていた可能性もあります",
+          "ttft_ms": 21.9,
+          "total_ms": 2643.7,
+          "asr_ms": 341.0,
+          "audio_seconds": 13.12
+        },
+        {
+          "input": "インターネットの顕著な特徴は、利用と満足のアプローチの観点からさらなる次元を導き出します。",
+          "asr": "インターネットの顕著な特徴は 利用と満足のアプローチの観点からさらなる次元を導き出します",
+          "ttft_ms": 21.9,
+          "total_ms": 1475.3,
+          "asr_ms": 274.4,
+          "audio_seconds": 7.12
+        },
+        {
+          "input": "しかし、カタルーニャ語が第一公用語として法律で定められているため、ほとんどの標識がカタルーニャ語のみで表示されています。",
+          "asr": "しかし カタルネゴが第一強用語として法律で定められているため ほとんどの標識がカタルネゴのみで表示されています",
+          "ttft_ms": 21.1,
+          "total_ms": 1861.9,
+          "asr_ms": 264.2,
+          "audio_seconds": 9.12
+        },
+        {
+          "input": "カリフォルニア州のアーノルド・シュワルツェネッガー知事は、暴力的なビデオゲームを未成年者に販売やレンタルすることを禁止する法案に署名しました。",
+          "asr": "カリフォルニア州のアーノルド シュワルツンガー知事は 暴力的なビデオゲームを未成年者に販売やレンタルすることを禁止する法案に署名しました",
+          "ttft_ms": 21.5,
+          "total_ms": 1988.0,
+          "asr_ms": 355.8,
+          "audio_seconds": 9.84
+        },
+        {
+          "input": "このサービスへの接続方法については、居住地の電話会社が詳しい情報を提供してくれるはずです。",
+          "asr": "そのサービスへの接続方法については 居住地の電話会社が詳しい情報を提供してくれるはずです",
+          "ttft_ms": 21.6,
+          "total_ms": 1518.3,
+          "asr_ms": 175.3,
+          "audio_seconds": 7.36
+        },
+        {
+          "input": "歴史的には農家の大半が自給自足農業を営んでおり、発展途上国の多くでは今もその傾向が見られます。",
+          "asr": "歴史的には農家の大半が自給自足農業を営んでおり 発展途上国の多くでは今もその傾向が見られます",
+          "ttft_ms": 21.4,
+          "total_ms": 1986.8,
+          "asr_ms": 298.2,
+          "audio_seconds": 9.84
+        }
+      ]
+    },
+    "fr": {
+      "voice": "Ryan",
+      "count": 20,
+      "roundtrip": {
+        "metric": "wer",
+        "corpus": 0.054,
+        "mean": 0.0573,
+        "wer": 0.054,
+        "wer_mean": 0.0573,
+        "cer": 0.0185
+      },
+      "ttft_ms": {
+        "p50": 21.6,
+        "p90": 22.7
+      },
+      "total_ms_p50": 1474.5,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "Cela permettra aux joueurs de contrôler les actions et les mouvements dans les jeux vidéo en déplaçant l’appareil dans l’air.",
+          "asr": "cela permettra au joueur de contrôler les actions et les mouvements dans les jeux vidéo en déplaçant l appareil dans l air",
+          "ttft_ms": 21.3,
+          "total_ms": 1219.5,
+          "asr_ms": 258.5,
+          "audio_seconds": 5.92
+        },
+        {
+          "input": "Plusieurs habitants de Bichkek ont reproché les manifestants du sud d'être responsables de l'anarchie.",
+          "asr": "plusieurs habitants de bichet ont reproché les manifestants du sud d être responsables de l anarchie",
+          "ttft_ms": 20.8,
+          "total_ms": 1150.4,
+          "asr_ms": 202.1,
+          "audio_seconds": 5.52
+        },
+        {
+          "input": "« Ce n'est pas un au revoir. C'est une page qui se tourne, et une autre qui s'ouvre. »",
+          "asr": "ce n est pas un orvoir c est une page qui se tourne et une autre qui s ouvre",
+          "ttft_ms": 20.5,
+          "total_ms": 1138.2,
+          "asr_ms": 202.2,
+          "audio_seconds": 5.44
+        },
+        {
+          "input": "La grande majorité du développement urbain de l’île de Hong Kong est concentrée sur les terre-pleins de la rive nord.",
+          "asr": "la grande majorité du développement urbain de l île de hong kong est concentrée sur les terres pleines de la rive nord",
+          "ttft_ms": 21.5,
+          "total_ms": 1474.5,
+          "asr_ms": 239.2,
+          "audio_seconds": 7.12
+        },
+        {
+          "input": "Il peut y avoir plus de maria sur le côté proche parce que la croûte est plus fine. Il était plus facile pour la lave de remonter à la surface.",
+          "asr": "il peut y avoir plus de maria sur le côté proche parce que la croûte est plus fine il était plus facile pour la lave de remonter à la surface",
+          "ttft_ms": 21.2,
+          "total_ms": 1849.3,
+          "asr_ms": 292.8,
+          "audio_seconds": 9.04
+        },
+        {
+          "input": "Comme il n'y avait pas de grandes forêts en terre de Canaan, le bois était extrêmement cher.",
+          "asr": "comme il n y avait pas de grandes forêts en terre de canaand le bois était extrêmement cher",
+          "ttft_ms": 20.6,
+          "total_ms": 1233.2,
+          "asr_ms": 210.0,
+          "audio_seconds": 6.0
+        },
+        {
+          "input": "De nombreux paléontologues pensent aujourd’hui qu’un groupe de dinosaures a survécu et est toujours en vie. On les appelle les oiseaux.",
+          "asr": "des nombreux paléontologues pensent aujourd hui qu un groupe de dinosaures a survécu et est toujours en vie on les appelle les oiseaux",
+          "ttft_ms": 20.9,
+          "total_ms": 2270.0,
+          "asr_ms": 286.1,
+          "audio_seconds": 11.2
+        },
+        {
+          "input": "Les articles nécessitaient le consentement unanime de tous les États avant de pouvoir être amendés et les États prenaient le gouvernement central tellement à la légère que leurs représentants étaient souvent absents.",
+          "asr": "les articles nécessitaient le consentement unanime de tous les états avant de pouvoir être amendés et les états prenaient le gouvernement central tellement à la légère que leurs représentants étaient souvent absents",
+          "ttft_ms": 22.7,
+          "total_ms": 2626.2,
+          "asr_ms": 393.9,
+          "audio_seconds": 13.04
+        },
+        {
+          "input": "Ellsworth Land est la région méridionale de la péninsule, délimitée par la mer de Bellingshausen.",
+          "asr": "elsworth land est la région méridionale de la tineau délimitée par la mer de bellinghausen",
+          "ttft_ms": 22.1,
+          "total_ms": 1423.3,
+          "asr_ms": 209.5,
+          "audio_seconds": 6.88
+        },
+        {
+          "input": "La plupart des bâtiments limitrophes du complexe ont été reconstruits afin d'offrir aux touristes un meilleur aperçu de leur aspect originel.",
+          "asr": "la plupart des bâtiments limitrophes du complexe ont été reconstruits afin d offrir aux touristes un meilleur aperçu de leur aspect original",
+          "ttft_ms": 21.9,
+          "total_ms": 2593.7,
+          "asr_ms": 278.6,
+          "audio_seconds": 12.8
+        },
+        {
+          "input": "Il a d'abord été hospitalisé à l'hôpital James Paget de Great Yarmouth.",
+          "asr": "il a d abord été hospitalisé à l hôpital james paget the great yarmouth",
+          "ttft_ms": 21.9,
+          "total_ms": 1045.5,
+          "asr_ms": 194.8,
+          "audio_seconds": 5.04
+        },
+        {
+          "input": "Il existe bien évidemment des explications théologiques chrétiennes pour cette tradition, mais il se pourrait bien qu’il s’agisse d’un rituel préchrétien de printemps et de fertilité.",
+          "asr": "il existe bien évidemment des explications théologiques chrétiennes pour cette tradition mais il se pourrait bien qu il s agisse d un rituel préchrétien de printemps et de fertilité",
+          "ttft_ms": 22.3,
+          "total_ms": 1771.0,
+          "asr_ms": 377.6,
+          "audio_seconds": 8.72
+        },
+        {
+          "input": "Les voyageurs qui ont eu du mal à s'adapter à la nouvelle culture ont parfois beaucoup de mal à se réadapter à leur culture d'origine.",
+          "asr": "les voyageurs qui ont eu du mal à s adapter à la nouvelle culture ont parfois beaucoup de mal à se réadapter à leur culture d origine",
+          "ttft_ms": 21.9,
+          "total_ms": 1513.6,
+          "asr_ms": 259.4,
+          "audio_seconds": 7.36
+        },
+        {
+          "input": "Un archet vers le haut produit généralement un son plus doux, tandis qu'un archet vers le bas est plus fort et plus affirmé.",
+          "asr": "un arti vers le haut produit généralement un son plus doux tandis qu un arti vers le bas est plus fort et plus affirmé",
+          "ttft_ms": 21.0,
+          "total_ms": 1931.3,
+          "asr_ms": 256.3,
+          "audio_seconds": 9.52
+        },
+        {
+          "input": "Le concept est venu de Chine où les fleurs de prunier étaient la fleur de prédilection.",
+          "asr": "le concept est venu de chine où les fleurs de prunier étaient la fleur de prédilection",
+          "ttft_ms": 21.1,
+          "total_ms": 1029.7,
+          "asr_ms": 201.5,
+          "audio_seconds": 4.96
+        },
+        {
+          "input": "Des recherches ont montré que les femmes sont deux fois plus susceptibles d’avoir la sclérose en plaques que les hommes.",
+          "asr": "des recherches ont montré que les femmes sont deux fois plus susceptibles d avoir la sclérose en plaques que les hommes",
+          "ttft_ms": 21.7,
+          "total_ms": 1309.5,
+          "asr_ms": 224.7,
+          "audio_seconds": 6.32
+        },
+        {
+          "input": "Le fleuve Amazone est le deuxième plus long et le plus grand fleuve sur Terre. Il charrie plus de huit fois le volume d'eau du deuxième plus gros fleuve.",
+          "asr": "le fleuve amazon est le deuxième plus long et le plus grand fleuve sur terre il charrie plus de huit fois le volume d eau du deuxième plus gros fleuve",
+          "ttft_ms": 21.6,
+          "total_ms": 1902.8,
+          "asr_ms": 284.9,
+          "audio_seconds": 9.36
+        },
+        {
+          "input": "Lors de certains festivals de musique, la grande majorité des participants décident de camper sur place, et la plupart considèrent que cela fait partie intégrante de l'expérience.",
+          "asr": "lors de certains festivals de musique la grande majorité des participants décide de camper sur place et la plupart considèrent que cela fait partie intégrante de l expérience",
+          "ttft_ms": 23.5,
+          "total_ms": 3251.0,
+          "asr_ms": 310.8,
+          "audio_seconds": 16.24
+        },
+        {
+          "input": "Dans certaines localités, les boutiques hors taxes présentent une occasion d'acheter des biens exonérés de taxes et de droits d'accise.",
+          "asr": "dans certaines localités les boutiques hors taxes présentent une occasion d acheter des biens exonérés de taxes et de droits d accès",
+          "ttft_ms": 21.7,
+          "total_ms": 1422.9,
+          "asr_ms": 260.4,
+          "audio_seconds": 6.96
+        },
+        {
+          "input": "Le sultan marocain a reconstruit la ville sous le nom de Daru l-Badya, et elle a été rebaptisée Casablanca par les commerçants espagnols qui y ont établi des comptoirs de négoce.",
+          "asr": "le le sultan marocain a reconstruit la ville sous le nom de darou el badia et elle a été rebaptisée casablanca par les commerçants espagnols qui ont établi des comptoirs de négociants",
+          "ttft_ms": 25.0,
+          "total_ms": 2918.3,
+          "asr_ms": 430.6,
+          "audio_seconds": 14.56
+        }
+      ]
+    }
+  },
+  "warmup_tts": {
+    "ttft_ms": 113.2,
+    "total_ms": 432.1,
+    "error": null
+  }
+}

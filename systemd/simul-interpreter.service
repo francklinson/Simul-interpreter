@@ -15,6 +15,7 @@ Environment=SIMUL_MT_URL=http://127.0.0.1:8002
 Environment=SIMUL_TTS_BACKEND=audiocpp
 Environment=SIMUL_AUDIOCPP_URL=http://127.0.0.1:8093
 Environment=SIMUL_AUDIOCPP_MODEL=qwen3-tts-stream
+Environment=SIMUL_ASR_MODEL=%h/Audio/simul-interpreter/models/Qwen3-ASR-1.7B
 ExecStart=%h/Audio/simul-interpreter/.venv/bin/python -m app.main
 Restart=on-failure
 RestartSec=4

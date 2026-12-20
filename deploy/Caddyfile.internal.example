@@ -1,0 +1,15 @@
+# Private-network HTTPS alternative. Uses a Caddy-managed internal CA.
+# Port 8443 avoids colliding with an existing web server.
+# Clients must trust Caddy's root CA or explicitly accept the certificate.
+# Replace interpreter.internal with the server hostname or IP into which
+# clients will resolve the connection. Access control is in the application.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+https://interpreter.internal:8443 {
+	tls internal
+	reverse_proxy 127.0.0.1:8765
+	encode zstd gzip
+}

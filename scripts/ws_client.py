@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import base64
 import json
+import os
 from pathlib import Path
 
 import librosa
@@ -26,7 +27,12 @@ async def run(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     sent_audio = False
 
-    async with websockets.connect(args.url, max_size=64 * 1024 * 1024) as ws:
+    headers = (
+        {"Authorization": f"Bearer {args.token}"} if args.token else None
+    )
+    async with websockets.connect(
+        args.url, max_size=64 * 1024 * 1024, additional_headers=headers
+    ) as ws:
         await ws.send(
             json.dumps(
                 {
@@ -82,6 +88,10 @@ def main() -> int:
     parser.add_argument("--no-tts", action="store_true", help="do not synthesize speech")
     parser.add_argument("--out-dir", default="tests_output", help="where to save TTS WAV files")
     parser.add_argument("--url", default="ws://127.0.0.1:8765/ws/stream")
+    parser.add_argument(
+        "--token", default=os.environ.get("SIMUL_ACCESS_TOKEN", ""),
+        help="Bearer token when the gateway has access control enabled",
+    )
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     return asyncio.run(run(args))

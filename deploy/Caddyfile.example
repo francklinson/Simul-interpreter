@@ -1,0 +1,17 @@
+# Public HTTPS reverse proxy for a remote server.
+# Replace the domain and email. Access control is handled by the application
+# itself with SIMUL_ACCESS_TOKEN; Caddy only terminates TLS and proxies.
+{
+	email you@example.com
+	admin off
+}
+
+interpreter.example.com {
+	reverse_proxy 127.0.0.1:8765
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+}

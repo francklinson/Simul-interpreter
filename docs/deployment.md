@@ -1,0 +1,275 @@
+# 远程服务器生产部署指南
+
+本指南把当前单机同传系统部署到一台可远程访问的 Linux + NVIDIA GPU 服务器。
+目标形态：
+
+```
+用户浏览器（HTTPS，麦克风/耳机在客户端）
+        │  wss / https
+        ▼
+Caddy（公网 TLS；应用内访问令牌）
+        │  127.0.0.1
+        ▼
+网关 127.0.0.1:8765
+  ├── Qwen3-ASR / Python TTS 回退（网关进程内）
+  ├── Hy-MT2 127.0.0.1:8002
+  └── audio.cpp Qwen3-TTS 127.0.0.1:8093
+```
+
+当前版本仍然是**单会话**：同一时间只允许一个同传会话。它适合一台服务器供一个人
+或少量人依次使用。多人同时使用的队列、worker 池和配额属于后续容量改造。
+
+## 1. 服务器前置条件
+
+- Linux + 可用的 NVIDIA 驱动和 CUDA（当前验证环境：RTX 3090 24 GB、CUDA 12.8）；
+- Python 3.12、GCC 13、CMake 4.x、Ninja；构建 audio.cpp 时需要这些工具；
+- 如果要访问公网：一个解析到服务器的域名，以及开放的 80/443 端口；
+- 如果要只用内网/私有网络：使用 `tls internal` 的 Caddy 配置，或者用 VPN/SSH 隧道。
+- 浏览器端需要 **HTTPS 或 localhost** 才能使用麦克风（`getUserMedia` 的安全上下文
+  要求），因此远程部署不要直接暴露明文 HTTP 页面。
+
+不要在公网上直接暴露 `8765 / 8002 / 8093`。下面的 Caddy 只代理网关的 8765，
+模型服务继续只监听回环地址。
+
+## 2. 在服务器上安装服务
+
+先按 [README](../README.md) 准备模型、两个 Python 虚拟环境和 audio.cpp。服务器
+上必须具有可用的 NVIDIA GPU；客户端浏览器只负责麦克风采集和耳机播放，不需要
+GPU。
+
+推荐的远程服务器路径与当前项目一致：
+
+```text
+~/Audio/simul-interpreter
+~/Audio/audio.cpp
+```
+
+```bash
+cd ~/Audio/simul-interpreter
+python3 scripts/download_models.py all
+./scripts/install_envs.sh
+# audio.cpp 的构建命令见 README；构建产物应在
+# ~/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server
+./scripts/install_services.sh
+```
+
+如果服务器使用非交互用户运行服务，需要为服务用户开启 linger，使退出登录后用户
+级 systemd 服务仍然运行：
+
+```bash
+loginctl show-user "$USER" -p Linger
+sudo loginctl enable-linger "$USER"
+```
+
+启动后先在本机验证：
+
+```bash
+systemctl --user is-active \
+  simul-interpreter.service simul-interpreter-mt.service \
+  simul-interpreter-audiocpp.service
+curl http://127.0.0.1:8765/api/ready
+```
+
+`/api/ready` 返回 200 且 `ready=true` 才表示真实会话可以开始；如果 `degraded=true`，
+说明 audio.cpp 不可用，系统正在使用 Python TTS 回退，可以工作但延迟会更高。
+
+## 3. Caddy：HTTPS 与 WebSocket
+
+### 3.1 公网域名（推荐）
+
+复制 [Caddyfile.example](../deploy/Caddyfile.example) 为服务器上的 `Caddyfile`，
+替换域名和邮箱。然后安装系统 Caddy（例如通过发行版软件包或官方二进制）并启动；
+Caddy 会自动申请和续期 TLS 证书，并自动转发 WebSocket。
+
+如果服务器已有 80 端口被其他服务占用，或者你不想使用 ACME，可使用
+[Caddyfile.internal.example](../deploy/Caddyfile.internal.example)：它在 8443 端口
+使用 Caddy 管理的内部 CA，客户端需要信任该 CA 或显式接受证书。该示例中的
+`interpreter.internal` 要替换成客户端能解析的主机名或 IP；Caddy 需要站点地址中
+有主机名才能为它签发内部证书。
+
+### 3.2 Docker 方案
+
+如果服务器使用 Docker，可使用 [compose.caddy.yaml](../deploy/compose.caddy.yaml)。
+它使用 host network 以便代理回环地址上的网关；将 `Caddyfile` 放在 compose 文件
+同目录：
+
+```bash
+docker compose -f deploy/compose.caddy.yaml up -d
+```
+
+注意：Docker Hub 的镜像拉取、`network_mode: host` 与宿主防火墙规则需要按服务器
+环境检查。无论使用二进制还是容器，Caddy 都不应该直接访问模型服务的 8002/8093
+端口；只需要代理 8765。
+
+### 3.3 不能使用域名时
+
+- 使用 WireGuard、Tailscale、ZeroTier 等 VPN，只允许受信设备访问；
+- 或使用内网 Caddy 的 `tls internal`；
+- 或通过 SSH 本地端口转发访问，同时在浏览器端使用 localhost（仅适合个人调试）。
+
+### 3.4 应用访问令牌
+
+HTTP 访问保护由应用自身完成，而不是 Caddy Basic Auth。原因是浏览器加载页面后，
+前端 `fetch` 和 WebSocket 对 Basic Auth 凭据的复用并不可靠；本服务使用
+`SIMUL_ACCESS_TOKEN` + HttpOnly 会话 cookie，页面会先显示登录框。这样 API、WS
+和静态页面使用同一套认证，令牌也不会进入 URL。
+
+在服务器上生成并写入环境文件（不要提交到 Git）：
+
+```bash
+mkdir -p ~/.config
+umask 077
+printf 'SIMUL_ACCESS_TOKEN=%s\n' "$(openssl rand -hex 32)" \
+  > ~/.config/simul-interpreter.env
+chmod 600 ~/.config/simul-interpreter.env
+```
+
+让网关服务加载它：
+
+```bash
+systemctl --user edit simul-interpreter.service
+```
+
+在打开的 drop-in 中写入：
+
+```ini
+[Service]
+EnvironmentFile=%h/.config/simul-interpreter.env
+```
+
+然后执行：
+
+```bash
+systemctl --user daemon-reload
+systemctl --user restart simul-interpreter.service
+```
+
+访问 `https://interpreter.example.com/` 会看到令牌登录页；登录后 cookie 默认有效
+12 小时。`/logout` 可以退出登录。未配置 `SIMUL_ACCESS_TOKEN` 时不启用认证，只适合
+本机/受信网络调试，**不要这样暴露到公网**。
+
+`/api/ready` 为了给编排器做就绪探针而保持匿名；其他 API、`/metrics` 和
+`/ws/stream` 都需要登录或 Bearer 令牌。Prometheus 可用：
+
+```yaml
+scrape_configs:
+  - job_name: simul-interpreter
+    authorization:
+      credentials: "与 SIMUL_ACCESS_TOKEN 相同的值"
+    static_configs:
+      - targets: ["127.0.0.1:8765"]
+```
+
+## 4. 远程验收
+
+从客户端机器执行：
+
+```bash
+# 登录页可访问；未登录访问受保护 API 应返回 401
+curl -I https://interpreter.example.com/
+curl -o /dev/null -w '%{http_code}\n' https://interpreter.example.com/api/health
+
+# 就绪探针匿名可用；ready 应为 true
+curl https://interpreter.example.com/api/ready
+
+# 用令牌登录、拿到会话 cookie，再访问受保护 API
+curl -c /tmp/simul.cookies \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"你的 SIMUL_ACCESS_TOKEN"}' \
+  https://interpreter.example.com/api/login
+curl -b /tmp/simul.cookies https://interpreter.example.com/api/health
+
+# 指标接口需要 Bearer 令牌
+curl -H "Authorization: Bearer 你的 SIMUL_ACCESS_TOKEN" \
+  https://interpreter.example.com/metrics | head
+```
+
+然后用 Chrome/Chromium 打开 `https://interpreter.example.com/`，确认：
+
+1. 浏览器允许访问麦克风（HTTPS 安全上下文）；
+2. 页面里的设备下拉能看到麦克风和耳机；
+3. 选择真实耳机输出后点「试听」；
+4. 点「开始同传」，说话并确认浏览器收到译文和 TTS 音频；
+5. 第二个标签页尝试开始会话时应收到“已有会话”的提示（当前单会话限制）。
+
+## 5. 观测、就绪与排障
+
+| 接口 | 用途 |
+|---|---|
+| `GET /api/health` | 组件级健康信息，包含 `ready`/`degraded` |
+| `GET /api/ready` | 编排器/负载均衡就绪探针；未就绪返回 503 |
+| `GET /metrics` | Prometheus 指标 |
+
+`/metrics` 提供：
+
+- 会话开始/结束/拒绝计数；
+- 活跃会话数；
+- ASR、MT、TTS 分段耗时直方图；
+- 从分段处理开始到第一块音频的耗时直方图（不含 VAD 等待）；
+- TTS 模式计数、错误计数、ASR 空结果计数、流式 PCM 块计数。
+
+说明：`simul_first_audio_processing_seconds` 从分段处理开始计数，**不包含**
+VAD 静音确认；完整的“从说完到首音”请看 [performance.md](performance.md) 中的
+WebSocket 基准。
+
+日志与指标中不应出现完整原文/译文；当前模型服务日志也不主动记录文本。若后续
+增加调试日志，应默认脱敏或关闭。
+
+## 6. 生产配置项
+
+| 环境变量 | 取值 | 说明 |
+|---|---|---|
+| `SIMUL_ASR_MODEL` | 本地目录 | 例如 `models/Qwen3-ASR-1.7B`；切换后用 `/api/ready` 和评测验证 |
+| `SIMUL_TTS_MODEL` | 本地目录 | Python TTS 回退模型；默认 0.6B |
+| `SIMUL_TTS_BACKEND` | `audiocpp`/`python` | 生产默认 `audiocpp`；`python` 时整段合成 |
+| `SIMUL_AUDIOCPP_URL` | URL | audio.cpp 服务地址 |
+| `SIMUL_AUDIOCPP_MODEL` | model id | audio.cpp config 中的模型 id |
+| `SIMUL_VAD_PROFILE` | `fast`/`balanced`/`accurate` | 400/550/700 ms 静音确认；最大分段 5.5/5.5/8 s |
+| `SIMUL_MT_CONTEXT_TURNS` | 整数 | 0 关闭；2 表示把最近两段原文/译文作为背景 |
+| `SIMUL_MT_GLOSSARY_FILE` | JSON 路径 | 术语表，格式见下 |
+| `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
+| `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证 |
+| `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
+
+术语表示例：
+
+```json
+[
+  {"source": "API", "target": "API"},
+  {"source": "rate limit", "target": "速率限制"}
+]
+```
+
+也可以使用简单映射 `{"API": "API"}`。术语表是全局的；生产上应先在小规模对话集上
+验证不会引入误替换。
+
+TTS 发音词典示例：
+
+```json
+{
+  "en": {"API": "A P I", "SQL": "sequel"},
+  "zh": {"API": "A P I"}
+}
+```
+
+这些配置可通过 systemd drop-in、`systemctl --user edit` 或服务单元的环境段设置。
+默认值保持当前行为；启用前应复测质量、延迟和显存。
+
+## 7. 安全清单
+
+- [ ] 仅开放 80/443（或 VPN 端口）；8765/8002/8093 只在 `127.0.0.1` 监听。
+- [ ] 设置强随机的 `SIMUL_ACCESS_TOKEN`；不要提交到 Git；定期轮换。
+- [ ] 支持时启用安全响应头、访问日志和 TLS 自动续期。
+- [ ] 限制服务器访问来源（防火墙/安全组/VPN）；不允许任意公网 IP 直连。
+- [ ] 模型和第三方许可证做清单；audio.cpp、Qwen3、Hy-MT2 的版本固定。
+- [ ] 不把用户音频/文本保存到磁盘；不要开启含原文的调试日志。
+- [ ] 备份模型/配置文件，但不要把模型权重放进镜像层或 Git。
+
+## 8. 当前限制与下一步
+
+- 单会话：网关的 `session_gate` 会拒绝第二个并发会话。多用户需要先完成 worker
+  池、GPU 调度和队列设计，不能简单去掉锁。
+- 远程网络会增加 RTT；本机基准为 P50 0.83 秒，远程应以 1–2 秒预算验收。
+- 当前只有共享访问令牌，没有用户级账号、细粒度权限、审计和配额；适合小规模
+  个人/团队。要做完整账号体系需要额外认证层。
+- 评测、模型 A/B 与质量改进的路线见 [production-plan.md](production-plan.md)。

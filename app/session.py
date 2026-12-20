@@ -16,8 +16,9 @@ import numpy as np
 from fastapi import WebSocket
 from starlette.websockets import WebSocketDisconnect
 
+from . import metrics
 from .engine import AppEngine, SAMPLE_RATE
-from .languages import LANGUAGES
+from .languages import LANGUAGES, is_chinese_related
 from .vad import StreamingVad
 
 log = logging.getLogger("simul.session")
@@ -32,6 +33,9 @@ class StartConfig:
     # "python" (full WAV fallback), "audiocpp" (audio.cpp full WAV), or
     # "stream" (audio.cpp SSE PCM streaming to the browser).
     tts_mode: str = "python"
+    vad_min_silence_ms: int = 550
+    vad_max_speech_ms: int = 5500
+    vad_min_speech_ms: int = 300
 
 
 @dataclass
@@ -50,6 +54,9 @@ class LiveSession:
         config: StartConfig,
         tts_client: httpx.AsyncClient | None = None,
         tts_model: str | None = None,
+        mt_glossary: list[dict[str, str]] | None = None,
+        mt_context_turns: int = 0,
+        tts_normalizer: Any = None,
     ) -> None:
         self.ws = websocket
         self.engine = engine
@@ -57,7 +64,15 @@ class LiveSession:
         self.config = config
         self.tts_client = tts_client
         self.tts_model = tts_model
-        self.vad = StreamingVad()
+        self.mt_glossary = mt_glossary or []
+        self.mt_context_turns = max(0, int(mt_context_turns))
+        self._mt_history: list[tuple[str, str]] = []
+        self.tts_normalizer = tts_normalizer
+        self.vad = StreamingVad(
+            min_silence_ms=config.vad_min_silence_ms,
+            max_speech_ms=config.vad_max_speech_ms,
+            min_speech_ms=config.vad_min_speech_ms,
+        )
         self.queue: asyncio.Queue[Segment | None] = asyncio.Queue()
         self._send_lock = asyncio.Lock()
         self._closed = False
@@ -111,13 +126,19 @@ class LiveSession:
         last_error: Exception | None = None
         for attempt in range(2):
             try:
+                payload: dict[str, Any] = {
+                    "text": text,
+                    "source_lang": source_code,
+                    "target_lang": target_code,
+                }
+                if self.mt_glossary:
+                    payload["glossary"] = self.mt_glossary[:50]
+                context = self._mt_context(source_code, target_code)
+                if context:
+                    payload["context"] = context
                 response = await self.mt.post(
                     "/translate",
-                    json={
-                        "text": text,
-                        "source_lang": source_code,
-                        "target_lang": target_code,
-                    },
+                    json=payload,
                     timeout=120.0,
                 )
                 if response.status_code >= 400:
@@ -135,6 +156,24 @@ class LiveSession:
                 raise
         raise RuntimeError(f"翻译服务不可用：{last_error}")
 
+    def _mt_context(self, source_code: str, target_code: str) -> str:
+        if not self.mt_context_turns or not self._mt_history:
+            return ""
+        chinese = is_chinese_related(source_code) or is_chinese_related(target_code)
+        source_label = "上一段原文" if chinese else "Previous source"
+        target_label = "上一段译文" if chinese else "Previous translation"
+        chunks: list[str] = []
+        total = 0
+        for source, translation in reversed(
+            self._mt_history[-self.mt_context_turns :]
+        ):
+            chunk = f"{source_label}: {source}\n{target_label}: {translation}"
+            if chunks and total + len(chunk) > 1500:
+                break
+            chunks.append(chunk)
+            total += len(chunk) + 2
+        return "\n\n".join(reversed(chunks))
+
     async def _process(self, item: Segment) -> None:
         t0 = time.perf_counter()
         target_code = self.config.target_code
@@ -146,7 +185,11 @@ class LiveSession:
             self.engine.transcribe, item.audio, source_code
         )
         asr_ms = (time.perf_counter() - asr_started) * 1000.0
+        metrics.STAGE_SECONDS.labels(
+            stage="asr", tts_mode=self.config.tts_mode
+        ).observe(asr_ms / 1000.0)
         if not source_text:
+            metrics.ASR_EMPTY_TOTAL.inc()
             log.info("segment %s: empty ASR result", item.id)
             return
 
@@ -205,7 +248,11 @@ class LiveSession:
                     source_text, effective_code, target_code
                 )
                 translated = True
+                metrics.STAGE_SECONDS.labels(
+                    stage="mt", tts_mode=self.config.tts_mode
+                ).observe(mt_ms / 1000.0)
             except Exception as exc:  # noqa: BLE001
+                metrics.ERRORS_TOTAL.labels(stage="mt").inc()
                 await self._send(
                     {"type": "error", "id": item.id, "message": f"翻译失败：{exc}"}
                 )
@@ -222,17 +269,25 @@ class LiveSession:
                 "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             }
         )
+        if translated:
+            self._mt_history.append((source_text, translation_text))
+            self._mt_history = self._mt_history[-8:]
 
         if not self.config.tts_enabled:
             return
 
+        tts_text = translation_text
+        if self.tts_normalizer is not None:
+            normalized = self.tts_normalizer.normalize(translation_text, target_code)
+            if normalized:
+                tts_text = normalized
         await self._status("synthesizing", "正在合成语音…")
         if self.config.tts_mode == "stream":
-            await self._tts_stream(item, translation_text, target_code, t0)
+            await self._tts_stream(item, tts_text, target_code, t0)
         elif self.config.tts_mode == "audiocpp":
-            await self._tts_audiocpp(item, translation_text, target_code, t0)
+            await self._tts_audiocpp(item, tts_text, target_code, t0)
         else:
-            await self._tts_python(item, translation_text, target_code, t0)
+            await self._tts_python(item, tts_text, target_code, t0)
 
     @staticmethod
     def _error_detail(payload: Any) -> str:
@@ -283,11 +338,18 @@ class LiveSession:
                 self.config.speaker,
             )
         except Exception as exc:  # noqa: BLE001
+            metrics.ERRORS_TOTAL.labels(stage="tts").inc()
             await self._send(
                 {"type": "error", "id": item.id, "message": f"语音合成失败：{exc}"}
             )
             return
         tts_ms = (time.perf_counter() - tts_started) * 1000.0
+        metrics.STAGE_SECONDS.labels(
+            stage="tts", tts_mode=self.config.tts_mode
+        ).observe(tts_ms / 1000.0)
+        metrics.FIRST_AUDIO_PROCESSING_SECONDS.labels(
+            tts_mode=self.config.tts_mode
+        ).observe(time.perf_counter() - t0)
         await self._send(
             {
                 "type": "audio",
@@ -318,6 +380,7 @@ class LiveSession:
                 raise RuntimeError(self._error_detail(response.text))
             wav = response.content
         except Exception as exc:  # noqa: BLE001
+            metrics.ERRORS_TOTAL.labels(stage="tts").inc()
             await self._send(
                 {
                     "type": "error",
@@ -327,6 +390,12 @@ class LiveSession:
             )
             return
         tts_ms = (time.perf_counter() - started) * 1000.0
+        metrics.STAGE_SECONDS.labels(
+            stage="tts", tts_mode=self.config.tts_mode
+        ).observe(tts_ms / 1000.0)
+        metrics.FIRST_AUDIO_PROCESSING_SECONDS.labels(
+            tts_mode=self.config.tts_mode
+        ).observe(time.perf_counter() - t0)
         await self._send(
             {
                 "type": "audio",
@@ -390,7 +459,12 @@ class LiveSession:
                     if kind == "speech.audio.delta":
                         audio = event.get("audio")
                         if audio:
-                            got_audio = True
+                            if not got_audio:
+                                got_audio = True
+                                metrics.FIRST_AUDIO_PROCESSING_SECONDS.labels(
+                                    tts_mode=self.config.tts_mode
+                                ).observe(time.perf_counter() - t0)
+                            metrics.AUDIO_CHUNKS_TOTAL.inc()
                             await self._send(
                                 {
                                     "type": "pcm",
@@ -409,6 +483,7 @@ class LiveSession:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001
+            metrics.ERRORS_TOTAL.labels(stage="tts").inc()
             await self._send(
                 {
                     "type": "error",
@@ -418,6 +493,7 @@ class LiveSession:
             )
             return
         if not got_audio:
+            metrics.ERRORS_TOTAL.labels(stage="tts").inc()
             await self._send(
                 {
                     "type": "error",
@@ -427,6 +503,9 @@ class LiveSession:
             )
             return
         tts_ms = (time.perf_counter() - started) * 1000.0
+        metrics.STAGE_SECONDS.labels(
+            stage="tts", tts_mode=self.config.tts_mode
+        ).observe(tts_ms / 1000.0)
         await self._send(
             {
                 "type": "tts_end",

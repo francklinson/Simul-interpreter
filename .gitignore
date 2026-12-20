@@ -3,5 +3,6 @@
 models/
 tests_output/
 logs/
+data/
 __pycache__/
 *.pyc

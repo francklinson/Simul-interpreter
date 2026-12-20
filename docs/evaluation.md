@@ -1,0 +1,172 @@
+# 开源数据评测与模型 A/B
+
+评测日期：2026-12-21（Asia/Shanghai）
+
+本阶段没有内部业务数据，因此使用公开数据集建立可重复的 ASR / MT / TTS 基线，
+并完成 Qwen3-ASR / Qwen3-TTS 0.6B → 1.7B 的 A/B。评测脚本、随机种子和原始
+JSON 都在仓库中；数据集本体在 `data/eval/`，不提交 Git。
+
+当前生产选择：
+
+- ASR：**Qwen3-ASR-1.7B**（0.6B 保留为基线/候选）；
+- TTS 主路径：**audio.cpp Qwen3-TTS-1.7B**；Python Qwen3-TTS-0.6B 作为回退；
+- MT：**Hy-MT2-1.8B** 保持；新增上下文/术语能力，但默认关闭，配置与风险见
+  [deployment.md](deployment.md)。
+
+## 1. 数据与口径
+
+| 用途 | 数据集 | 版本/分片 | 许可 | 使用方式 |
+|---|---|---|---|---|
+| ASR | [google/fleurs](https://huggingface.co/datasets/google/fleurs) | validation | CC-BY-4.0 | 每语言 50 句，seed 20261221 |
+| MT | [haoranxu/FLORES-200](https://huggingface.co/datasets/haoranxu/FLORES-200) | test | CC-BY-SA-4.0 | 每方向 100 句，seed 20261221 |
+| 备用 MT | [Helsinki-NLP/opus-100](https://huggingface.co/datasets/Helsinki-NLP/opus-100) | test | OPUS 来源，见数据卡 | 已下载，未进入本轮主表 |
+
+英文、法文、中文、日文、粤语 ASR 使用 FLEURS validation；MT 使用 FLORES-200 test。
+FLEURS validation 不是 test，样本量也只有 50/语言，因此结果用于**同一机器上的
+相对比较和回归门禁**，不能当作官方榜单成绩。
+
+数据通过 HF mirror 获取（HF 直连不稳定）：
+
+```bash
+HF_ENDPOINT=https://hf-mirror.com \
+  .venv/bin/python scripts/fetch_eval_data.py --skip-opus
+```
+
+`data/eval/manifest.json` 记录数据集 revision、许可证和文件校验信息。
+
+## 2. ASR A/B
+
+设置：5 个语言，每语言 50 句，`--mode hint`（把真实语言作为提示传入，不做自动
+语种识别），整段音频识别；英文/法文主指标 WER，中文/日文/粤语主指标 CER；宏
+平均是各语言主指标的等权平均。延迟是模型整段推理时间，不含 VAD；GPU 采样是
+PyTorch 峰值 allocated。
+
+| 语言 | 0.6B | 1.7B | 变化 | 1.7B P50 延迟 |
+|---|---:|---:|---:|---:|
+| en_us (WER) | 0.0311 | 0.0255 | -0.0056 | 268.7 ms |
+| cmn_hans_cn (CER) | 0.0687 | 0.0634 | -0.0053 | 247.3 ms |
+| ja_jp (CER) | 0.0796 | 0.0503 | -0.0293 | 359.7 ms |
+| fr_fr (WER) | 0.0668 | 0.0413 | -0.0255 | 394.3 ms |
+| yue_hant_hk (CER) | 0.0729 | 0.0426 | -0.0303 | 273.7 ms |
+| **宏平均主指标** | **0.0638** | **0.0446** | **-0.0192（-30.1% 相对误差）** | — |
+
+0.6B 的延迟 P50 为 194.3 / 185.4 / 252.7 / 288.1 / 201.0 ms（按上表语言顺序）；
+1.7B 每语言增加约 62–107 ms。加载峰值 allocated 从 1789.2 MiB 增加到
+4480.8 MiB；按 24 GB GPU 的预算仍可接受。
+
+结论：1.7B 在 5 个语言上全部降低相对误差，日/法/粤改善尤其明显；代价是约
+0.1 秒 ASR 时间和约 2.7 GB 额外 GPU 占用。它满足本项目的 1–2 秒端到端预算，
+因此已切换为生产 ASR。原始结果：
+[0.6B](benchmarks/eval-asr-qwen3-asr-0.6b.json)、
+[1.7B](benchmarks/eval-asr-qwen3-asr-1.7b.json)。
+
+## 3. MT 基线
+
+设置：FLORES-200 test，12 个方向，每方向 100 句，seed 20261221；请求
+`http://127.0.0.1:8002/translate`，温度和采样策略保持生产配置。指标为
+sacreBLEU chrF / BLEU；en/fr 使用 `13a` tokenizer，zh 使用 `zh`，ja 使用
+`ja-mecab`。延迟为 HTTP 请求耗时，不包含 VAD、ASR 或 TTS。
+
+| 方向 | chrF | BLEU | P50 |
+|---|---:|---:|---:|
+| en→zh | 38.61 | 45.04 | 239.5 ms |
+| zh→en | 54.97 | 22.63 | 293.5 ms |
+| en→ja | 40.33 | 31.99 | 451.1 ms |
+| ja→en | 53.03 | 19.81 | 290.1 ms |
+| en→fr | 66.74 | 41.59 | 458.3 ms |
+| fr→en | 64.11 | 36.64 | 298.9 ms |
+| zh→fr | 52.61 | 22.06 | 465.8 ms |
+| fr→zh | 32.59 | 36.23 | 262.0 ms |
+| zh→ja | 32.75 | 23.53 | 444.0 ms |
+| ja→zh | 28.42 | 32.55 | 242.7 ms |
+| fr→ja | 35.81 | 27.57 | 480.7 ms |
+| ja→fr | 49.97 | 19.27 | 475.7 ms |
+| **宏平均 chrF** | **45.83** | — | — |
+
+原始结果：[eval-mt-hy-mt2-1.8b-flores.json](benchmarks/eval-mt-hy-mt2-1.8b-flores.json)。
+
+本轮没有更换 MT 权重。已实现并验证的是 Hy-MT2 的术语表和跨句背景提示能力；
+默认关闭，因为 FLORES 是独立句子，不能证明真实会话中上下文一定获益。后续需要
+用对话/会议语料做 context A/B 后再开启。更大参数或 GGUF 量化 MT 仍属于后续
+路线，未在本轮切换。
+
+## 4. TTS A/B
+
+设置：每语言 20 句，seed 20261221；输入来自 FLORES-200 英文/中文/日文/法文
+句子，过滤 20–220 字符且不含数字；通过 audio.cpp 流式 `/v1/audio/speech`
+生成 24 kHz PCM；记录首个音频块 TTFT；随后用 **同一个 Qwen3-ASR-0.6B** 做
+回听，比较输入与回听文本的可懂度（英文/法文 WER，中文/日文 CER）。回听只作为
+自动化代理指标，不等于人工 MOS。
+
+| 语言 | 0.6B round-trip | 1.7B round-trip | 变化 | 0.6B TTFT | 1.7B TTFT |
+|---|---:|---:|---:|---:|---:|
+| en (WER) | 0.0194 | 0.0145 | -0.0049 | 18.6 ms | 21.4 ms |
+| zh (CER) | 0.0237 | 0.0287 | +0.0050 | 18.5 ms | 21.5 ms |
+| ja (CER) | 0.1278 | 0.0852 | -0.0426 | 18.7 ms | 21.7 ms |
+| fr (WER) | 0.0518 | 0.0540 | +0.0022 | 18.4 ms | 21.6 ms |
+| **宏平均** | **0.0557** | **0.0456** | **-0.0101** | — | — |
+
+TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.21，0.6B 约
+0.17，二者都远快于实时的 1.0。1.7B 首音比 0.6B 多约 3 ms，完整合成变慢约 0.04
+秒；在本机的端到端首音上只增加约 0.013 秒。
+
+结论：1.7B 的 en/ja 回听误差明显下降，zh/fr 小幅上升（20 句样本，差异可能包含
+随机波动）；宏平均下降 0.0101。结合英文/日文回听改善和整体宏平均下降，生产
+主路径切换为 1.7B；Python 回退保留 0.6B。这个选择应在后续更大 TTS 人工评测中
+复核。原始结果：
+[0.6B](benchmarks/eval-tts-qwen3-tts-0.6b.json)、
+[1.7B](benchmarks/eval-tts-qwen3-tts-1.7b.json)。
+
+## 5. 端到端复测
+
+使用 [performance.md](performance.md) 的 5 个用例和相同 WebSocket 发送节奏，
+只更换 ASR/TTS 模型。1.7B 质量档的首音中位数 842.5 ms、P90 937.7 ms（0.6B
+为 829.8 / 929.0 ms）；详细分用例、组件和显存见
+[performance.md](performance.md) 的“质量档复测”一节。原始结果：
+[audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)。
+
+远程服务器会增加网络 RTT；当前未接入真实外部网络，因此远程端到端延迟需在部署
+后按 [deployment.md](deployment.md) 再测一次，预算按用户选择的 1–2 秒执行。
+
+## 6. 局限
+
+- FLEURS validation 只有 50 句/语言；方言/口音和噪声子集尚未系统覆盖；
+- ASR 评测用真实语言提示，不是自动语种识别；生产会有自动识别误差；
+- FLORES-200 是独立句子，无法评估跨句上下文；本轮没有 COMET；
+- TTS 只有 20 句/语言，且用 ASR 回听代替人工听感；zh/fr 的小幅回退需要更大
+  样本复核；
+- 部分评测与生产服务共享 GPU，延迟数字是共享环境下的近似值；模型精度不受影响；
+- 远程网络、并发多用户和真实 24 GB 服务器上的性能尚未实测。
+
+## 7. 复现
+
+```bash
+cd ~/Audio/simul-interpreter
+./scripts/install_eval_env.sh
+
+# 仅在需要重新下载数据时执行；数据目录不提交 Git
+HF_ENDPOINT=https://hf-mirror.com \
+  .venv/bin/python scripts/fetch_eval_data.py --skip-opus
+
+# ASR 基线 / 1.7B
+.venv/bin/python scripts/eval_asr.py \
+  --model models/Qwen3-ASR-0.6B --name qwen3-asr-0.6b \
+  --limit 50 --seed 20261221
+.venv/bin/python scripts/eval_asr.py \
+  --model models/Qwen3-ASR-1.7B --name qwen3-asr-1.7b \
+  --limit 50 --seed 20261221
+
+# MT
+.venv/bin/python scripts/eval_mt.py \
+  --name hy-mt2-1.8b-flores --limit 100 --seed 20261221
+
+# TTS：需要先启动对应 audio.cpp 服务，并传入其模型 id
+.venv/bin/python scripts/eval_tts.py \
+  --name qwen3-tts-1.7b \
+  --tts-url http://127.0.0.1:8094 \
+  --tts-model qwen3-tts-stream-17b \
+  --languages en zh ja fr --limit 20 --seed 20261221
+```
+
+评测脚本默认从 `data/eval/` 读取数据并写入 `docs/benchmarks/`。`eval_asr.py`
+在没有指定语言时使用同一组 5 个语言；`eval_mt.py` 默认跑全部 12 个方向。

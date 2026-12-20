@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 from contextlib import asynccontextmanager, suppress
@@ -11,12 +12,15 @@ from typing import Any
 
 import httpx
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query, Response, WebSocket
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
+from . import metrics
+from . import auth
 from .engine import AppEngine
 from .languages import (
     DIALECT_NAMES,
@@ -28,6 +32,7 @@ from .languages import (
     VOICES,
 )
 from .session import LiveSession, StartConfig
+from .tts_text import TTSTextNormalizer
 
 logging.basicConfig(
     level=os.environ.get("SIMUL_LOG_LEVEL", "INFO"),
@@ -45,6 +50,22 @@ AUDIOCPP_URL = os.environ.get(
 ).rstrip("/")
 AUDIOCPP_MODEL = os.environ.get("SIMUL_AUDIOCPP_MODEL", "qwen3-tts-stream")
 AUDIOCPP_ENABLED = TTS_BACKEND in {"audiocpp", "audio.cpp", "audio_cpp"}
+MT_GLOSSARY_FILE = os.environ.get("SIMUL_MT_GLOSSARY_FILE", "").strip()
+TTS_LEXICON_FILE = os.environ.get("SIMUL_TTS_LEXICON_FILE", "").strip()
+try:
+    MT_CONTEXT_TURNS = int(os.environ.get("SIMUL_MT_CONTEXT_TURNS", "0") or 0)
+except ValueError:
+    MT_CONTEXT_TURNS = 0
+
+VAD_PROFILES = {
+    "fast": {"min_silence_ms": 400, "max_speech_ms": 5500, "min_speech_ms": 300},
+    "balanced": {"min_silence_ms": 550, "max_speech_ms": 5500, "min_speech_ms": 300},
+    "accurate": {"min_silence_ms": 700, "max_speech_ms": 8000, "min_speech_ms": 300},
+}
+VAD_PROFILE = os.environ.get("SIMUL_VAD_PROFILE", "balanced").strip().lower()
+if VAD_PROFILE not in VAD_PROFILES:
+    VAD_PROFILE = "balanced"
+VAD_SETTINGS = VAD_PROFILES[VAD_PROFILE]
 
 
 async def mt_health(client: httpx.AsyncClient) -> dict[str, Any]:
@@ -165,6 +186,28 @@ async def warmup_pipeline(engine: AppEngine, mt_client: httpx.AsyncClient) -> No
         log.exception("MT warmup failed")
 
 
+def load_glossary(path: str) -> list[dict[str, str]]:
+    if not path:
+        return []
+    try:
+        raw = json.loads(Path(path).read_text())
+        if isinstance(raw, dict):
+            terms = [{"source": str(k), "target": str(v)} for k, v in raw.items()]
+        elif isinstance(raw, list):
+            terms = [
+                {"source": str(item["source"]), "target": str(item["target"])}
+                for item in raw
+                if isinstance(item, dict) and "source" in item and "target" in item
+            ]
+        else:
+            raise ValueError("glossary must be a JSON object or list of {source,target}")
+        terms = [term for term in terms if term["source"].strip() and term["target"].strip()]
+        return terms[:50]
+    except Exception as exc:  # noqa: BLE001
+        log.warning("could not load glossary %s: %s", path, exc)
+        return []
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     log.info(
@@ -188,6 +231,17 @@ async def lifespan(app: FastAPI):
     )
     app.state.audiocpp_model = AUDIOCPP_MODEL
     app.state.tts_backend = "audiocpp" if AUDIOCPP_ENABLED else "python"
+    app.state.mt_glossary = load_glossary(MT_GLOSSARY_FILE)
+    app.state.mt_context_turns = max(0, MT_CONTEXT_TURNS)
+    try:
+        app.state.tts_normalizer = TTSTextNormalizer.from_file(TTS_LEXICON_FILE)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("could not load TTS lexicon %s: %s", TTS_LEXICON_FILE, exc)
+        app.state.tts_normalizer = TTSTextNormalizer()
+    if app.state.mt_glossary:
+        log.info("loaded %d glossary terms", len(app.state.mt_glossary))
+    if TTS_LEXICON_FILE:
+        log.info("loaded TTS lexicon for %s", ", ".join(app.state.tts_normalizer.lexicon) or "none")
     app.state.session_gate = asyncio.Lock()
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
@@ -213,8 +267,30 @@ app = FastAPI(title="本地同声传译", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    if not auth.enabled():
+        return await call_next(request)
+    path = request.url.path
+    if (
+        path in {"/", "/favicon.ico", "/api/login", "/api/logout", "/logout", "/api/ready"}
+        or path.startswith("/static/")
+    ):
+        return await call_next(request)
+    if auth.request_authenticated(request):
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "unauthorized"}, status_code=401)
+    return Response("Unauthorized", status_code=401)
+
+
 @app.get("/")
-async def index() -> FileResponse:
+async def index(request: Request) -> Response:
+    if auth.enabled() and not auth.request_authenticated(request):
+        return HTMLResponse(
+            auth.login_page(),
+            headers={"Cache-Control": "no-store"},
+        )
     return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
 
@@ -223,17 +299,70 @@ async def favicon() -> Response:
     return Response(status_code=204)
 
 
+@app.post("/api/login")
+async def login(request: Request) -> JSONResponse:
+    if not auth.enabled():
+        return JSONResponse({"ok": True, "auth_required": False})
+    try:
+        payload = await request.json()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="invalid login request") from exc
+    token = str(payload.get("token") or "") if isinstance(payload, dict) else ""
+    if not auth.verify_token(token):
+        raise HTTPException(status_code=401, detail="访问令牌无效")
+    response = JSONResponse({"ok": True, "auth_required": True})
+    auth.set_session_cookie(response, request)
+    return response
+
+
+@app.post("/api/logout")
+async def api_logout() -> JSONResponse:
+    response = JSONResponse({"ok": True})
+    auth.clear_session_cookie(response)
+    return response
+
+
+@app.get("/logout")
+async def logout() -> RedirectResponse:
+    response = RedirectResponse("/", status_code=303)
+    auth.clear_session_cookie(response)
+    return response
+
+
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
+    ready = bool(app.state.engine.ready and mt.get("ready"))
+    degraded = bool(
+        ready
+        and app.state.audiocpp_client is not None
+        and not audiocpp.get("ready")
+    )
     return {
         "ok": bool(app.state.engine.ready),
+        "live": True,
+        "ready": ready,
+        "degraded": degraded,
         "asr": app.state.engine.info(),
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
     }
+
+
+@app.get("/api/ready")
+async def ready() -> JSONResponse:
+    payload = await health()
+    return JSONResponse(
+        status_code=200 if payload["ready"] else 503,
+        content=payload,
+    )
+
+
+@app.get("/metrics")
+async def prometheus_metrics() -> Response:
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/api/config")
@@ -252,9 +381,10 @@ async def config() -> dict[str, Any]:
         "audiocpp": audiocpp,
         "sample_rate": 16000,
         "limits": {
-            "min_speech_ms": 300,
-            "max_speech_ms": 5500,
-            "silence_ms": 550,
+            "profile": VAD_PROFILE,
+            "min_speech_ms": VAD_SETTINGS["min_speech_ms"],
+            "max_speech_ms": VAD_SETTINGS["max_speech_ms"],
+            "silence_ms": VAD_SETTINGS["min_silence_ms"],
         },
     }
 
@@ -320,8 +450,16 @@ async def preview(
 @app.websocket("/ws/stream")
 async def stream(websocket: WebSocket) -> None:
     await websocket.accept()
+    if not auth.websocket_authenticated(websocket):
+        metrics.SESSION_STATUS.labels(status="unauthorized").inc()
+        await websocket.send_json(
+            {"type": "error", "message": "未授权：请先登录。"}
+        )
+        await websocket.close(code=1008)
+        return
     gate: asyncio.Lock = app.state.session_gate
     if gate.locked():
+        metrics.SESSION_STATUS.labels(status="rejected").inc()
         await websocket.send_json(
             {
                 "type": "error",
@@ -332,6 +470,7 @@ async def stream(websocket: WebSocket) -> None:
         return
     await gate.acquire()
     engine: AppEngine = app.state.engine
+    counted = False
     try:
         try:
             hello = await asyncio.wait_for(websocket.receive_json(), timeout=20.0)
@@ -381,6 +520,9 @@ async def stream(websocket: WebSocket) -> None:
             speaker=speaker,
             tts_enabled=tts_enabled,
             tts_mode=tts_mode,
+            vad_min_silence_ms=VAD_SETTINGS["min_silence_ms"],
+            vad_max_speech_ms=VAD_SETTINGS["max_speech_ms"],
+            vad_min_speech_ms=VAD_SETTINGS["min_speech_ms"],
         )
         session = LiveSession(
             websocket,
@@ -391,6 +533,9 @@ async def stream(websocket: WebSocket) -> None:
                 app.state.audiocpp_client if tts_mode != "python" else None
             ),
             tts_model=app.state.audiocpp_model if tts_mode != "python" else None,
+            mt_glossary=app.state.mt_glossary,
+            mt_context_turns=app.state.mt_context_turns,
+            tts_normalizer=app.state.tts_normalizer,
         )
         log.info(
             "session start source=%s target=%s voice=%s tts=%s tts_mode=%s "
@@ -402,11 +547,19 @@ async def stream(websocket: WebSocket) -> None:
             tts_mode,
             stream_audio,
         )
+        metrics.SESSION_STATUS.labels(status="started").inc()
+        metrics.SESSIONS_ACTIVE.inc()
+        metrics.SESSION_TTS_MODE.labels(
+            tts_mode=tts_mode,
+            tts_enabled=str(tts_enabled).lower(),
+        ).inc()
+        counted = True
         await session.run()
         log.info("session end")
     except WebSocketDisconnect:
         log.info("session disconnected")
     except Exception as exc:  # noqa: BLE001
+        metrics.ERRORS_TOTAL.labels(stage="session").inc()
         log.exception("websocket session failed")
         try:
             await websocket.send_json(
@@ -415,6 +568,9 @@ async def stream(websocket: WebSocket) -> None:
         except Exception:  # noqa: BLE001
             pass
     finally:
+        if counted:
+            metrics.SESSIONS_ACTIVE.dec()
+            metrics.SESSION_STATUS.labels(status="finished").inc()
         gate.release()
         try:
             await websocket.close()

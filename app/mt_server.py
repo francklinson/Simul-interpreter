@@ -31,10 +31,17 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "models" / "Hy-MT2-1.8B"
 
 
+class GlossaryTerm(BaseModel):
+    source: str = Field(min_length=1, max_length=200)
+    target: str = Field(min_length=1, max_length=200)
+
+
 class TranslateRequest(BaseModel):
     text: str = Field(min_length=1)
     source_lang: str = "auto"
     target_lang: str
+    context: str | None = Field(default=None, max_length=4000)
+    glossary: list[GlossaryTerm] | None = Field(default=None, max_length=50)
 
 
 class Translator:
@@ -47,19 +54,76 @@ class Translator:
         self.load_seconds: float | None = None
 
     @staticmethod
-    def _prompt(text: str, source_code: str, target_code: str) -> str:
+    def _prompt(
+        text: str,
+        source_code: str,
+        target_code: str,
+        *,
+        context: str = "",
+        glossary: list[GlossaryTerm] | None = None,
+    ) -> str:
         info = LANGUAGES[target_code]
         if not info.mt_zh or not info.mt_en:
             raise ValueError(f"Unsupported target language: {target_code}")
         # Hy-MT2 supports both instruction languages.  Use Chinese instructions
         # whenever the pair involves Chinese (including Cantonese).
-        if is_chinese_related(source_code) or is_chinese_related(target_code):
+        use_chinese = is_chinese_related(source_code) or is_chinese_related(target_code)
+        term_block = ""
+        if glossary:
+            if use_chinese:
+                term_block = "参考下面的翻译：\n" + "\n".join(
+                    f"{term.source} 翻译成 {term.target}" for term in glossary
+                )
+            else:
+                term_block = "Reference the following translations:\n" + "\n".join(
+                    f"{term.source} translates to {term.target}" for term in glossary
+                )
+        context = (context or "").strip()
+        target = info.mt_zh if use_chinese else info.mt_en
+        if context and term_block:
+            if use_chinese:
+                return (
+                    f"【背景信息】\n{context}\n\n{term_block}\n"
+                    f"请结合背景信息并参考上面的术语，将以下文本翻译为{target}，"
+                    f"只需要输出翻译后的结果，不要额外解释：\n\n{text}"
+                )
             return (
-                f"将以下文本翻译为{info.mt_zh}，注意只需要输出翻译后的结果，"
+                f"[Background Information]\n{context}\n\n{term_block}\n\n"
+                f"Please translate the following text into {target}, taking the "
+                "provided background information and terminology into consideration. "
+                "Only output the translated result without any additional explanation:"
+                f"\n\n{text}"
+            )
+        if term_block:
+            if use_chinese:
+                return (
+                    f"{term_block}\n将以下文本翻译为{target}，"
+                    f"注意只需要输出翻译后的结果，不要额外解释：\n\n{text}"
+                )
+            return (
+                f"{term_block}\n\nTranslate the following text into {target}. "
+                "Note that you must ONLY output the translated result without "
+                f"any additional explanation:\n\n{text}"
+            )
+        if context:
+            if use_chinese:
+                return (
+                    f"【背景信息】\n{context}\n\n请结合背景信息将以下文本翻译为{target}。"
+                    f"\n\n【待翻译文本】\n{text}"
+                )
+            return (
+                f"[Background Information]\n{context}\n\n"
+                f"Please translate the following text into {target}, taking the "
+                "provided background information into consideration."
+                f"\n\n[Source Text]\n{text}"
+            )
+        if use_chinese:
+            return (
+                f"将以下文本翻译为{target}，注意只需要输出翻译后的结果，"
                 f"不要额外解释：\n\n{text}"
             )
         return (
-            f"Translate the following text into {info.mt_en}. "
+            f"Translate the following text into {target}. "
             "Note that you should only output the translated result without any "
             f"additional explanation:\n\n{text}"
         )
@@ -100,13 +164,27 @@ class Translator:
         "0", "false", "no", "off",
     }
 
-    def translate(self, text: str, source_code: str, target_code: str) -> tuple[str, str]:
+    def translate(
+        self,
+        text: str,
+        source_code: str,
+        target_code: str,
+        *,
+        context: str = "",
+        glossary: list[GlossaryTerm] | None = None,
+    ) -> tuple[str, str]:
         if not self.ready or self._model is None or self._tokenizer is None:
             raise RuntimeError("Translation model is not loaded")
         if target_code not in LANGUAGES:
             raise ValueError(f"Unsupported target language: {target_code}")
         source_code = source_code or "auto"
-        prompt = self._prompt(text, source_code, target_code)
+        prompt = self._prompt(
+            text,
+            source_code,
+            target_code,
+            context=context,
+            glossary=glossary,
+        )
         rendered = self._tokenizer.apply_chat_template(
             [{"role": "user", "content": prompt}],
             add_generation_prompt=True,
@@ -167,7 +245,11 @@ def translate(request: TranslateRequest) -> dict[str, Any]:
     source_code = request.source_lang or "auto"
     try:
         text, prompt = translator.translate(
-            request.text.strip(), source_code, request.target_lang
+            request.text.strip(),
+            source_code,
+            request.target_lang,
+            context=request.context or "",
+            glossary=request.glossary,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

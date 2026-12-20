@@ -7,35 +7,44 @@
 耳机麦克风
    │  浏览器采集 16 kHz 单声道 PCM
    ▼
-Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  audio.cpp Qwen3-TTS（流式）
+Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 1.8B  ──►  audio.cpp Qwen3-TTS 1.7B（流式）
    │                                                      │
    └────────────── 双语字幕 / 网页 ───────────────────────┘
                                                           ▼
                                                      耳机输出
 ```
 
-当前 TTS 主路径使用 C++ 框架 **audio.cpp** 的流式 PCM；Python Qwen3-TTS 保留为
+当前 TTS 主路径使用 C++ 框架 **audio.cpp** 的流式 PCM；Python Qwen3-TTS 0.6B 保留为
 回退。模型权重下载完成后，推理不访问网络。三个服务都只监听 `127.0.0.1`。
 
 ## 当前状态
 
 - 已安装并启动三个用户级 systemd 服务：
-  - `simul-interpreter.service`：网页、Qwen3-ASR、Python Qwen3-TTS（回退），端口 `8765`
+  - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译，端口 `8002`
-  - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 流式服务，端口 `8093`
+  - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 1.7B 流式服务，端口 `8093`
 - 首页：<http://127.0.0.1:8765>
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；三个服务在 GPU 上运行，常驻
-  显存合计约 11 GB
+  显存合计约 15 GB
 - 音频输出设备由浏览器选择，不影响系统其他程序
-- 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.83 秒**（P90 约
-  0.93 秒），详见 [docs/performance.md](docs/performance.md)
+- 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.84 秒**（P90 约
+  0.94 秒），详见 [docs/performance.md](docs/performance.md)
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待
+- 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
+  （Prometheus）。已接入会话、阶段延迟、首音、回退和错误指标
+- 远程部署默认通过 **Caddy HTTPS + 应用内访问令牌** 暴露：登录页使用 HttpOnly
+  会话 cookie，API 和 WebSocket 都受保护；详见
+  [docs/deployment.md](docs/deployment.md)
+- 已用开源数据建立 ASR / MT / TTS 评测基线，评测集和结果见
+  [docs/evaluation.md](docs/evaluation.md)
 
 ## 文档
 
 - [实时性能实测](docs/performance.md)：方法、分用例结果、原始数据
+- [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
+- [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
 - [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
 
 ## 使用
@@ -60,6 +69,11 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  audio.
 - 默认是「合成语音」开启；关闭后只显示原文和译文，不生成语音。
 - 页面每次开始新会话时会清空上一条会话的字幕；浏览器本地只保存设备和语言选择。
 - 同一时间只允许一个同传会话，避免两个标签页同时占用 GPU 和耳机。
+- VAD 档位可通过 `SIMUL_VAD_PROFILE=fast|balanced|accurate` 调整；默认 `balanced`
+  （静音确认 550 ms，最大片段 5.5 s）。`accurate` 为 700 ms / 8 s。
+- 可选质量功能：`SIMUL_MT_CONTEXT_TURNS` 传入跨句背景，
+  `SIMUL_MT_GLOSSARY_FILE` 传入术语表，`SIMUL_TTS_LEXICON_FILE` 传入 TTS 发音词典。
+  文件格式和示例见 [docs/deployment.md](docs/deployment.md) 与 `config/`。
 - 流式 TTS 路径的页面条目会显示「语音 / 识别 / 翻译 / 首音 / 合成 / 总计」。
   其中「首音」是 audio.cpp TTS 的第一个音频包时间，「总计」是分段后的处理时间，
   不含 VAD 的 0.55 秒等待；完整定义见 [docs/performance.md](docs/performance.md)。
@@ -89,7 +103,10 @@ Silero VAD  ──►  Qwen3-ASR 0.6B  ──►  Hy-MT2 1.8B  ──►  audio.
 
 ## 延迟与质量
 
-同一组 5 个用例、相同发送节奏下，从最后一个语音采样到浏览器收到第一块译文音频：
+当前默认使用 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-1.7B 流式**；同一组 5 个用例
+下，从最后一个语音采样到浏览器收到第一块译文音频的中位数约 **842.5 毫秒**，
+P90 约 937.7 毫秒。下面是 2026-12-18 的 0.6B 对照基线，保留用于说明流式 TTS 的
+收益：
 
 | 路径 | 中位数 | P90 |
 |---|---:|---:|
@@ -114,23 +131,39 @@ TTS 合成约 0.59～0.76 秒。改造前 TTS 整段合成约 1.56～2.46 秒，
 simul-interpreter/
 ├── app/
 │   ├── main.py            FastAPI 网关、WebSocket、静态页面
+│   ├── auth.py            可选访问令牌、登录页和会话 cookie
 │   ├── session.py         单个音频会话：VAD → ASR → MT → TTS（支持流式 audio.cpp）
 │   ├── engine.py          Qwen3-ASR / Python Qwen3-TTS 封装（回退使用）
 │   ├── mt_server.py       Hy-MT2 独立翻译服务
 │   ├── vad.py             Silero 流式 VAD 分段
+│   ├── metrics.py         Prometheus 指标
+│   ├── tts_text.py        TTS 文本清理和发音词典
 │   ├── languages.py       语言、音色、方言数据
 │   └── static/            本地网页（原生 HTML/CSS/JS，无外部 CDN）
 ├── config/
-│   └── audiocpp-server.json  audio.cpp TTS 服务配置
+│   ├── audiocpp-server.json  audio.cpp TTS 服务配置
+│   ├── glossary.example.json 术语表示例
+│   └── tts-lexicon.example.json 发音词典示例
+├── deploy/
+│   ├── Caddyfile.example  公网 HTTPS 反向代理
+│   └── Caddyfile.internal.example  内网/自签 HTTPS
 ├── docs/
 │   ├── performance.md     实时性能实测方法与结果
+│   ├── evaluation.md      开源评测
+│   ├── deployment.md      远程服务器部署
 │   └── benchmarks/        原始测量 JSON
+├── tests/                 单元测试
 ├── models/                下载的本地模型权重
 ├── scripts/
 │   ├── download_models.py 从 ModelScope 下载模型
 │   ├── install_envs.sh    重建两个虚拟环境
 │   ├── install_services.sh 安装并启动 systemd 用户服务
 │   ├── stop_services.sh   停止并禁用服务
+│   ├── install_eval_env.sh 安装评测依赖
+│   ├── fetch_eval_data.py 下载 FLEURS / FLORES / OPUS
+│   ├── eval_asr.py        FLEURS ASR 评测
+│   ├── eval_mt.py         FLORES-200 MT 评测
+│   ├── eval_tts.py        TTS 首音与 ASR 回听评测
 │   ├── benchmark_pipeline.py  WebSocket 实时性能基准
 │   └── ws_client.py       不经过浏览器的音频文件测试客户端
 ├── systemd/               三个 systemd 用户服务模板
@@ -184,6 +217,20 @@ Python Qwen3-TTS。audio.cpp 如果在一次会话中途退出，当前正在进
 服务是用户级的，登录后自动启动。如果要在未登录时也运行，可自行开启
 `loginctl enable-linger`。服务里设置了 `HF_HUB_OFFLINE=1`，运行期不会尝试联网。
 
+## 观测、认证和远程访问
+
+- `/api/health`：组件级健康信息，包含 `ready` / `degraded`；
+- `/api/ready`：就绪探针，未就绪时返回 503；
+- `/metrics`：Prometheus 指标（会话、阶段延迟、首音、TTS 模式、错误等）。
+
+默认不启用认证，适合本机使用。远程部署时设置 `SIMUL_ACCESS_TOKEN` 后，访问
+`/` 会先看到令牌登录页；登录后使用 HttpOnly 会话 cookie，API 和 WebSocket 都自动
+带认证。`/api/ready` 为编排器保持匿名，其余受保护接口也支持
+`Authorization: Bearer <token>`。
+
+Caddy 在这里只负责 TLS 和反向代理，不负责访问控制；完整远程部署、登录、健康
+探针和 Prometheus 示例见 [docs/deployment.md](docs/deployment.md)。
+
 ## 重建环境 / 重新下载模型
 
 当前环境已经可用，以下命令仅供需要时复现：
@@ -196,6 +243,9 @@ python3 scripts/download_models.py all
 
 `install_envs.sh` 会复用系统 Python 中已有的 CUDA PyTorch 和音频依赖（两个 venv
 都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。
+
+下载脚本现在包含 0.6B 和 1.7B 的质量档模型组：
+`asr_quality`、`tts_quality`；`all` 会一并下载。
 
 ### audio.cpp（可选，低延迟 TTS）
 
@@ -223,16 +273,19 @@ cmake --build build/cuda-rel --target audiocpp_server -j"$(nproc)"
 `systemctl --user disable --now simul-interpreter-audiocpp.service`），网关会回退到
 Python Qwen3-TTS。
 
-模型约占用 8 GB 磁盘：
+模型约占用 16 GB 磁盘（`download_models.py all` 会同时下载 0.6B 与 1.7B）：
 
 - `Qwen/Qwen3-ASR-0.6B`：约 1.8 GB
+- `Qwen/Qwen3-ASR-1.7B`：约 4.4 GB
 - `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`：约 2.4 GB（含内部的 speech tokenizer）
+- `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`：约 3.6 GB（含内部的 speech tokenizer）
 - `Tencent-Hunyuan/Hy-MT2-1.8B`：约 3.9 GB
 
-可选替换：通过环境变量 `SIMUL_ASR_MODEL` / `SIMUL_TTS_MODEL` 指向 1.7B 的本地
-权重目录可以换用更大的模型，但需要自己下载，且延迟/显存占用会增加。当前
-`SIMUL_ASR_MODEL` 默认指向 `models/Qwen3-ASR-0.6B`。audio.cpp 的模型路径在
-`config/audiocpp-server.json` 里单独配置，不跟随 `SIMUL_TTS_MODEL`。
+当前 systemd 单元通过 `SIMUL_ASR_MODEL` 使用 1.7B ASR；Python TTS 回退仍使用
+0.6B（`SIMUL_TTS_MODEL`）。audio.cpp 主路径的模型路径在
+`config/audiocpp-server.json` 里单独配置，不跟随 `SIMUL_TTS_MODEL`；该配置使用
+相对配置目录的路径，便于换机器部署。需要回到 0.6B 质量档时，改回对应模型目录
+即可。
 
 ## 不使用浏览器的测试
 

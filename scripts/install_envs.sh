@@ -35,7 +35,7 @@ python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -q --no-deps "qwen-tts==0.1.1"
 .venv/bin/pip install -q \
   "transformers==4.57.6" "accelerate==1.12.0" "einops" "silero-vad==6.3" \
-  "websockets" "httpx" "uvicorn[standard]"
+  "websockets" "httpx" "uvicorn[standard]" "prometheus_client"
 
 echo "[2/2] Hy-MT2 environment"
 python3 -m venv --system-site-packages .venv-mt

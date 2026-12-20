@@ -1,0 +1,5 @@
+[
+  {"source": "API", "target": "API"},
+  {"source": "endpoint", "target": "端点"},
+  {"source": "rate limit", "target": "速率限制"}
+]
