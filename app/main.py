@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import subprocess
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
@@ -149,6 +150,43 @@ async def warmup_audiocpp(client: httpx.AsyncClient, model: str) -> None:
         log.exception("audio.cpp TTS warmup failed")
 
 
+async def poll_gpu_metrics(interval_s: float = 5.0) -> None:
+    """Keep GPU memory/utilization gauges fresh without blocking the event loop."""
+    warned = False
+    while True:
+        try:
+            result = await asyncio.to_thread(
+                subprocess.run,
+                [
+                    "nvidia-smi",
+                    "--query-gpu=memory.used,memory.total,utilization.gpu",
+                    "--format=csv,noheader,nounits",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=3.0,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                first = result.stdout.strip().splitlines()[0]
+                used, total, utilization = (
+                    float(value.strip()) for value in first.split(",")[:3]
+                )
+                metrics.GPU_MEMORY_USED_MIB.set(used)
+                metrics.GPU_MEMORY_TOTAL_MIB.set(total)
+                metrics.GPU_UTILIZATION_PERCENT.set(utilization)
+            elif not warned:
+                log.warning(
+                    "GPU metrics poll failed: %s",
+                    (result.stderr or result.stdout).strip()[:300],
+                )
+                warned = True
+        except Exception as exc:  # noqa: BLE001
+            if not warned:
+                log.warning("GPU metrics unavailable: %s", exc)
+                warned = True
+        await asyncio.sleep(interval_s)
+
+
 async def warmup_pipeline(engine: AppEngine, mt_client: httpx.AsyncClient) -> None:
     """Warm the first ASR / MT inference so the first utterance is not slower."""
     try:
@@ -251,9 +289,10 @@ async def lifespan(app: FastAPI):
     pipeline_warmup_task = asyncio.create_task(
         warmup_pipeline(engine, app.state.mt_client)
     )
+    gpu_metrics_task = asyncio.create_task(poll_gpu_metrics())
     log.info("gateway ready: %s", engine.info())
     yield
-    for task in (warmup_task, pipeline_warmup_task):
+    for task in (warmup_task, pipeline_warmup_task, gpu_metrics_task):
         if task is not None:
             task.cancel()
             with suppress(asyncio.CancelledError):

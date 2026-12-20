@@ -205,6 +205,11 @@ curl -H "Authorization: Bearer 你的 SIMUL_ACCESS_TOKEN" \
 4. 点「开始同传」，说话并确认浏览器收到译文和 TTS 音频；
 5. 第二个标签页尝试开始会话时应收到“已有会话”的提示（当前单会话限制）。
 
+本地验证记录（2026-12-21）：用 Caddy 2.11.9 的 `tls internal` 站点、临时
+`SIMUL_ACCESS_TOKEN` 和 headless Chrome 假麦克风走完整链路；登录页、会话 cookie、
+WebSocket、2 个 VAD 分段、13 个 PCM 块，以及原文/译文/TTS 均成功，浏览器没有
+JS/网络错误。验证后移除了临时令牌，生产本地访问恢复为无认证模式。
+
 ## 5. 观测、就绪与排障
 
 | 接口 | 用途 |
@@ -219,7 +224,9 @@ curl -H "Authorization: Bearer 你的 SIMUL_ACCESS_TOKEN" \
 - 活跃会话数；
 - ASR、MT、TTS 分段耗时直方图；
 - 从分段处理开始到第一块音频的耗时直方图（不含 VAD 等待）；
-- TTS 模式计数、错误计数、ASR 空结果计数、流式 PCM 块计数。
+- TTS 模式计数、错误计数、ASR 空结果计数、流式 PCM 块计数；
+- `simul_gpu_memory_used_mib` / `simul_gpu_memory_total_mib` /
+  `simul_gpu_utilization_percent`（由 `nvidia-smi` 每 5 秒刷新）。
 
 说明：`simul_first_audio_processing_seconds` 从分段处理开始计数，**不包含**
 VAD 静音确认；完整的“从说完到首音”请看 [performance.md](performance.md) 中的

@@ -43,3 +43,15 @@ AUDIO_CHUNKS_TOTAL = Counter(
     "simul_audio_chunks_total",
     "Streamed PCM chunks forwarded to the browser",
 )
+GPU_MEMORY_USED_MIB = Gauge(
+    "simul_gpu_memory_used_mib",
+    "GPU 0 memory in use (MiB), from nvidia-smi",
+)
+GPU_MEMORY_TOTAL_MIB = Gauge(
+    "simul_gpu_memory_total_mib",
+    "GPU 0 total memory (MiB), from nvidia-smi",
+)
+GPU_UTILIZATION_PERCENT = Gauge(
+    "simul_gpu_utilization_percent",
+    "GPU 0 utilization percent, from nvidia-smi",
+)

@@ -33,7 +33,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待
 - 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
-  （Prometheus）。已接入会话、阶段延迟、首音、回退和错误指标
+  （Prometheus）。已接入会话、阶段延迟、首音、回退、错误和 GPU 显存/利用率指标
 - 远程部署默认通过 **Caddy HTTPS + 应用内访问令牌** 暴露：登录页使用 HttpOnly
   会话 cookie，API 和 WebSocket 都受保护；详见
   [docs/deployment.md](docs/deployment.md)
