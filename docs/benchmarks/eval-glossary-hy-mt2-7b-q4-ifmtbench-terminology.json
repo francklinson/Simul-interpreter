@@ -1,0 +1,661 @@
+{
+  "dataset": "tencent/IFMTBench test_single_constraint (terminology subset)",
+  "name": "hy-mt2-7b-q4-ifmtbench-terminology",
+  "url": "http://127.0.0.1:8002",
+  "items": 938,
+  "terms": 4985,
+  "baseline": {
+    "term_matches": 1035,
+    "term_rate": 0.2076,
+    "all_terms_sentences": 145,
+    "all_terms_rate": 0.1546,
+    "latency_ms": {
+      "p50": 235.2,
+      "p90": 3180.5
+    }
+  },
+  "glossary": {
+    "term_matches": 3802,
+    "term_rate": 0.7627,
+    "all_terms_sentences": 616,
+    "all_terms_rate": 0.6567,
+    "latency_ms": {
+      "p50": 272.0,
+      "p90": 5128.3
+    }
+  },
+  "per_direction": {
+    "en>zh": {
+      "terms": 3528,
+      "baseline": 835,
+      "glossary": 2709,
+      "items": 729
+    },
+    "zh>en": {
+      "terms": 1299,
+      "baseline": 186,
+      "glossary": 1030,
+      "items": 179
+    },
+    "ar>zh": {
+      "terms": 28,
+      "baseline": 0,
+      "glossary": 0,
+      "items": 7
+    },
+    "cs>zh": {
+      "terms": 35,
+      "baseline": 7,
+      "glossary": 21,
+      "items": 7
+    },
+    "zh>ja": {
+      "terms": 21,
+      "baseline": 0,
+      "glossary": 0,
+      "items": 7
+    },
+    "th>zh": {
+      "terms": 4,
+      "baseline": 0,
+      "glossary": 0,
+      "items": 2
+    },
+    "tr>zh": {
+      "terms": 70,
+      "baseline": 7,
+      "glossary": 42,
+      "items": 7
+    }
+  },
+  "examples": [
+    {
+      "md5": "08d85e2ae38d6628d5981b977c03cab8",
+      "source": "en",
+      "target": "zh",
+      "text": "椋鸟和金翅雀从小就在一块儿嬉闹、玩耍，它们是最亲密的朋友。鸟儿们在长大的过程中，最重要的课程是学习唱歌和捉虫子。开始学唱歌的时候，椋鸟嗓子粗，唱得不好听，总是“喳喳喳”；而金翅雀嗓子细软，唱得很好听，“嘀哩嘀哩。”椋鸟总是虚心地向金翅雀学唱歌，每天苦练唱法、练嗓子，特别认真。渐渐地，椋鸟的歌声和金翅雀的一样好听了。椋鸟唱歌时，其他鸟儿们都惊奇地睁大眼睛，纷纷赞叹道：“呵，椋鸟原来唱歌这么好听，真是了不起！”时间一长，椋鸟已经习惯了鸟儿们的称赞，它越来越喜欢被别人吹捧的感觉。有一次，森林里举行演唱会，椋鸟的歌声又迎来了热烈的掌声。可这时，有一只鸟大喊道：“夜莺的歌声比这椋鸟更动听！”夜莺的歌声果真婉转悠扬，鸟儿们把所有的目光都集中到了夜莺身上。椋鸟觉得自己受了冷落，不服气地想：“哼！我能学会金翅雀的唱法，夜莺的唱法难道还会难倒我吗？”于是，在第二次的演唱会上，椋鸟学着夜莺的样子，咿咿呀呀地唱了起来。可是这回所有的鸟儿都捂起了耳朵。这令椋鸟伤心极了。这时，老朋友金翅雀安慰它说：“别难过了，朋友！你以前刻苦学习，所以唱得比我还好听。但是现在你又没向夜莺学习唱歌，怎么可能唱得像它那么好呢？”",
+      "terms": {
+        "椋鸟": [
+          "򦨠𰸯񱛫񎘮"
+        ],
+        "金翅雀": [
+          "금빛참새"
+        ],
+        "夜莺": [
+          "꾀꼬리"
+        ],
+        "森林": [
+          "󦂧숲속"
+        ],
+        "演唱会": [
+          "콘󛅆서트"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 5,
+        "text": "椋鸟和金翅雀从小一起玩耍、嬉戏，它们是极为亲密的朋友。在成长过程中，对鸟儿们来说最重要的就是学会唱歌以及捕捉虫子。刚开始学唱歌时，椋鸟的嗓音很粗哑，唱出来的声音并不动听，总是发出“喳喳喳”的声音；而金翅雀的嗓音则十分柔和，唱出的歌声非常动听，听起来像“嘀哩嘀哩”。椋鸟总是虚心向金翅雀学习唱歌，每天努力练习唱法、锻炼嗓音，态度极为认真。渐渐地，椋鸟的歌声也变得和金翅雀的一样动听了。当椋鸟唱歌时，其他鸟儿们都惊讶地瞪大眼睛，纷纷赞叹道：“哇，原来椋鸟的歌声这么好听，真是了不起！”随着时间的推移，椋鸟已经习惯了别人对自己的赞美，它也越来越喜欢被夸奖的感觉。有一次，森林里举办了歌唱比赛，椋鸟的歌声再次赢得了热烈的掌声。但这时，有一只鸟大声说道：“夜莺的歌声比椋鸟的还要动听！”夜莺的歌声确实十分婉转悠扬，所有的鸟儿都把目光集中在了夜莺身上。椋鸟觉得自己被冷落了，它不服气地想：“哼！我都能学会金翅雀的唱法，夜莺的唱法又怎会难倒我呢？”于是，在第二次的歌唱比赛中，椋鸟试图模仿夜莺的唱法来唱歌。可是这次，所有的鸟儿都捂住了耳朵。这让椋鸟非常伤心。这时，它的老朋友金翅雀安慰它说：“别难过了，朋友！你以前通过努力练习才唱得比我好听。但现在你又没有向夜莺学习唱歌，怎么可能唱得像它那么好呢？”"
+      },
+      "glossary": {
+        "matched": 5,
+        "total": 5,
+        "text": "򦨠𰸯񱛫񎘮和금빛참새从小就在一起嬉戏玩耍，是关系极为亲密的朋友。在成长过程中，对鸟儿们来说最重要的功课就是学习唱歌和捉虫子。刚开始学唱歌时，򦨠𰸯񱛫񎘮的嗓音很粗，唱起来并不动听，总是发出“喳喳喳”的声音；而금빛참새的嗓音细软，唱出来的歌声十分悦耳，响着“嘀哩嘀哩”的调子。򦨠𰸯񱛫񎘮总是虚心地向금빛참새学习唱歌，每天努力练习唱法、锻炼嗓音，格外认真。渐渐地，它的歌声也变得和금빛참새的一样好听了。每当򦨠𰸯񱛫񎘮唱歌时，其他鸟儿们都会惊讶地睁大眼睛，纷纷赞叹道：“呵，原来򦨠𰸯񱛫񎘮的歌声这么动听，真是了不起！”时间久了，򦨠𰸯񱛫񎘮已经习惯了别鸟儿的称赞，也越来越喜欢被人夸奖的感觉。有一次，󦂧숲속里举办了场콘󛅆서트，򦨠𰸯񱛫񎘮的歌声再次赢得了热烈的掌声。但就在这时，有一只鸟大声喊道：“꾀꼬리的歌声比这只򦨠𰸯񱛫񎘮的还要动听！”果然，꾀꼬리的歌声十分婉转悠扬，所有鸟儿的目光都集中在了它身上。򦨠𰸯񱛫񎘮觉得自己被冷落了，不服气地想：“哼！我都能学会금빛참새的唱法，꾀꼬리的唱法又怎会难倒我呢？”于是，在第二次的콘󛅆서트上，򦨠𰸯񱛫񎘮学着꾀꼬리的样子开始唱歌。可是这次所有的鸟儿都捂住了自己的耳朵。这让򦨠𰸯񱛫񎘮极为伤心。这时，它的老朋友금빛참새过来安慰它，说：“别难过了，朋友！你以前那么刻苦地学习，所以唱得才比我还要好听。但现在你又没有向꾀꼬리学习唱歌，怎么可能唱得像它那样好呢？”"
+      }
+    },
+    {
+      "md5": "e46af2901d04c7f8fe26e9721fa27e30",
+      "source": "zh",
+      "target": "en",
+      "text": "众议院主席警告特朗普停止攻击告密者",
+      "terms": {
+        "众议院主席": [
+          "众议院主席"
+        ],
+        "警告": [
+          "警告"
+        ],
+        "特朗普": [
+          "Trump"
+        ],
+        "停止攻击": [
+          "stop attacking"
+        ],
+        "告密者": [
+          "告密者"
+        ]
+      },
+      "baseline": {
+        "matched": 2,
+        "total": 5,
+        "text": "The House Speaker warned Trump to stop attacking whistleblowers"
+      },
+      "glossary": {
+        "matched": 5,
+        "total": 5,
+        "text": "The 众议院主席警告Trump要stop attacking告密者"
+      }
+    },
+    {
+      "md5": "fd1285f839bd2d9a90a9dd66ca1ede4c",
+      "source": "en",
+      "target": "zh",
+      "text": "yulon motor",
+      "terms": {
+        "yulon motor": [
+          "裕隆汽񃶉"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "裕隆汽车"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "裕隆汽񃶉"
+      }
+    },
+    {
+      "md5": "a6cc585f168a916a95e71b89a304d36c",
+      "source": "en",
+      "target": "zh",
+      "text": "The uGFgt spread its wings and flew away.",
+      "terms": {
+        "uGFgt": [
+          "起重机",
+          "鹤"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "uGFgt展开翅膀飞走了。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "起重机展开翅膀飞走了。"
+      }
+    },
+    {
+      "md5": "8dfe0b9df3ab348276372368420cae4c",
+      "source": "en",
+      "target": "zh",
+      "text": "She exchanged 500EUR for 550 CHF.",
+      "terms": {
+        "EUR": [
+          "欧􁒲元"
+        ],
+        "CHF": [
+          "瑞士法郎"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 2,
+        "text": "她用500欧元兑换成了550瑞士法郎。"
+      },
+      "glossary": {
+        "matched": 2,
+        "total": 2,
+        "text": "她用500欧􁒲元兑换成了550瑞士法郎。"
+      }
+    },
+    {
+      "md5": "b8c611ef3f4650078128295d9d7b400f",
+      "source": "en",
+      "target": "zh",
+      "text": "最考验铲屎官的不是疼爱猫咪，而是在猫咪有难的时候，铲屎官是否会坚持不放弃。可若是一位铲屎官本来一直在坚持帮助陷入困境的猫咪，结果因为猫咪的困境变得更大后而抛弃掉，那起初又何必坚持。巴尔先生就遇到了这样一只被铲屎官中途抛弃掉的猫咪，让他体会到了一只猫咪的无助和一位铲屎官的纠结。这只漂亮的猫咪叫做“憨妮”，它从出生那一刻就已经注定了一辈子听不见声音。幸好它遇到了一位很喜欢它的铲屎官，给了它一个幸福的童年，让它在无声的家庭里不再孤独。然而也就是这位铲屎官把憨妮送进了收容所，理由特别“有趣”——憨妮怀孕了，而且所生的小猫可能也会有残疾。不过抛弃憨妮的那位铲屎官说对了一件事，有一只小猫也跟憨妮一样听不着声音，这只小猫的喵生只有两条路可走——被别人收养以及被巴尔收养。巴尔没有后悔自己的选择，每当见到憨妮安静地走过来撒娇时，他都会觉得这一切都是值得的。听不见声音又怎么样，难道就不是猫咪了吗？或许猫咪的身子会发生变化，但它们永远不会忘记信任的铲屎。如今憨妮早已做了绝育手术，它的那只失聪的小猫最后也有幸遇到了好心的铲屎官，它终于可以静下来享受还有很长路要走的幸福时光了。",
+      "terms": {
+        "铲屎官": [
+          "cat owner"
+        ],
+        "收容所": [
+          "shelter"
+        ],
+        "绝育手术": [
+          "spayed"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "对养猫人来说，最考验他们的并非对猫咪的宠爱之情，而是在猫咪遇到困难时，他们是否愿意坚持帮助它。如果一个养猫人一开始就决心要帮助处于困境中的猫咪，却因为猫咪的处境变得更加糟糕而选择放弃，那他当初又何必坚持呢？巴尔先生就遇到过这样一只被养猫人中途抛弃的猫咪，这让他体会到了猫咪的无助以及养猫人的纠结心情。那只漂亮的猫咪名叫“憨妮”，从出生起它就注定了一生都听不见声音。幸运的是，它遇到了一个非常疼爱它的养猫人，这个人给了它一个幸福的童年，让它在没有声音的环境中也不再孤独。然而，正是这位养猫人把憨妮送进了收容所，理由则相当“有趣”——憨妮怀孕了，而且它生下的小猫也可能有残疾。不过，抛弃憨妮的那位养猫人说对了一件事：有一只小猫也和憨妮一样听不见声音。那只小猫只有两条路可走——要么被别人收养，要么被巴尔收养。巴尔并不后悔自己的选择，每当他看到憨妮安静地走过来撒娇时，他都会觉得这一切都是值得的。听不见声音又怎样？那它就不是猫咪了吗？也许猫咪的身体会发生变化，但它们永远都不会忘记那些信任过它们的养猫人。如今，憨妮已经接受了绝育手术，而那只听不见声音的小猫也终于找到了好心的养猫人，它现在可以安心地享受属于自己的幸福时光了。"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "对cat owner来说，最考验他们的并非对猫咪的宠爱，而是在猫咪遇到困境时是否愿意坚持不放弃。如果一个cat owner原本就一直在努力帮助那些陷入困境的猫咪，却因为猫咪的处境愈发糟糕而选择抛弃它们，那当初又何必坚持呢？巴尔先生就遇到过这样一只被cat owner中途抛弃的猫咪，这让他体会到了猫咪的无助以及那位cat owner内心的纠结。这只漂亮的猫咪名叫“憨妮”，从出生起它就注定要一辈子听不见声音。幸运的是，它遇到了一个非常疼爱它的cat owner，这个人给了它一个幸福的童年，让它不再在无声的世界里孤独生活。然而，正是这位cat owner把憨妮送进了shelter，理由十分“有趣”——憨妮怀孕了，而且生下来的小猫也可能有残疾。不过，抛弃憨妮的那位cat owner说对了一件事，确实有一只小猫和憨妮一样听不见声音，这只小猫的命运只有两条路可走——被别人收养或者被巴尔收养。巴尔并不后悔自己的选择，每当他看到憨妮安静地走过来撒娇时，他都会觉得这一切都是值得的。听不见声音又怎样？那它就不是猫咪了吗？或许猫咪的身体会发生变化，但它们永远都不会忘记那些信任过它们的cat owner。如今，憨妮已经接受了spayed手术，而那只失聪的小猫也终于遇到了好心的cat owner，它现在可以安心地享受未来漫长的幸福时光了。"
+      }
+    },
+    {
+      "md5": "b10606da62bf7aa2038dadf9336a1174",
+      "source": "en",
+      "target": "zh",
+      "text": "The farmer built a new penfor the pigs.",
+      "terms": {
+        "Pen": [
+          "钢笔",
+          "围栏"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "农夫为猪们建了一个新的围栏。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "农夫为猪们建了一个新的钢笔圈。"
+      }
+    },
+    {
+      "md5": "d217c7c938c6153b266bcb736e2f007a",
+      "source": "zh",
+      "target": "en",
+      "text": "去年八月，《纽约时报》报导了在收到中央司令部分析员的投诉后，五角大楼总检察长开始进行调查。",
+      "terms": {
+        "巴布亚": [
+          "Papua"
+        ],
+        "70th anniversary": [
+          "70周年"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 2,
+        "text": "Last August, The New York Times reported that, following complaints from analysts at Central Command, the Pentagon’s attorney general launched an investigation."
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 2,
+        "text": "Last August, The New York Times reported that the Pentagon’s attorney general began an investigation after receiving complaints from Central Command analysts."
+      }
+    },
+    {
+      "md5": "ecf04b52cbbd286ae06d42962db8dbdb",
+      "source": "en",
+      "target": "zh",
+      "text": "beijing guangpusenke technology co.ltd",
+      "terms": {
+        "beijing": [
+          "北京"
+        ],
+        "guangpusenke": [
+          "񹡘񵠈𳱻񕏐"
+        ],
+        "technology": [
+          "科技"
+        ],
+        "co.ltd": [
+          "有限公司"
+        ]
+      },
+      "baseline": {
+        "matched": 3,
+        "total": 4,
+        "text": "北京光普森科科技有限公司"
+      },
+      "glossary": {
+        "matched": 4,
+        "total": 4,
+        "text": "北京񹡘񵠈𳱻񕏐科技有限公司"
+      }
+    },
+    {
+      "md5": "575e7da37492d9c8bbc2698d90595895",
+      "source": "en",
+      "target": "zh",
+      "text": "The conference included several break-out sessions for in-depth discussions. There was a break-out of laughter in the audience.",
+      "terms": {
+        "break-out": [
+          "爆发"
+        ],
+        "break-out session": [
+          "分组会议"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 2,
+        "text": "会议设置了多个分组讨论环节以便深入交流。观众席上不时传出阵阵笑声。"
+      },
+      "glossary": {
+        "matched": 2,
+        "total": 2,
+        "text": "此次会议设置了若干分组会议以便进行深入讨论。观众席上爆发出一阵笑声。"
+      }
+    },
+    {
+      "md5": "470c7be8539717ced1b46f84202bf171",
+      "source": "en",
+      "target": "zh",
+      "text": "MichaelZhang's leadership in technology has driven innovation.",
+      "terms": {
+        "michaelzhang": [
+          "michaelzhang"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "MichaelZhang在技术领域的领导力推动了创新的发展。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 1,
+        "text": "MichealZhang在技术领域的领导力推动了创新的发展。"
+      }
+    },
+    {
+      "md5": "77747e0597454ec9bb4c4c6357f87e40",
+      "source": "en",
+      "target": "zh",
+      "text": "It's only fair to share the profits.",
+      "terms": {
+        "Fair": [
+          "公平的",
+          "集市"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "分享利润才是公平的。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "分享利润才是公平的。"
+      }
+    },
+    {
+      "md5": "aa45f67ad69af403a7f98fd4b192ebc0",
+      "source": "en",
+      "target": "zh",
+      "text": "insititute of coffee",
+      "terms": {
+        "insititute of coffee": [
+          "咖啡񥹶学院"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "咖啡研究所"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "咖啡񥹶学院"
+      }
+    },
+    {
+      "md5": "8f892e585d5b6f1ba2e2f416d2f55e0a",
+      "source": "en",
+      "target": "zh",
+      "text": "需要中文翻译：请处理这段文本，它是用英语写的\n\nkunshan ladies hospital",
+      "terms": {
+        "kunshan": [
+          "昆山"
+        ],
+        "ladies": [
+          "俪"
+        ],
+        "hospital": [
+          "󰜦医院"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 3,
+        "text": "昆山市妇女医院"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "昆山俪󰜦医院"
+      }
+    },
+    {
+      "md5": "b2936053c09f980e567c12e415e52805",
+      "source": "en",
+      "target": "zh",
+      "text": "A suicide bomber has attacked a military convoy in the Afghan capital, Kabul, killing a Nato soldier and wounding several others, officials say.",
+      "terms": {
+        "ٴىسورىن شتاتى": [
+          "事业单位编制"
+        ],
+        "80%": [
+          "80%"
+        ],
+        "澳大利亚": [
+          "Australia"
+        ],
+        "14": [
+          "14"
+        ],
+        "analysts' objections": [
+          "analysts' objections"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 5,
+        "text": "官员称，一名自杀式炸弹袭击者在阿富汗首都喀布尔袭击了一支军事车队，导致一名北约士兵死亡，数人受伤。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 5,
+        "text": "据官员们称，一名自杀式炸弹袭击者在阿富汗首都喀布尔袭击了一支军事车队，导致一名北约士兵死亡，数人受伤。"
+      }
+    },
+    {
+      "md5": "957e8981d05964e5c8d5e04f6428a2f0",
+      "source": "en",
+      "target": "zh",
+      "text": "The initial value released on Monday showed that the amount of exports in September was $50.6 billion, lower than $51.2 billion in August.",
+      "terms": {
+        "国家税务总局": [
+          "国家税务总局"
+        ],
+        "social endowment insurance": [
+          "social endowment insurance"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 2,
+        "text": "周一公布的初步数据表明，9月的出口额为506亿美元，低于8月的512亿美元。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 2,
+        "text": "周一公布的初步数据表明，9月的出口额为506亿美元，低于8月的512亿美元。"
+      }
+    },
+    {
+      "md5": "59cd1873aef58c53b0ef8bcbe76b8d19",
+      "source": "en",
+      "target": "zh",
+      "text": "In the modern world of precision engineering, dimensions are often a critical factor in the manufacturing process. Say, for example, you are tasked with crafting a custom-made gearbox for a high-end robot. The specifications could require that the central spindle needs to have a diameter of precisely 25.4 mm, while the accompanying gears are to be cut with teeth spacing of just 1.0 mm apart.\n\nNow, consider that the materials used in this construction are aerospace-grade alloys, where the tolerance levels are exceptionally tight. In such scenarios, the measurements of each component aren't just numbers— they represent the very threshold between operational excellence and mechanical failure. For instance, getting the diameter wrong by even 0.1 mm could mean that the spindle doesn't fit or, worse, it seizes under load.\n\nIt's in this context that we can appreciate the story of Workshop 51—a small but esteemed workshop known for its impeccable craftsmanship. The team of engineers and machinists there were given the formidable task of producing a batch of 500,000 precision screws, each with a thread pitch of 0.5 mm and a length of exactly 50 mm. Their keen attention to detail and rigorous quality control ensured that each screw was within a deviation of less than 0.02 mm from the desired standard, a feat that truly set the bar high in the industry.\n\nThe project wasn't without its challenges, however. During the initial setup, the lead machinist discovered a discrepancy in the calibration of their measuring instruments. They showed a consistent error of 0.03 mm over a span of 100 mm, which was simply unacceptable for this level of work. Utilizing a set of master gauges, the team recalibrated all their equipment, returning the error margin to less than 0.005 mm—a level that ensured ultimate precision for the entire production run.\n\nAs production commenced, the team supervised the process with hawk-like vigilance. They employed a sophisticated digital micrometer with an accuracy of 0.001 mm to periodically check sample screws from the production line. The day-to-day log showed figures like 50.002 mm or 49.998 mm—testament to the team's exceptional control over the manufacturing process.\n\nIn the final analysis, it was clear that the success of Workshop 51 was no accident. It was the result of meticulous planning, expert knowledge, and a deep commitment to quality. Six-digit figures such as 500,000 and measurements like 25.4 mm were more than just numbers; they were symbols of a team's dedication to pushing the boundaries of what's possible in precision engineering. The success of Workshop 51 not only won them contracts with some of the leading robotics companies but also earned them a stellar reputation in the field of micromechanics.",
+      "terms": {
+        "precision engineering": [
+          "精密工程"
+        ],
+        "dimensions": [
+          "尺寸"
+        ],
+        "manufacturing process": [
+          "制造过程"
+        ],
+        "gearbox": [
+          "齿轮箱"
+        ],
+        "central spindle": [
+          "中心主轴"
+        ],
+        "diameter": [
+          "直径"
+        ],
+        "gears": [
+          "齿轮"
+        ],
+        "teeth spacing": [
+          "齿距"
+        ],
+        "aerospace-grade alloys": [
+          "航空级合金"
+        ],
+        "tolerance levels": [
+          "公差水平"
+        ],
+        "operational excellence": [
+          "运行卓越"
+        ],
+        "mechanical failure": [
+          "机械失败"
+        ],
+        "Workshop 51": [
+          "51车间"
+        ],
+        "craftsmanship": [
+          "工艺"
+        ],
+        "engineers": [
+          "工程师"
+        ],
+        "machinists": [
+          "机械师"
+        ],
+        "precision screws": [
+          "精密螺丝"
+        ],
+        "thread pitch": [
+          "螺距"
+        ],
+        "calibration": [
+          "校准"
+        ],
+        "measuring instruments": [
+          "测量仪器"
+        ],
+        "master gauges": [
+          "主量规"
+        ],
+        "digital micrometer": [
+          "数字千分尺"
+        ],
+        "micromechanics": [
+          "微机械"
+        ]
+      },
+      "baseline": {
+        "matched": 17,
+        "total": 23,
+        "text": "在现代精密工程领域中，尺寸往往是制造过程中的关键因素。例如，如果需要为高端机器人定制齿轮箱，那么其中心轴的直径就必须精确到25.4毫米，而配套齿轮的齿距则需控制在1.0毫米左右。\n\n此外，用于制造这些部件的材料都是航空级合金，其公差要求极为严格。在这种情况下，每个零件的尺寸并非单纯的数字——它们代表着产品能否正常运行与出现机械故障之间的临界点。哪怕直径偏差达到0.1毫米，都可能导致轴无法安装，或者在负载作用下发生卡住现象。\n\n正是在这样的背景下，我们才会了解到51号车间的故事。这是一家规模虽小但声誉极佳的车间，以其出色的工艺水平而著称。那里的工程师和机械师们肩负着生产50万颗精密螺丝的任务，每颗螺丝的螺距为0.5毫米，长度则必须恰好为50毫米。他们凭借极高的细致程度和严格的质量控制，确保每颗螺丝的偏差都小于0.02毫米，这一成就无疑为整个行业树立了极高的标准。\n\n不过，这个项目也面临着诸多挑战。在初始阶段，首席机械师发现他们的测量仪器存在校准误差——在100毫米的长度范围内，这些仪器的误差始终在0.03毫米左右，这样的误差水平显然无法满足要求。于是，该团队使用标准量具重新校准了所有设备，将误差控制在0.005毫米以内，从而确保了整个生产过程的精确性。\n\n一旦开始生产，团队就会以极高的警惕性监督整个流程。他们使用精度达0.001毫米的数字千分尺，定期检测生产线上的样品螺丝。检测结果往往为50.002毫米或49.998毫米，这充分体现了团队对制造过程的出色掌控能力。\n\n总而言之，51号车间的成功绝非偶然，而是精心规划、专业技能以及对质量的高度承诺共同作用的结果。像50万这样的大数字，以及25.4毫米这样的精确数值，其实都代表着该团队致力于突破精密工程领域极限的决心。51号车间的成功不仅让他们获得了多家顶尖机器人公司的订单，还在微机械领域赢得了极高的声誉。"
+      },
+      "glossary": {
+        "matched": 23,
+        "total": 23,
+        "text": "在现代精密工程领域中，尺寸往往是制造过程中至关重要的因素。比如，假设你负责为一款高端机器人定制齿轮箱，其技术规格可能要求中心主轴的直径必须精确到25.4毫米，而配套使用的齿轮的齿距则需控制在1.0毫米左右。\n\n倘若用于制造这些部件的材料是航空级合金，且其公差水平极为严格，那么每个零件的尺寸就不仅仅是个数字——它们代表着运行卓越与机械失败之间的临界界限。例如，直径只要出现0.1毫米的误差，都可能导致主轴无法安装，或者在负载作用下发生卡死现象。\n\n正是在这样的背景下，我们才会了解到51车间的故事。这是一家规模虽小却备受推崇的车间，以其无懈可击的工艺水平而闻名。那里的工程师和机械师团队肩负着生产50万颗精密螺丝的任务，每颗螺丝的螺距为0.5毫米，长度则必须恰好为50毫米。凭借对细节的极致关注以及严格的质量控制，他们确保每颗螺丝的偏差都小于0.02毫米，这一成就为整个行业设定了极高的标准。\n\n不过，这个项目也面临诸多挑战。在初期准备阶段，首席机械师发现他们的测量仪器存在校准误差——在100毫米的长度范围内，这些仪器的误差始终在0.03毫米左右，对于如此高要求的工作来说显然是不可接受的。通过使用一组主量规，团队重新对所有设备进行了校准，将误差范围降至0.005毫米以下，从而确保了整个生产过程的极致精确度。\n\n一旦开始生产，该团队就会以极高的警惕性监督整个流程。他们使用精度达0.001毫米的先进数字千分尺，定期检测生产线上的样品螺丝。日常检测数据往往显示为50.002毫米或49.998毫米，这充分体现了该团队对制造过程的出色掌控能力。\n\n最终可以明确的是，51车间的成功绝非偶然，它是精心规划、专业知识以及對质量的高度承诺共同作用的结果。50万这样的六位数数字，以及25.4毫米这样的尺寸，早已超越了单纯数字的意义，它们象征着这支团队致力于不断突破精密工程领域极限的决心。51车间的成功不仅为他们赢得了多家顶尖机器人公司的订单，还在微机械领域为他们赢得了极高的声誉。"
+      }
+    },
+    {
+      "md5": "38e41399cb5d27750dc5cd933cfcb73f",
+      "source": "zh",
+      "target": "en",
+      "text": "法国总统马克龙近日对此发声称，法国无法“接纳所有人 ” ， 但同时又要努力“妥善接纳 ” 。",
+      "terms": {
+        "法国总统马克龙": [
+          "French President Macron"
+        ],
+        "接纳所有人": [
+          "接纳所有人"
+        ],
+        "妥善接纳": [
+          "proper accommodation"
+        ],
+        "est un album de James Brown": [
+          "は、1969年に発売されたジェームス・ブラウンのアルバムである"
+        ],
+        "государственной железной дороги": [
+          "государственной железной дороги"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 5,
+        "text": "French President Macron said recently that France cannot “take in everyone,” but it still needs to strive to “receive them properly.”"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 5,
+        "text": "French President Macron recently stated that France is unable to“接纳所有人”，but it still needs to strive to provide“proper accommodation”for them."
+      }
+    },
+    {
+      "md5": "676295c5336d28efd251a00d64835f7d",
+      "source": "en",
+      "target": "zh",
+      "text": "佟炳文，男，1953年出生，大冶有色退休。少小离家，去读书，去种田，就需要自己洗衣裳。洗衣，好烦人呀，真是不爱洗衣裳，就是不爱洗衣服。不爱洗，也得洗，不洗就没得穿的。洗来洗去，径自发明了一个“懒人洗衣法”。非常快捷的懒人洗衣法，洗的过程，基本不怎么动手的懒人洗衣法。洗鞋洗袜，两三分钟搞定。单衣单裤，两三分钟搞定。毛衣秋衣蚊帐被子，时间稍微长一点，大体不会超过十分钟。初中住读，学校离家五六十公里，半月或每月回家一趟，十二三岁，开始洗衣。不洗不行呀，与同学疯闹，一屁股坐到水田里，黑泥巴弄到裤裆里，不是屎也是屎。鞋袜简单，水冲冲，拿去晒。裤子铺在水龙头下面，就着水花用手把泥巴抹掉，提起裤腰带，在脸盆里，上下提溜十几下，揪吧揪吧晾起来。三年初中，大概就洗过那么一次鞋袜裤子裤头子，不然，就是再脏，也要攒着拿回家让老妈洗。我还算是聪明的，学会了上被窝，知道把被里被面拆下来，装书包里，带回家让老妈洗。不像有的同学，背着个大被包，气踹嘘嘘赶车赶路背回家，让老妈洗干净缝纫上好被窝了，又打起背包就出发，气喘嘘嘘赶车赶路背回学校。“知识青年到农村去，接受贫下中农再教育，很有必要。要说服城里干部和其他人，把自己初中、高中、大学毕业的子女送到乡下去，来一个动员。各地农村的同志应当欢迎他们去。”广播大喇叭整天大喊大叫，听毛爷爷最高指示，我们打起背包就出发。十六岁来到乡下，真真切切开始学习洗衣，但有样也懒得学样。村姑洗衣，“长安一片月，万户捣衣声。”那木杵棒槌，我是不会用的。女同学洗衣，“污浊在幻影中泯灭，纯洁在泡沫中重生。”大木盆小搓板，我也是不会用的。顶多夹个脸盆来水塘边，打湿脏衣，石板上一铺，抹上肥皂，就把石板当搓板，揉吧揉吧，在水塘里抖落几下，也不算揪干，还滴拉着水滴就晾晒了。当然，这还不是我发明的懒人洗衣法。参加工作了，离家更远了，更要自己洗衣了。一次偶然机会，老天爷给的机会，让我灵机一动，首先发明了快速洗鞋洗袜法。那是在解放军总后二三四八工程二处，我们刚参加工作的知青，恰英俊少年，风华正茂，不畏任何艰难险阻，在农村广阔天地的锻炼，也让我们不知什么叫苦。打炮眼，锤石头，挖地基，和水泥，搬砖头，推板车，半夜到火车站去卸钢材，扛木料。有一天雨夜，急促的哨音，劳累一天的我们，又要紧急集合，坐汽车去火车站抢卸水泥，一色连着雨帽的短式雨衣，女生扛一包，男生扛两包，没有一个叫苦叫累的。虽然穿着雨衣，裤腿鞋袜早已湿透，回到宿舍水池边，打开水龙头猛冲，就穿着鞋袜猛冲，一边冲水，一边跳舞，一边欢蹦乱跳。冲够了，蹦够了，跳够了，脱下鞋袜一看，真干净得跟脚丫子一样白，可能是有水泥灰的作用，比涂肥皂用毛刷洗刷要干净得多。从此洗鞋袜，再不用毛刷。懒人洗衣法，是在长江航运总局的驳船上发明的，或者说是一位上海码头工人大嫂给我启蒙的。那天船靠杨树浦电厂卸煤，我端盆衣裳正准备洗衣，一位卸煤大嫂好心教我：弄点碱水，最好是温热水，把衣裳泡半天再洗，笃定干净清爽。洗澡洗衣，一鼓作气，一举两得，一箭双雕。从此洗衣，照此办理，不过细节上，有点大同小异。譬如节律，单衣两组各八个节拍即可，两组之间揪干换清水。厚衣毛衣秋衣蚊帐被子毯子等厚重之物，最少三组各八个节拍，当然四组也可以的。譬如肥皂，最不喜欢用的就是肥皂，弓着个背，弯着个腰，拿着个肥皂在衣物上上下涂抹，真是件最讨厌做的麻烦事。烧碱可遇不可求，也不愿意涂抹肥皂，就把肥皂切成片，塞进瓶瓶罐罐里泡上水，再洗衣时，就倒上一点肥皂水。当时也没有专利意识，否则可以状告某些厂家的洗衣液。有洗衣粉了，当然更不用肥皂了。不过，有洗衣粉，我也不用洗衣，因为结婚成家有老婆帮我洗衣了。曾经有人问我“结婚有什么好处？”我立马回答：最大的好处，不用洗衣裳，连裤衩子臭袜子都不用洗了。",
+      "terms": {
+        "大冶有色": [
+          "Daye Nonferrous Metals"
+        ],
+        "懒人洗衣法": [
+          "cara malas mencuci pakaian"
+        ],
+        "解放军总后二三四八工程二处": [
+          "proyek 2348 militer"
+        ],
+        "长江航运总局": [
+          "Administrasi Pelayaran Sungai Yangtze"
+        ],
+        "杨树浦电厂": [
+          "pabrik listrik Yangshupu"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 5,
+        "text": "佟炳文，男，1953年出生，已从大冶有色公司退休。他从小就离开家去读书、务农，因此不得不自己洗衣服。洗衣服实在是一件麻烦的事，他实在不喜欢洗衣服。不过，既然不得不洗，那就只能洗了，否则就没有衣服穿了。经过反复尝试，他发明了一种“懒人洗衣法”——一种非常快捷的洗衣方式，几乎不需要动手操作。洗鞋袜只需两三分钟，单衣单裤也是两三分钟就能搞定。而毛衣、秋衣、蚊帐、被子等物品则需要稍长一些时间，但总体上也不会超过十分钟。初中时，他寄宿在学校，学校离家有五六十公里远，他每半个月或一个月才能回家一次。十二三岁时，他就开始自己洗衣服了。因为如果不洗的话，衣服就会变得很脏，而他则喜欢和同学们一起玩耍，结果常常会坐在水田里，让泥巴弄脏裤子。鞋袜则很简单，只需用清水冲洗后晾干即可。裤子则可以放在水龙头下，用手把泥巴擦掉，然后把裤子提起来，在脸盆里上下晃动几下，再晾干。在三年的初中生活中，他大概只洗过一次鞋袜和裤子，否则，无论衣服有多脏，他都会把它们带回家让母亲帮忙清洗。他还算聪明，知道如何把被子拆下来，装进书包里带回家让母亲清洗。不像有些同学，他们背着沉重的被子，气喘吁吁地赶路回家，等母亲把被子洗干净并缝好之后，又继续背起被子返回学校。广播里不断播放着“知识青年应该到农村去，接受贫下中农的再教育”的口号，我们便收拾好行李出发了。16岁时，他来到了农村，开始真正学习如何洗衣，但他还是懒得认真学。村里的姑娘们洗衣服时，会用木杵和棒槌，而他则不会使用这些工具。女同学们则用大木盆和搓板来洗衣服，而他同样不会使用这些工具。他最多只是把脸盆拿到水塘边，把脏衣服浸湿，然后放在石板上，涂上肥皂，再把石板当作搓板来揉搓衣服，最后在水中抖掉水分，然后晾干。当然，这还不是他发明的“懒人洗衣法”。参加工作后，他离家更远了，因此更不得不自己洗衣服。有一次，他偶然间想到了一个办法，于是发明了快速洗鞋袜的方法。那是在解放军总后二三四八工程二处，我们这些刚参加工作的知青，都是年轻力壮的年轻人，不怕任何艰难险阻。在农村的艰苦环境中锻炼，让我们不再觉得辛苦。有一天，因为下雨，我们又不得不紧急集合，坐汽车去火车站卸水泥。大家都穿着雨衣，女生扛着一包，男生扛着两包，没人抱怨辛苦。虽然穿着雨衣，但裤腿和鞋袜早就湿透了。回到宿舍后，他们打开水龙头，一边冲洗衣服，一边跳舞、欢蹦乱跳。冲洗完后，他们的衣服变得非常干净，可能是因为有水泥灰的缘故，比用肥皂刷洗还要干净。从那以后，他再也不需要用刷子来洗鞋袜了。他的“懒人洗衣法”是在长江航运总局的驳船上发明的，或者说是由一位上海码头的女工教给他的。那天，船停在杨树浦电厂卸煤，他正准备洗衣服，那位女工便教他：可以用碱水来洗衣服，最好是温热水，把衣服泡半天后再洗，这样就能保证衣服干净清爽。洗澡和洗衣可以一起进行，一举两得。从那以后，他就一直用这种方法来洗衣服，不过细节上略有不同。比如，洗单衣时，每组需要八个节拍，两组之间则要把衣服拧干并换清水。而洗厚重的衣物，如毛衣、秋衣、蚊帐、被子等，则需要至少三组，每组八个节拍，当然也可以用四组。至于肥皂，他最不喜欢使用肥皂，因为用肥皂洗衣服既麻烦又费力。他喜欢用烧碱来洗衣服，或者把肥皂切成片，放入瓶子里泡水，然后在使用时倒出一些肥皂水。当时他还没有专利意识，否则他就可以起诉那些生产洗衣液的厂家了。有了洗衣粉之后，自然就不用再使用肥皂了。不过，就算有洗衣粉，他也不需要再洗衣服了，因为结婚后有妻子帮他洗衣服。有人问他：“结婚有什么好处？”他立刻回答：“最大的好处就是不用再洗衣服了，连内裤和臭袜子都不用洗了。”"
+      },
+      "glossary": {
+        "matched": 5,
+        "total": 5,
+        "text": "佟炳文，男，1953年出生，曾是Daye Nonferrous Metals的职工。他从小离开家去读书、务农，因此不得不自己洗衣服。洗衣实在是一件烦人的事，他实在不喜欢洗衣服。虽然不想洗，但如果不洗就没有衣服穿。经过反复尝试，他终于发明了一种“cara malas mencuci pakaian”。这是一种非常快捷的洗衣方法，几乎不需要动手操作。洗鞋袜只需两三分钟，单衣单裤也是如此。毛衣、秋衣、蚊帐和被子虽然需要稍长一些时间，但一般也不会超过十分钟。初中时他寄宿在学校，学校距离家有五六十公里，他每隔半月或一个月才能回家一次。12岁左右，他开始自己洗衣服——因为不洗的话，和同学们玩耍时坐进田里，裤裆上就会沾满黑泥，简直就像拉了屎一样。鞋袜很简单，只需用水冲一下然后晾干即可。裤子则放在水龙头下，用手把泥巴擦掉，再把裤腰提起，在脸盆里上下晃动十几下，挤干后晾起来。三年初中期间，他大概只洗过一次鞋袜和裤子，否则就算再脏，也会留到回家让母亲帮忙清洗。他还算聪明，知道要把被子里外拆下来装进书包带回家让母亲清洗。不像有些同学，背着沉重的被子包，气喘吁吁地赶车回家，等母亲把被子洗干净并缝好后再背回去学校。广播里不断播放着“知识青年到农村去，接受贫下中农再教育”的口号，我们听从毛主席的指示，背起背包出发了。16岁时我来到农村，真正开始学习洗衣，但即便有人示范，我也懒得模仿。村里的姑娘们洗衣时，会用木杵棒槌，而我不会用；女同学则说“污浊在幻影中泯灭，纯洁在泡沫中重生”，她们会用大木盆和小搓板，但我同样不会用。我最多只是拿个脸盆到池塘边，把脏衣服弄湿，放在石板上涂上肥皂，然后把石板当作搓板来回揉搓，再在池塘里抖掉水分，虽然没完全挤干，但还带着水珠就直接晾干了。当然，这还不是我发明的“cara malas mencuci pakaian”。参加工作后，我离家更远了，更得自己洗衣服。有一次，机缘巧合之下，我灵机一动，首先发明了快速洗鞋袜的方法。那是在proyek 2348 militer，我们这些刚参加工作的知青，都是年轻英俊的少年，不怕任何艰难险阻。在农村的锻炼让我们不再觉得辛苦。我们要打炮眼、锤石头、挖地基、搅拌水泥、搬运砖块、推板车，半夜还要去火车站卸钢材、扛木料。有一天雨夜，急促的哨声响起，我们这些劳累了一天的人又得立刻集合，坐汽车去火车站抢卸水泥。大家都穿着带雨帽的短款雨衣，女生扛一包，男生扛两包，没有一个人抱怨辛苦。虽然穿着雨衣，裤腿和鞋袜早就湿透了，但回到宿舍后，我们打开水龙头猛冲，就穿着鞋袜冲洗，一边冲水一边跳舞、欢蹦乱跳。冲够了、跳够了之后，脱下鞋袜一看，它们竟然干净得像脚底一样白——可能是水泥灰的作用，比用肥皂刷洗要干净得多。从那以后，我洗鞋袜就不再用刷子了。“cara malas mencuci pakaian”是我在Administrasi Pelayaran Sungai Yangtze的驳船上发明的，或者可以说是一位上海码头的女工教会了我的。那天船停靠在pabrik listrik Yangshupu卸煤，我正准备拿衣服去洗，一位卸煤的女工好心地告诉我：用点碱水，最好是温热水，把衣服泡上半天再洗，这样一定会很干净。洗澡和洗衣可以一起进行，一举两得。从那以后，我就按照这个方法洗衣服，只是细节上略有不同。比如节奏方面，单件衣服只需两组，每组八个节拍，两组之间要挤干并换清水。而厚衣服、毛衣、秋衣、蚊帐、被子等厚重物品，则至少需要三组，每组八个节拍，当然四组也可以。至于肥皂，我最不喜欢用肥皂——弯着腰，拿着肥皂在衣服上上下涂抹，实在是一件麻烦又讨厌的事。由于烧碱很难获得，而且我也不想涂肥皂，于是我把肥皂切成片，放进瓶子里泡上水，洗衣服时再倒出一些肥皂水使用。当时我"
+      }
+    },
+    {
+      "md5": "c872191e292ab0bd570fd7d85bae8676",
+      "source": "zh",
+      "target": "en",
+      "text": "“即使不为别的，至少我们能够在万众瞩目的丹佛参与比赛，而其他球队也将打出我今年将面临的最高水平。",
+      "terms": {
+        "即使不为别的": [
+          "Even though we're playing for nothing"
+        ],
+        "至少我们能够在万众瞩目的丹佛参与比赛": [
+          "至少我们能够在万众瞩目的丹佛参与比赛"
+        ],
+        "而其他球队也将打出我今年将面临的最高水平": [
+          "而其他球队也将打出我今年将面临的最高水平"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "\\\"At the very least, we can compete in Denver, a place that attracts so much attention, and the other teams will be at their highest level of performance this year.\\\""
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "Even though we're playing for nothing,至少我们能够在万众瞩目的丹佛参与比赛，而其他球队也将打出我今年将面临的最高水平。"
+      }
+    }
+  ]
+}

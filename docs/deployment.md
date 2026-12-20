@@ -197,6 +197,12 @@ curl -H "Authorization: Bearer 你的 SIMUL_ACCESS_TOKEN" \
   https://interpreter.example.com/metrics | head
 ```
 
+服务端可运行一键验收（需在环境中提供同一个令牌）：
+
+```bash
+SIMUL_ACCESS_TOKEN='你的令牌' ./scripts/acceptance_check.sh
+```
+
 然后用 Chrome/Chromium 打开 `https://interpreter.example.com/`，确认：
 
 1. 浏览器允许访问麦克风（HTTPS 安全上下文）；

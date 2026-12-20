@@ -19,6 +19,7 @@ JSON 都在仓库中；数据集本体在 `data/eval/`，不提交 Git。
 |---|---|---|---|---|
 | ASR | [google/fleurs](https://huggingface.co/datasets/google/fleurs) | validation | CC-BY-4.0 | 每语言 50 句，seed 20261221 |
 | MT | [haoranxu/FLORES-200](https://huggingface.co/datasets/haoranxu/FLORES-200) | test | CC-BY-SA-4.0 | 每方向 100 句，seed 20261221 |
+| 术语表遵循 | [tencent/IFMTBench](https://huggingface.co/datasets/tencent/IFMTBench) | test_single_constraint 的术语表子集 | CC-BY-4.0 | 术语表 API A/B |
 | 备用 MT | [Helsinki-NLP/opus-100](https://huggingface.co/datasets/Helsinki-NLP/opus-100) | test | OPUS 来源，见数据卡 | 已下载，未进入本轮主表 |
 
 英文、法文、中文、日文、粤语 ASR 使用 FLEURS validation；MT 使用 FLORES-200 test。
@@ -150,9 +151,44 @@ COMET 环境与 chrF/BLEU 的 `.venv` 依赖有冲突，因此用独立环境：
   --name hy-mt2-1.8b-vs-7b-q4-flores
 ```
 
-术语表和跨句背景提示能力已实现并验证；默认仍关闭，因为 FLORES 是独立句子，
-不能证明真实会话中上下文一定获益。后续需要用对话/会议语料做 context A/B 后再
-开启。
+术语表接口已通过下面的 IFMTBench 验证；跨句背景提示仍默认关闭，因为 FLORES
+是独立句子，不能证明真实会话中上下文一定获益。后续需要用对话/会议语料做
+context A/B 后再开启。
+
+### 3.3 术语表遵循（IFMTBench）
+
+数据：[tencent/IFMTBench](https://huggingface.co/datasets/tencent/IFMTBench)
+`test_single_constraint.jsonl` 的术语表子集（CC-BY-4.0）。过滤到当前模型支持的
+语言、去掉同语言和无法解析 term_dict 的条目后，共 **938 条、4,985 个术语**；
+其中 en→zh 729 条、zh→en 179 条，其余为少量其他方向。
+
+方法：
+
+- 对每条使用 `origin_text` 和 `term_dict`；同一段文本分别以**不带术语表**和
+  **带术语表**调用生产 MT 7B；
+- 注入时每个源术语使用 term_dict 的第一个目标译法；判定时如果输出包含该术语
+  任意一个可接受目标（NFKC、去标点和空白后子串匹配）即算命中；
+- 不使用 IFMTBench 的完整 `input` 指令，也不使用 LLM Judge；这个实验专门隔离
+  “术语表注入”这一条能力，不代表 IFMTBench 全量得分；
+- 约 86.6% 的源术语实际出现在 `origin_text` 中；没有出现在原文的术语仍计入
+  分母，因此绝对命中率偏保守。
+
+| 指标 | 不带术语表 | 带术语表 |
+|---|---:|---:|
+| 术语命中 | 1,035 / 4,985 | 3,802 / 4,985 |
+| 术语遵循率 | 20.76% | 76.27% |
+| 全部术语都命中的句子 | 145 / 938 | 616 / 938 |
+| 全术语句子率 | 15.46% | 65.67% |
+| MT 请求 P50 | 235.2 ms | 272.0 ms |
+| MT 请求 P90 | 3,180.5 ms | 5,128.3 ms |
+
+术语表接口显著提高了术语遵循；P50 延迟代价约 37 ms。P90 变大主要因为 IFMTBench
+包含少数长文本和多达 30 个术语的条目，不能直接当成 5.5 秒语音分段的生产延迟；
+生产启用术语表时应控制术语数量和单段长度，并复测。
+
+结论：术语表能力已验证，但保持**显式配置、默认关闭**：没有默认领域术语表，
+且长提示会带来不可忽略的延迟。原始结果：
+[eval-glossary-hy-mt2-7b-q4-ifmtbench-terminology.json](benchmarks/eval-glossary-hy-mt2-7b-q4-ifmtbench-terminology.json)。
 
 ## 4. TTS A/B
 
@@ -209,6 +245,8 @@ TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.2
 - 远程网络、并发多用户和真实 24 GB 服务器上的性能尚未实测；
 - MT 7B 用 Q4_K_M，chrF 在目标为中文的两个方向略有回退；COMET 12 方向均提升，
   但仍没有人工评测。
+- IFMTBench 只评测术语表子集，并且使用原文 + term_dict 而不是完整 `input`；没有
+  覆盖风格、上下文背景、布局和 LLM Judge，因此不能等同于 IFMTBench 全量成绩。
 
 ## 7. 复现
 
@@ -243,6 +281,11 @@ SIMUL_MT_BACKEND=ollama SIMUL_MT_PORT=8003 \
 .venv/bin/python scripts/eval_mt.py \
   --url http://127.0.0.1:8003 \
   --name hy-mt2-7b-q4-flores --limit 100 --seed 20261221
+
+# 术语表遵循（IFMTBench，生产 7B 服务在 8002）
+.venv/bin/python scripts/fetch_ifmtbench.py
+.venv/bin/python scripts/eval_glossary.py \
+  --name hy-mt2-7b-q4-ifmtbench-terminology --limit 0
 
 # TTS：需要先启动对应 audio.cpp 服务，并传入其模型 id
 .venv/bin/python scripts/eval_tts.py \

@@ -41,6 +41,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   [docs/evaluation.md](docs/evaluation.md)
 - 本轮 A/B：ASR 1.7B 宏平均主指标 0.0638 → 0.0446；MT 7B chrF 45.83 → 47.49；
   COMET 0.8751 → 0.8849；TTS 1.7B ASR 回听宏平均 0.0484 → 0.0386（50 句/语言）
+- 术语表遵循（IFMTBench 938 条 / 4,985 术语）：20.76% → 76.27%；术语表接口
+  默认关闭，需显式配置
 
 ## 文档
 
@@ -48,6 +50,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
+- [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
 - [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
 
 ## 使用
@@ -162,12 +165,17 @@ simul-interpreter/
 │   ├── install_envs.sh    重建两个虚拟环境
 │   ├── install_services.sh 安装并启动 systemd 用户服务
 │   ├── install_ollama_mt.sh 把 7B GGUF 导入 Ollama
+│   ├── acceptance_check.sh 一键检查服务/就绪/指标/测试
 │   ├── stop_services.sh   停止并禁用服务
 │   ├── install_eval_env.sh 安装评测依赖
+│   ├── install_comet_env.sh 安装独立 COMET 环境
 │   ├── fetch_eval_data.py 下载 FLEURS / FLORES / OPUS
+│   ├── fetch_ifmtbench.py 下载 IFMTBench 指令遵循数据
 │   ├── eval_asr.py        FLEURS ASR 评测
 │   ├── eval_mt.py         FLORES-200 MT 评测
 │   ├── eval_tts.py        TTS 首音与 ASR 回听评测
+│   ├── eval_comet.py      COMET 语义评分
+│   ├── eval_glossary.py   IFMTBench 术语表遵循评测
 │   ├── benchmark_pipeline.py  WebSocket 实时性能基准
 │   └── ws_client.py       不经过浏览器的音频文件测试客户端
 ├── systemd/               用户级服务模板（Ollama 为系统级服务）
@@ -211,6 +219,9 @@ journalctl --user \
 curl http://127.0.0.1:8765/api/health
 curl http://127.0.0.1:8002/health
 curl http://127.0.0.1:8093/health
+
+# 一键验收（远程启用访问令牌时导出 SIMUL_ACCESS_TOKEN）
+./scripts/acceptance_check.sh
 
 # 停止
 ./scripts/stop_services.sh

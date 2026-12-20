@@ -41,6 +41,12 @@ systemctl --user --no-pager --full status \
   simul-interpreter-mt.service \
   simul-interpreter.service || true
 
+if [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)" != "yes" ]]; then
+  echo
+  echo "提示：当前用户未启用 linger；未登录/重启后用户级服务不会自动启动。"
+  echo "远程服务器请执行： sudo loginctl enable-linger $USER"
+fi
+
 echo
 echo "Open: http://127.0.0.1:8765"
 echo "Logs: journalctl --user -u simul-interpreter -u simul-interpreter-mt -u simul-interpreter-audiocpp -f"
