@@ -242,22 +242,8 @@ class OllamaTranslator:
     def load(self) -> None:
         started = time.perf_counter()
         try:
-            response = self._client.get(f"{self.base_url}/api/tags")
-            response.raise_for_status()
-            models = response.json().get("models", [])
-            available = {
-                str(item.get("name") or "")
-                for item in models
-                if isinstance(item, dict)
-            }
-            if not any(
-                name == self.model or name.startswith(f"{self.model}:")
-                for name in available
-            ):
-                raise RuntimeError(
-                    f"Ollama model {self.model!r} not found; available: "
-                    f"{', '.join(sorted(available))[:500]}"
-                )
+            if not self._available():
+                raise RuntimeError(f"Ollama model {self.model!r} not available")
             self.ready = True
             self.load_seconds = time.perf_counter() - started
             log.info(
@@ -269,7 +255,29 @@ class OllamaTranslator:
             self.ready = False
             log.error("Ollama MT backend unavailable: %s", exc)
 
+    def _available(self) -> bool:
+        try:
+            response = self._client.get(
+                f"{self.base_url}/api/tags", timeout=2.0
+            )
+            response.raise_for_status()
+            models = response.json().get("models", [])
+            available = {
+                str(item.get("name") or "")
+                for item in models
+                if isinstance(item, dict)
+            }
+            return any(
+                name == self.model or name.startswith(f"{self.model}:")
+                for name in available
+            )
+        except Exception:  # noqa: BLE001
+            return False
+
     def info(self) -> dict[str, Any]:
+        # Refresh readiness so a stopped/restarted Ollama server does not leave
+        # the gateway advertising a healthy MT backend after it becomes down.
+        self.ready = self._available()
         return {
             "ready": self.ready,
             "model": self.model,
@@ -288,8 +296,9 @@ class OllamaTranslator:
         context: str = "",
         glossary: list[GlossaryTerm] | None = None,
     ) -> tuple[str, str]:
-        if not self.ready:
+        if not self.ready and not self._available():
             raise RuntimeError("Ollama translation backend is not ready")
+        self.ready = True
         if target_code not in LANGUAGES:
             raise ValueError(f"Unsupported target language: {target_code}")
         source_code = source_code or "auto"
@@ -319,10 +328,14 @@ class OllamaTranslator:
             "keep_alive": -1,
             "options": options,
         }
-        with self._lock:
-            response = self._client.post(
-                f"{self.base_url}/api/generate", json=payload
-            )
+        try:
+            with self._lock:
+                response = self._client.post(
+                    f"{self.base_url}/api/generate", json=payload
+                )
+        except Exception:
+            self.ready = False
+            raise
         if response.status_code >= 400:
             raise RuntimeError(
                 f"Ollama error ({response.status_code}): {response.text[:300]}"

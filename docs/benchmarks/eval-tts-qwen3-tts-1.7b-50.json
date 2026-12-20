@@ -1,0 +1,1690 @@
+{
+  "tts_url": "http://127.0.0.1:8093",
+  "tts_model": "qwen3-tts-stream",
+  "name": "qwen3-tts-1.7b-50",
+  "asr_model": "/home/zhouchenghao/Audio/simul-interpreter/models/Qwen3-ASR-0.6B",
+  "limit_per_language": 50,
+  "seed": 20261221,
+  "load_seconds": 0.96,
+  "languages": {
+    "en": {
+      "voice": "Ryan",
+      "count": 50,
+      "roundtrip": {
+        "metric": "wer",
+        "corpus": 0.0245,
+        "mean": 0.0234,
+        "wer": 0.0245,
+        "wer_mean": 0.0234,
+        "cer": 0.0106
+      },
+      "ttft_ms": {
+        "p50": 21.1,
+        "p90": 21.6
+      },
+      "total_ms_p50": 1655.2,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "No major damage or injuries have been reported in Tonga, but power was temporarily lost, which reportedly prevented Tongan authorities from receiving the tsunami warning issued by the PTWC.",
+          "asr": "no major damage or injuries have been reported in tonga but power was temporarily lost which reportedly prevented tongan authorities from receiving the tsunami warning issued by the ptwc",
+          "ttft_ms": 25.1,
+          "total_ms": 2254.8,
+          "asr_ms": 276.1,
+          "audio_seconds": 11.76
+        },
+        {
+          "input": "The pyramid sound and light show is one of the most interesting things in the area for kids.",
+          "asr": "the pyramid sound in light show is one of the most interesting things in the area for kids",
+          "ttft_ms": 20.1,
+          "total_ms": 1036.2,
+          "asr_ms": 155.5,
+          "audio_seconds": 5.12
+        },
+        {
+          "input": "The result of plotting analysis will be posted to a public website.",
+          "asr": "the result of plotting analysis will be posted to a public website",
+          "ttft_ms": 20.7,
+          "total_ms": 808.1,
+          "asr_ms": 109.4,
+          "audio_seconds": 4.0
+        },
+        {
+          "input": "The scenes are displayed on the pyramids and the different pyramids are lit up.",
+          "asr": "the scenes are displayed on the pyramids and the different pyramids are lit up",
+          "ttft_ms": 20.5,
+          "total_ms": 860.4,
+          "asr_ms": 143.6,
+          "audio_seconds": 4.16
+        },
+        {
+          "input": "Traffic Flow is the study of the movement of individual drivers and vehicles between two points and the interactions they make with one another.",
+          "asr": "traffic flow is the study of the movement of individual drivers and vehicles between two points and the interactions they make with one another",
+          "ttft_ms": 20.8,
+          "total_ms": 1583.5,
+          "asr_ms": 195.6,
+          "audio_seconds": 8.0
+        },
+        {
+          "input": "On the outlying islands credit cards will probably not be accepted, although British and United States currency may be taken; check with the owners in advance to determine what is an acceptable payment method.",
+          "asr": "outlying island s credit cards will probably not be accepted although british and united states currency may be taken check with the owners in advance to determine what is an acceptable payment method",
+          "ttft_ms": 21.6,
+          "total_ms": 2421.7,
+          "asr_ms": 290.3,
+          "audio_seconds": 12.56
+        },
+        {
+          "input": "Some patients might have contracted the bug in the hospital, Dr. Moll thinks, and at least two were hospital health workers.",
+          "asr": "some patients might have contracted the bug in the hospital dr mall thinks and at least two were hospital health workers",
+          "ttft_ms": 21.8,
+          "total_ms": 1802.0,
+          "asr_ms": 195.3,
+          "audio_seconds": 9.2
+        },
+        {
+          "input": "It can be pulled into thin wire, which can be twisted and plaited. It can be hammered or rolled into sheets.",
+          "asr": "it can be pulled into thin wire which can be twisted and plated it can be hammered or rolled into sheets",
+          "ttft_ms": 21.0,
+          "total_ms": 1477.8,
+          "asr_ms": 186.3,
+          "audio_seconds": 7.52
+        },
+        {
+          "input": "This is called a chemical's pH. You can make an indicator using red cabbage juice.",
+          "asr": "this is called a chemical s ph you can make an indicator using red cabbage juice",
+          "ttft_ms": 21.1,
+          "total_ms": 1133.9,
+          "asr_ms": 142.4,
+          "audio_seconds": 5.68
+        },
+        {
+          "input": "According to police, the driver of the vehicle that hit the photographer is unlikely to face criminal charges.",
+          "asr": "according to police the driver of the vehicle that hit the photographer is unlikely to face criminal charges",
+          "ttft_ms": 21.3,
+          "total_ms": 1518.6,
+          "asr_ms": 166.6,
+          "audio_seconds": 7.76
+        },
+        {
+          "input": "However, people who know a little Spanish may hastily conclude that Portuguese is close enough that it need not be studied separately.",
+          "asr": "however people who know a little spanish may hastily conclude that portuguese is close enough that it need not be studied separately",
+          "ttft_ms": 21.3,
+          "total_ms": 1815.7,
+          "asr_ms": 187.5,
+          "audio_seconds": 9.28
+        },
+        {
+          "input": "\"He [Wales] basically lied to us from the start. First, by acting as if this was for legal reasons. Second, by pretending he was listening to us, right up to his art deletion.\"",
+          "asr": "he whales basically lied to us from the start first by acting as if this was for legal reasons second by pretending he was listening to us right up to his art deletion",
+          "ttft_ms": 21.3,
+          "total_ms": 2408.4,
+          "asr_ms": 289.6,
+          "audio_seconds": 12.48
+        },
+        {
+          "input": "He was subsequently relocated to Addenbrooke's Hospital in Cambridge.",
+          "asr": "he was subsequently relocated to edinburgh s hospital in cambridge",
+          "ttft_ms": 21.0,
+          "total_ms": 885.6,
+          "asr_ms": 92.7,
+          "audio_seconds": 4.32
+        },
+        {
+          "input": "Eventually, after thousands or even millions of years, the two populations will look so different that they can't be called the same species.",
+          "asr": "eventually after thousands or even millions of years the two populations will look so different that they can t be called the same species",
+          "ttft_ms": 21.4,
+          "total_ms": 1955.7,
+          "asr_ms": 210.7,
+          "audio_seconds": 10.0
+        },
+        {
+          "input": "As long as you stay in this zone, you can generally cross borders without going through passport control checkpoints again.",
+          "asr": "as long as you stay in this zone you can generally cross borders without going through passport control checkpoints again",
+          "ttft_ms": 20.7,
+          "total_ms": 1673.6,
+          "asr_ms": 178.8,
+          "audio_seconds": 8.56
+        },
+        {
+          "input": "High winds, hail, excessive precipitation, and wildfires are forms and effects of severe weather, as are thunderstorms, tornadoes, waterspouts, and cyclones.",
+          "asr": "high winds hail excessive precipitation and wildfires are forms and effects of severe weather as are thunderstorms tornadoes water spouts and cyclones",
+          "ttft_ms": 20.8,
+          "total_ms": 2483.7,
+          "asr_ms": 260.7,
+          "audio_seconds": 12.8
+        },
+        {
+          "input": "Research in AI involves making machines to automate tasks that require intelligent behavior.",
+          "asr": "research in ai involves making machines to automate tasks that require intelligent behavior",
+          "ttft_ms": 21.3,
+          "total_ms": 1247.0,
+          "asr_ms": 120.8,
+          "audio_seconds": 6.24
+        },
+        {
+          "input": "The Arabs also brought Islam to the lands, and it took in a big way in the Comoros and Mayotte.",
+          "asr": "the arabs also brought islam to the lands and it took in a big way in the comores and maldives",
+          "ttft_ms": 20.9,
+          "total_ms": 1150.8,
+          "asr_ms": 186.0,
+          "audio_seconds": 5.76
+        },
+        {
+          "input": "Due to the long distance from the continent mammals were unable to make the journey making the giant tortoise the primary grazing animal in the Galapagos.",
+          "asr": "due to the long distance from the continent mammals were unable to make the journey making the giant tortoise the primary grazing animal in the galapagos",
+          "ttft_ms": 21.6,
+          "total_ms": 1588.6,
+          "asr_ms": 244.7,
+          "audio_seconds": 8.0
+        },
+        {
+          "input": "While he was working at the hospital Liggins began to investigate premature labor during his spare time.",
+          "asr": "while he was working at the hospital ligons began to investigate premature labor during his spare time",
+          "ttft_ms": 20.6,
+          "total_ms": 1460.1,
+          "asr_ms": 158.9,
+          "audio_seconds": 7.36
+        },
+        {
+          "input": "Infectious diseases themselves, or dangerous animals that can injure or kill people by force, do not usually qualify as pests.",
+          "asr": "infectious diseases themselves or dangerous animals that can injure or kill people by force do not usually qualify as pests",
+          "ttft_ms": 21.4,
+          "total_ms": 2182.8,
+          "asr_ms": 204.5,
+          "audio_seconds": 11.2
+        },
+        {
+          "input": "\"They are cooler than the surrounding surface in the day and warmer at night.",
+          "asr": "they are cooler than the surrounding surface in the day and warmer at night",
+          "ttft_ms": 20.8,
+          "total_ms": 1008.0,
+          "asr_ms": 127.0,
+          "audio_seconds": 5.04
+        },
+        {
+          "input": "Earlier this week, a police helicopter crash killed three people and wounded three more.",
+          "asr": "earlier this week a police helicopter crash killed three people and wounded three more",
+          "ttft_ms": 21.8,
+          "total_ms": 1497.2,
+          "asr_ms": 130.8,
+          "audio_seconds": 7.6
+        },
+        {
+          "input": "Blogs can also help improve student writing. While students often begin their blog experience with sloppy grammar and spelling, the presence of an audience generally changes that.",
+          "asr": "blogs can also help improve student writing while students often begin their blog experience with sloppy grammar and spelling the presence of an audience generally changes that",
+          "ttft_ms": 21.0,
+          "total_ms": 2133.5,
+          "asr_ms": 241.7,
+          "audio_seconds": 10.88
+        },
+        {
+          "input": "They did two experiments marking either the DNA in the phage with a radioactive phosphorus or the protein of the phage with radioactive sulfur.",
+          "asr": "they did two experiments marking either the dna in the phage with a radioactive phosphorus or the protein of the phage with radioactive sulfur",
+          "ttft_ms": 21.4,
+          "total_ms": 2274.4,
+          "asr_ms": 218.8,
+          "audio_seconds": 11.76
+        },
+        {
+          "input": "The researchers suggested that, even though this is the tail of a young dinosaur, the sample shows adult plumage and not a chick's down.",
+          "asr": "the researchers suggested that even though this is the tail of a young dinosaur the sample shows adult plumage and not a chick s down",
+          "ttft_ms": 20.6,
+          "total_ms": 1770.2,
+          "asr_ms": 227.2,
+          "audio_seconds": 8.96
+        },
+        {
+          "input": "A curry is a dish based on herbs and spices, together with either meat or vegetables.",
+          "asr": "a curry is a dish based on herbs and spices together with either meat or vegetables",
+          "ttft_ms": 21.0,
+          "total_ms": 1343.1,
+          "asr_ms": 144.4,
+          "audio_seconds": 6.8
+        },
+        {
+          "input": "In principle the Tibetan Buddhism is very simple. It consists of Kundalini Yoga, meditation and the path of all-embracing love.",
+          "asr": "in principle the tibetan buddhism is very simple it consists of kundalini yoga meditation and the path of all embracing love",
+          "ttft_ms": 20.6,
+          "total_ms": 1796.5,
+          "asr_ms": 231.6,
+          "audio_seconds": 9.12
+        },
+        {
+          "input": "Sharing a field trip virtually is also a great way to reflect a on a trip and share experiences with future classes.",
+          "asr": "sharing a field trip virtually is also a great way to reflect a pridgation on a trip and share experiences with future classes",
+          "ttft_ms": 20.9,
+          "total_ms": 1655.2,
+          "asr_ms": 213.2,
+          "audio_seconds": 8.4
+        },
+        {
+          "input": "Another difference was that while the poor people and the woman ate their food while sitting in chairs, the rich men liked to have banquets together where they would lounge on their sides while they ate their meals.",
+          "asr": "another difference was that while the poor people and the woman ate their food while sitting in chairs the rich men liked to have banquets together where they would lounge on their sides while they ate their meals",
+          "ttft_ms": 21.6,
+          "total_ms": 2679.2,
+          "asr_ms": 321.7,
+          "audio_seconds": 13.76
+        },
+        {
+          "input": "The Madhya Pradesh Police recovered the stolen laptop and mobile phone.",
+          "asr": "the madhya pradesh police recovered the stolen laptop and mobile phone",
+          "ttft_ms": 20.8,
+          "total_ms": 903.0,
+          "asr_ms": 107.1,
+          "audio_seconds": 4.4
+        },
+        {
+          "input": "Pre-operative transgender people should not expect to pass through the scanners with their privacy and dignity intact.",
+          "asr": "pre operative transgender people should not expect to pass through the scanners with their privacy and dignity intact",
+          "ttft_ms": 20.6,
+          "total_ms": 1538.8,
+          "asr_ms": 151.9,
+          "audio_seconds": 7.84
+        },
+        {
+          "input": "Police said that the body appeared to have been there for about a day.",
+          "asr": "police said that the body appeared to have been there for about a day",
+          "ttft_ms": 21.5,
+          "total_ms": 952.5,
+          "asr_ms": 128.1,
+          "audio_seconds": 4.64
+        },
+        {
+          "input": "Yet eighty percent of our goods were taxed through tariffs in Central American countries. we treat you.",
+          "asr": "yet eighty percent of our goods were taxed through tariffs in central american countries we treat you",
+          "ttft_ms": 21.3,
+          "total_ms": 1235.5,
+          "asr_ms": 156.6,
+          "audio_seconds": 6.16
+        },
+        {
+          "input": "Many observed rhythms in physiology and behavior often crucially depend on the presence of endogenous cycles and their production through biological clocks.",
+          "asr": "many observed rhythms in physiology and behavior often crucially depend on the presence of endogenous cycles and their production through biological clocks",
+          "ttft_ms": 21.3,
+          "total_ms": 2021.3,
+          "asr_ms": 200.4,
+          "audio_seconds": 10.24
+        },
+        {
+          "input": "Beyond Wednesday's event, Carpanedo competed in two individual races at the Championships.",
+          "asr": "beyond wednesday s event carpineto competed in two individual races at the championships",
+          "ttft_ms": 21.4,
+          "total_ms": 1372.2,
+          "asr_ms": 139.6,
+          "audio_seconds": 6.88
+        },
+        {
+          "input": "Due to the underwater topology the return flow is concentrated at a few deeper sections, and a fast current to deep water may form there.",
+          "asr": "due to the underwater topology the return flow is concentrated at a few deeper sections and a fast current to deep water may form there",
+          "ttft_ms": 21.1,
+          "total_ms": 2041.1,
+          "asr_ms": 220.4,
+          "audio_seconds": 10.32
+        },
+        {
+          "input": "Many trips to the reef are made all year around, and injuries due to any of these causes on the reef are rare.",
+          "asr": "many trips to the reef are made all year around and injuries due to any of these causes on the reef are rare",
+          "ttft_ms": 21.3,
+          "total_ms": 1589.8,
+          "asr_ms": 194.8,
+          "audio_seconds": 8.0
+        },
+        {
+          "input": "We can start living more friendly to the environment, we can join to the environmental movement, and we can even be activists in order to reduce the future suffering in some degree.",
+          "asr": "we can start living more friendly to the environment we can join to the environmental movement and we can even be activists in order to reduce the future suffering in some degree",
+          "ttft_ms": 21.6,
+          "total_ms": 2643.5,
+          "asr_ms": 271.3,
+          "audio_seconds": 13.6
+        },
+        {
+          "input": "Women: It is recommended that any women travellers say that they are married, regardless of actual marital status.",
+          "asr": "women it is recommended that any women travelers say that they are married regardless of actual marital status",
+          "ttft_ms": 21.1,
+          "total_ms": 1611.3,
+          "asr_ms": 165.9,
+          "audio_seconds": 8.08
+        },
+        {
+          "input": "Air accidents are common in Iran, which has an aging fleet that is poorly maintained both for civil and military operations.",
+          "asr": "air accidents are common in iran which has an aging fleet that is poorly maintained both for civil and military operations",
+          "ttft_ms": 20.8,
+          "total_ms": 4194.6,
+          "asr_ms": 212.5,
+          "audio_seconds": 21.44
+        },
+        {
+          "input": "The Moroccan sultan rebuilt the city as Daru l-Badya and it was given the name Casablanca by Spanish traders who established trading bases there.",
+          "asr": "the moroccan sultan rebuilt the city as daru el badia okay and it was given the name casablanca by spanish traders who established trading bases there",
+          "ttft_ms": 21.7,
+          "total_ms": 2036.6,
+          "asr_ms": 262.5,
+          "audio_seconds": 10.08
+        },
+        {
+          "input": "In the archipelagos and lakes you do not necessarily need a yacht.",
+          "asr": "in the archipelagos and lakes you do not necessarily need a yacht",
+          "ttft_ms": 22.3,
+          "total_ms": 954.8,
+          "asr_ms": 129.9,
+          "audio_seconds": 4.56
+        },
+        {
+          "input": "NextGen is a system the FAA claims would allow aircraft to fly shorter routes and save millions of gallons of fuel each year and cut carbon emissions.",
+          "asr": "next gen is a system the faa claims would allow aircraft to fly shorter routes and save millions of gallons of fuel each year and cut carbon emissions",
+          "ttft_ms": 20.9,
+          "total_ms": 1930.8,
+          "asr_ms": 226.5,
+          "audio_seconds": 9.6
+        },
+        {
+          "input": "The main local beer is 'Number One', it is not a complex beer, but pleasant and refreshing. The other local beer is called \"Manta\".",
+          "asr": "the main local beer is number one it is not a complex beer but pleasant and refreshing the other local beer is called manta",
+          "ttft_ms": 21.1,
+          "total_ms": 1916.3,
+          "asr_ms": 225.2,
+          "audio_seconds": 9.52
+        },
+        {
+          "input": "The Plitvice Lakes national park is heavily forested, mainly with beech, spruce, and fir trees, and features a mixture of Alpine and Mediterranean vegetation.",
+          "asr": "the plymouth lakes national park is heavily forested mainly with beech spruce and fir trees and features a mixture of alpine and mediterranean vegetation",
+          "ttft_ms": 21.5,
+          "total_ms": 2279.4,
+          "asr_ms": 256.4,
+          "audio_seconds": 11.36
+        },
+        {
+          "input": "Gold may be worked into all sorts of shapes. It can be rolled into tiny shapes.",
+          "asr": "gold may be worked into all sorts of shapes it can be rolled into tiny shapes",
+          "ttft_ms": 21.0,
+          "total_ms": 1411.4,
+          "asr_ms": 144.0,
+          "audio_seconds": 6.96
+        },
+        {
+          "input": "Danius said, \"Right now we are doing nothing. I have called and sent emails to his closest collaborator and received very friendly replies. For now, that is certainly enough.\"",
+          "asr": "danny has said right now we are doing nothing i have called and sent emails to his closest collaborator and received very friendly replies for now that is certainly enough",
+          "ttft_ms": 21.3,
+          "total_ms": 2440.4,
+          "asr_ms": 299.6,
+          "audio_seconds": 12.16
+        },
+        {
+          "input": "Each year, dozens of visitors are injured because they didn't keep a proper distance. These animals are large, wild, and potentially dangerous, so give them their space.",
+          "asr": "each year dozens of visitors are injured because they didn t keep a proper distance these animals are large wild and potentially dangerous so give them their space",
+          "ttft_ms": 21.3,
+          "total_ms": 3001.2,
+          "asr_ms": 274.6,
+          "audio_seconds": 15.04
+        },
+        {
+          "input": "The debate was sparked by controversy over spending on relief and reconstruction in the wake Hurricane Katrina; which some fiscal conservatives have humorously labeled \"Bush's New Orleans Deal.\"",
+          "asr": "the debate was sparked by controversy over spending on relief and reconstruction in the wake of hurricane katrina which some fiscal conservatives have humorously labeled bush s new orleans deal",
+          "ttft_ms": 20.7,
+          "total_ms": 2465.5,
+          "asr_ms": 255.9,
+          "audio_seconds": 12.32
+        }
+      ]
+    },
+    "zh": {
+      "voice": "Vivian",
+      "count": 50,
+      "roundtrip": {
+        "metric": "cer",
+        "corpus": 0.0155,
+        "mean": 0.0151
+      },
+      "ttft_ms": {
+        "p50": 21.2,
+        "p90": 22.0
+      },
+      "total_ms_p50": 1712.2,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "大金字塔是为纪念胡夫法老而建造的，并为纪念胡夫的妻子和家庭成员建造了多座较小的金字塔、坟墓和庙宇。",
+          "asr": "大金字塔是为纪念胡夫法老而建造的 并为纪念胡夫的妻子和家庭成员建造了多座较小的金字塔 坟墓和庙宇",
+          "ttft_ms": 22.0,
+          "total_ms": 2102.9,
+          "asr_ms": 271.3,
+          "audio_seconds": 10.48
+        },
+        {
+          "input": "你当地的电话服务提供商应该能够提供关于连接到这项服务的详细信息。",
+          "asr": "你当地的电话服务提供商应该能够提供关于连接到这项服务的详细信息",
+          "ttft_ms": 21.1,
+          "total_ms": 1448.9,
+          "asr_ms": 139.9,
+          "audio_seconds": 7.04
+        },
+        {
+          "input": "这一概念来自中国，梅花是中国人喜闻乐见的一种花卉。",
+          "asr": "这一概念来自中国 梅花是中国人喜闻乐见的一种花卉",
+          "ttft_ms": 21.2,
+          "total_ms": 1851.6,
+          "asr_ms": 128.6,
+          "audio_seconds": 9.12
+        },
+        {
+          "input": "总检察长兼王室法律顾问凯尔·斯塔莫 (Kier Starmer) 今天上午发表声明，宣布对胡纳和普莱斯提起公诉。",
+          "asr": "总检察长兼王室法律顾问凯尔斯 斯塔默 kierstammer 今天上午发表声明 宣布对胡纳和普莱斯提起公诉",
+          "ttft_ms": 22.8,
+          "total_ms": 2238.4,
+          "asr_ms": 262.9,
+          "audio_seconds": 11.12
+        },
+        {
+          "input": "事故发生后，吉布森被送往医院，但很快就一命呜呼。",
+          "asr": "事故发生后 吉布森被送往医院 但很快就一命呜呼",
+          "ttft_ms": 20.8,
+          "total_ms": 1143.4,
+          "asr_ms": 136.5,
+          "audio_seconds": 5.52
+        },
+        {
+          "input": "摆脱湍急水流之后，游回来就没有那么困难了。",
+          "asr": "摆脱湍急水流之后 游回来就没有那么困难了",
+          "ttft_ms": 20.9,
+          "total_ms": 1103.7,
+          "asr_ms": 111.9,
+          "audio_seconds": 5.28
+        },
+        {
+          "input": "在希腊克里特岛和圣托里尼米诺斯城市的房屋中发现了污水系统的遗迹。",
+          "asr": "在希腊克里特岛和圣托里尼米诺斯城市的房屋中 发现了污水系统的遗迹",
+          "ttft_ms": 20.9,
+          "total_ms": 1293.1,
+          "asr_ms": 179.3,
+          "audio_seconds": 6.24
+        },
+        {
+          "input": "上弓通常会发出更加柔和的声音，而下弓则会发出更强烈、更为坚定的声响。",
+          "asr": "上弓通常会发出更加柔和的声音 而下弓则会发出更强烈 更为坚定的声响",
+          "ttft_ms": 20.7,
+          "total_ms": 1717.2,
+          "asr_ms": 189.5,
+          "audio_seconds": 8.48
+        },
+        {
+          "input": "但由于处在赤道以北几度的“高热带”，你将需要同时应对高温（终年）和强烈的阳光（天气晴朗时，这种情况相对较少）。",
+          "asr": "但由于处在赤道以北几度的高热带 你将需要同时应对高温 中年和强烈的阳光 天气晴朗时 这种情况相对较少",
+          "ttft_ms": 21.6,
+          "total_ms": 2956.8,
+          "asr_ms": 272.7,
+          "audio_seconds": 14.8
+        },
+        {
+          "input": "强烈建议旅客注意所在地的恶劣天气风险，它们可能会影响旅行计划。",
+          "asr": "强烈建议旅客注意所在地的恶劣天气风险 他们可能会影响旅行计划",
+          "ttft_ms": 22.1,
+          "total_ms": 1079.0,
+          "asr_ms": 129.4,
+          "audio_seconds": 5.12
+        },
+        {
+          "input": "根据新闻发布会的记录文字，他曾说过：”她很可爱，唱得也很好。”",
+          "asr": "根据新闻发布会的记录文字 他曾说过 他很可爱 唱的也很好",
+          "ttft_ms": 20.9,
+          "total_ms": 1862.1,
+          "asr_ms": 157.0,
+          "audio_seconds": 9.2
+        },
+        {
+          "input": "在印度北部和巴基斯坦的内陆地区，咖喱中常常使用酸奶；而在印度南部和次大陆其他一些沿海地区，则常常使用椰奶。",
+          "asr": "在印度北部和巴基斯坦的内陆地区 咖喱中常常使用酸奶 而在印度南部和次大陆其他一些沿海地区 则常常使用椰奶",
+          "ttft_ms": 21.1,
+          "total_ms": 2381.2,
+          "asr_ms": 252.6,
+          "audio_seconds": 11.84
+        },
+        {
+          "input": "在这些动乱时期，各路诸侯为争夺王位而发生激烈战争。",
+          "asr": "在这些动乱时期 各路诸侯为争夺王位而发生激烈战争",
+          "ttft_ms": 21.1,
+          "total_ms": 1530.4,
+          "asr_ms": 146.7,
+          "audio_seconds": 7.52
+        },
+        {
+          "input": "在周四的东京电玩展上，任天堂总裁岩田聪发表主题演讲，公布了公司新一代任天堂 Revolution 游戏主机控制器的设计。",
+          "asr": "在周四的东京电玩展上 任天堂总裁岩田聪发表主题演讲 公布了公司新一代任天堂 revolution 游戏主机控制器的设计",
+          "ttft_ms": 21.1,
+          "total_ms": 2131.0,
+          "asr_ms": 251.7,
+          "audio_seconds": 10.64
+        },
+        {
+          "input": "”根据该电台的网站描述，这档节目是一档“带有全新震撼极客风格的老式广播剧！”",
+          "asr": "根据该电台的网站描述 这档节目是一档带有全新震撼极客风格的老师广播剧",
+          "ttft_ms": 20.6,
+          "total_ms": 1502.7,
+          "asr_ms": 179.9,
+          "audio_seconds": 7.36
+        },
+        {
+          "input": "虽然在洪水过后，水位只会上升几英尺，但官员们希望这足以恢复下游被侵蚀的沙洲。",
+          "asr": "虽然在洪水过后 水位只会上升几英尺 但官员们希望这足以恢复下游被侵蚀的沙洲",
+          "ttft_ms": 20.7,
+          "total_ms": 1910.2,
+          "asr_ms": 222.9,
+          "audio_seconds": 9.44
+        },
+        {
+          "input": "女性：建议无论实际婚姻状况如何，所有女性游客都应说自己已婚。",
+          "asr": "女性建议 无论实际婚姻状况如何 所有女性游客都应说自己已婚",
+          "ttft_ms": 22.2,
+          "total_ms": 1774.5,
+          "asr_ms": 153.3,
+          "audio_seconds": 8.8
+        },
+        {
+          "input": "人们自古以来就知道金、银、铜等基本化学元素，因为这些元素都能以自然形态在自然界中发现，而且比较容易使用原始工具进行开采。",
+          "asr": "人们自古以来就知道金 银 铜等基本化学元素 因为这些元素都能以自然形态在自然界中发现 而且比较容易使用原始工具进行开采",
+          "ttft_ms": 21.2,
+          "total_ms": 2882.7,
+          "asr_ms": 278.4,
+          "audio_seconds": 14.48
+        },
+        {
+          "input": "但不管他有没有发现，爱斯基摩人当时已经在那里生活了。",
+          "asr": "但不管他有没有发现 艾斯基魔人当时已经在那里生活了",
+          "ttft_ms": 21.1,
+          "total_ms": 1226.2,
+          "asr_ms": 140.0,
+          "audio_seconds": 6.0
+        },
+        {
+          "input": "西藏冥想的核心活动是天瑜伽。通过把不同的神形象化，净化能量通道，激活轮穴，从而达到顿悟的境界。",
+          "asr": "西藏冥想的核心活动是天瑜伽 通过把不同的神形象化 净化能量通道 激活轮学 从而达到顿悟的境界",
+          "ttft_ms": 20.8,
+          "total_ms": 2623.4,
+          "asr_ms": 244.1,
+          "audio_seconds": 13.12
+        },
+        {
+          "input": "流行的运动项目包括足球、篮球、排球、水球、击剑、橄榄球、自行车、冰球、轮滑曲棍球和一级方程式赛车。",
+          "asr": "流行的运动项目包括足球 篮球 排球 水球 击剑 橄榄球 自行车 冰球 轮滑 曲棍球和一级方程式赛车",
+          "ttft_ms": 21.4,
+          "total_ms": 2347.0,
+          "asr_ms": 284.4,
+          "audio_seconds": 11.76
+        },
+        {
+          "input": "关于野外生存的书籍和杂志很常见，但关于战区生存的出版物却很少。",
+          "asr": "关于野外生存的书籍和杂志很常见 但关于战区生存的出版物却很少",
+          "ttft_ms": 21.1,
+          "total_ms": 1356.6,
+          "asr_ms": 166.6,
+          "audio_seconds": 6.64
+        },
+        {
+          "input": "时至今日仍有生产，但更重要的是它的长宽比应用到了数码相机图像传感器的格式上。",
+          "asr": "时至今日 仍有生产 但更重要的是 它的长宽比应用到了数码相机图像传感器的格式上",
+          "ttft_ms": 21.3,
+          "total_ms": 1731.4,
+          "asr_ms": 198.1,
+          "audio_seconds": 8.56
+        },
+        {
+          "input": "此后，阿德克雅被控谋杀她的儿子，于爱丁堡治安法庭受审。",
+          "asr": "此后 哈德克雅被控谋杀他的儿子 于爱丁堡治安法庭受审",
+          "ttft_ms": 21.5,
+          "total_ms": 1656.8,
+          "asr_ms": 177.3,
+          "audio_seconds": 8.08
+        },
+        {
+          "input": "另外，需要确保对 r 和 rr 采取不同的发音： “caro“ 的意思是”亲爱的“，而 “carro” 的意思则是“双轮战车”。",
+          "asr": "另外 需要确保对 r 和 rr 采取不同的发音 caro 的意思是 亲爱的 而 caro 的意思则是 双轮战车",
+          "ttft_ms": 21.0,
+          "total_ms": 2348.6,
+          "asr_ms": 250.1,
+          "audio_seconds": 11.68
+        },
+        {
+          "input": "例如，中东地区的美国公民可能面临与欧洲人或阿拉伯人的不同境遇。",
+          "asr": "例如 中东地区的美国公民可能面临与欧洲人或阿拉伯人的不同境遇",
+          "ttft_ms": 20.8,
+          "total_ms": 1539.0,
+          "asr_ms": 146.2,
+          "audio_seconds": 7.52
+        },
+        {
+          "input": "这些地区人口稀少，一般不存在光污染的问题，你也能欣赏到璀璨星空。",
+          "asr": "这些地区人口稀少 一般不存在光污染的问题 你也能欣赏到璀璨星空",
+          "ttft_ms": 21.0,
+          "total_ms": 1393.8,
+          "asr_ms": 152.0,
+          "audio_seconds": 6.8
+        },
+        {
+          "input": "如果你表现出一点基本的礼貌，巴黎人粗鲁的表现很快就会消失无踪。",
+          "asr": "如果你表现出一点基本的礼貌 巴黎人粗鲁的表现很快就会消失无踪",
+          "ttft_ms": 21.2,
+          "total_ms": 1483.5,
+          "asr_ms": 145.5,
+          "audio_seconds": 7.2
+        },
+        {
+          "input": "这成了普遍做法，但铁片会使木制的马车轮子磨损更严重。",
+          "asr": "这成了普遍做法 但铁片会使木质的马车轮子磨损更严重",
+          "ttft_ms": 21.6,
+          "total_ms": 1350.5,
+          "asr_ms": 154.4,
+          "audio_seconds": 6.56
+        },
+        {
+          "input": "例如，在婆罗洲参观、拍摄和了解红毛猩猩。",
+          "asr": "例如 在婆罗洲参观 拍摄和了解红毛猩猩",
+          "ttft_ms": 22.0,
+          "total_ms": 1234.4,
+          "asr_ms": 124.0,
+          "audio_seconds": 6.0
+        },
+        {
+          "input": "奥克兰横跨两个港口，因此当地有很多海滩。其中最有人气的海滩分布在三个地区。",
+          "asr": "奥克兰横跨两个港口 因此当地有很多海滩 其中最有人气的海滩分布在三个地区",
+          "ttft_ms": 21.6,
+          "total_ms": 1527.5,
+          "asr_ms": 183.0,
+          "audio_seconds": 7.36
+        },
+        {
+          "input": "任何在高纬度地区开车或翻越山口的人，都应该考虑到可能遭遇下雪、结冰或冻结温度的情况。",
+          "asr": "任何在高纬度地区开车或翻越山口的人 都应该考虑到可能遭遇下雪 结冰或冻结温度的情况",
+          "ttft_ms": 21.2,
+          "total_ms": 2142.2,
+          "asr_ms": 224.9,
+          "audio_seconds": 10.56
+        },
+        {
+          "input": "虚拟实地考察是高科技的解决方案。学生可以在课堂上观看博物馆的人工制品，参观水族馆，或者欣赏精美的艺术品。",
+          "asr": "虚拟实地考察是高科技的解决方案 学生可以在课堂上观看博物馆的人工制品 参观水族馆 或者欣赏精美的艺术品",
+          "ttft_ms": 21.5,
+          "total_ms": 2399.1,
+          "asr_ms": 230.7,
+          "audio_seconds": 11.84
+        },
+        {
+          "input": "马镫悬挂在马鞍两侧，用来支撑骑手的双脚。",
+          "asr": "马镫悬挂在马鞍两侧 用来支撑骑手的双脚",
+          "ttft_ms": 21.2,
+          "total_ms": 1134.6,
+          "asr_ms": 124.0,
+          "audio_seconds": 5.44
+        },
+        {
+          "input": "警察局长钱德拉·谢卡尔·索兰基说，被告人出庭时都蒙住了脸。",
+          "asr": "警察局长钱德拉谢卡尔索兰基说 被告人出庭时都蒙住了脸",
+          "ttft_ms": 21.3,
+          "total_ms": 1591.3,
+          "asr_ms": 161.8,
+          "audio_seconds": 7.84
+        },
+        {
+          "input": "摩尔多瓦是一个多民族共和国，饱受民族冲突之苦。",
+          "asr": "摩尔多瓦是一个多民族共和国 饱受民族冲突之苦",
+          "ttft_ms": 22.2,
+          "total_ms": 1016.2,
+          "asr_ms": 134.3,
+          "audio_seconds": 4.88
+        },
+        {
+          "input": "遗憾的是，研究车流很困难，因为不能对驾驶员的行为进行百分之百确定的预测。",
+          "asr": "遗憾的是 研究车流很困难 因为不能对驾驶员的行为进行百分之百确定的预测",
+          "ttft_ms": 21.0,
+          "total_ms": 1887.5,
+          "asr_ms": 169.3,
+          "audio_seconds": 9.28
+        },
+        {
+          "input": "德国是二战中各国的共同敌人，这促进了苏联和美国之间的合作。随着战争的结束，制度、程序和文化上的冲突又使得两国分道扬镳。",
+          "asr": "德国是二战中各国的共同敌人 这促进了苏联和美国之间的合作 随着战争的结束 制度程序和文化上的冲突又使得两国分道扬镳",
+          "ttft_ms": 21.3,
+          "total_ms": 2984.9,
+          "asr_ms": 282.1,
+          "audio_seconds": 14.88
+        },
+        {
+          "input": "尽管如此，还是要听从有关部门的建议，遵守所有的标志并密切注意安全警告。",
+          "asr": "尽管如此 还是要听从有关部门的建议 遵守所有的标志 并密切注意安全警告",
+          "ttft_ms": 21.0,
+          "total_ms": 1417.4,
+          "asr_ms": 152.9,
+          "audio_seconds": 6.96
+        },
+        {
+          "input": "外国政府对这些文件的认可程度也千差万别。",
+          "asr": "外国政府对这些文件的认可程度 也千差万别",
+          "ttft_ms": 21.0,
+          "total_ms": 1134.0,
+          "asr_ms": 120.0,
+          "audio_seconds": 5.44
+        },
+        {
+          "input": "如果需要进行任何修改或有任何要求，应该首先通过旅行代理商进行办理，而不是直接与酒店接洽。",
+          "asr": "如果需要进行任何修改或有任何要求 应该首先通过旅行代理商进行办理 而不是直接与酒店接洽",
+          "ttft_ms": 21.3,
+          "total_ms": 2059.1,
+          "asr_ms": 191.7,
+          "audio_seconds": 10.16
+        },
+        {
+          "input": "阿姆斯特丹市政府和安妮·弗兰克博物馆 (Anne Frank Museum) 的官员表示，这棵树感染了一种真菌，并会对公众健康造成威胁，因为据称它随时都有倒下的危险。",
+          "asr": "阿姆斯特丹市政府和安妮弗兰克博物馆 anne frank museum 的官员表示 这棵树感染了一种真菌 并会对公众健康造成威胁 因为据称它随时都有倒下的危险",
+          "ttft_ms": 21.8,
+          "total_ms": 3215.3,
+          "asr_ms": 355.8,
+          "audio_seconds": 16.08
+        },
+        {
+          "input": "国家飓风中心 (NHC) 表示，目前“杰瑞”对陆地没有威胁。",
+          "asr": "国家飓风中心 nhc 表示 目前杰瑞对陆地没有威胁",
+          "ttft_ms": 21.3,
+          "total_ms": 1712.2,
+          "asr_ms": 154.6,
+          "audio_seconds": 8.4
+        },
+        {
+          "input": "她之所以得出这个结论，是因为有许多男女个人发给她积极评价和鼓励，竭力主张将避孕药视为医疗必需品。",
+          "asr": "他之所以得出这个结论 是因为有许多男女个人发给他积极评价和鼓励 竭力主张将避孕药视为医疗必需品",
+          "ttft_ms": 21.4,
+          "total_ms": 2126.8,
+          "asr_ms": 221.6,
+          "audio_seconds": 10.56
+        },
+        {
+          "input": "划船是芬兰的一项全国性消遣活动，每七八个人里就有一艘船。",
+          "asr": "划船是芬兰的一项全国性消遣活动 每七八个人里 就有一艘船",
+          "ttft_ms": 21.4,
+          "total_ms": 2073.9,
+          "asr_ms": 171.6,
+          "audio_seconds": 10.24
+        },
+        {
+          "input": "埃尔斯沃思地 (Ellsworth Land) 位于该半岛的南部，面朝别林斯高晋海 (Bellingshausen Sea)。",
+          "asr": "埃尔斯沃斯地 elsworth land 位于该半岛的南部 面朝别林斯高津海 bellinghausen sea",
+          "ttft_ms": 22.5,
+          "total_ms": 1541.5,
+          "asr_ms": 231.0,
+          "audio_seconds": 7.52
+        },
+        {
+          "input": "赫尔希和蔡斯利用噬菌体或病毒，将他们自己的 DNA 植入到细菌之中。",
+          "asr": "科尔西和蔡斯利用噬菌体或病毒 将他们自己的 dna 直入到细菌之中",
+          "ttft_ms": 21.1,
+          "total_ms": 1282.6,
+          "asr_ms": 180.9,
+          "audio_seconds": 6.16
+        },
+        {
+          "input": "国会没有征税的权力，而且因为没有国家行政部门或司法部门，国会只能依赖州政府执行所有法案，而州政府又经常不配合。",
+          "asr": "国会没有征税的权利 而且因为没有国家行政部门或司法部门 国会只能依赖州政府执行所有法案 而州政府又经常不配合",
+          "ttft_ms": 21.5,
+          "total_ms": 2356.7,
+          "asr_ms": 251.8,
+          "audio_seconds": 11.76
+        },
+        {
+          "input": "科学家表示，这次碰撞引起的爆炸规模巨大。",
+          "asr": "科学家表示 这次碰撞引起的爆炸规模巨大",
+          "ttft_ms": 21.5,
+          "total_ms": 890.0,
+          "asr_ms": 86.7,
+          "audio_seconds": 4.16
+        },
+        {
+          "input": "如果你想来点风味浓郁的小点心，可以试试果酱包，这种甜点在不同地区有不同的称呼，如 Berliner、Pfannkuchen、Krapfen。",
+          "asr": "如果你想来点风味浓郁的小点心 可以试试果酱包 这种甜点在不同地区有不同的称呼 如 berliner pfannkuchen crabfen",
+          "ttft_ms": 21.8,
+          "total_ms": 2840.2,
+          "asr_ms": 281.7,
+          "audio_seconds": 14.16
+        }
+      ]
+    },
+    "ja": {
+      "voice": "Ono_Anna",
+      "count": 50,
+      "roundtrip": {
+        "metric": "cer",
+        "corpus": 0.0653,
+        "mean": 0.0662
+      },
+      "ttft_ms": {
+        "p50": 21.5,
+        "p90": 22.3
+      },
+      "total_ms_p50": 1692.3,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "北インドやパキスタンの内陸部では、カレーにヨーグルトをよく使い、南インドや亜大陸の沿岸部ではココナッツミルクをよく使います。",
+          "asr": "北インドやパキスタンの内陸部ではカレーにヨーグルトをよく使い 南インドやアチライリクの沿岸部ではココナッツミルクをよく使います",
+          "ttft_ms": 22.0,
+          "total_ms": 2034.4,
+          "asr_ms": 365.2,
+          "audio_seconds": 10.0
+        },
+        {
+          "input": "とはいえ、公共交通機関などでもスペイン語は広く使われています。",
+          "asr": "とはいえ 公共交通機関などでもスペイン語は広く使われています",
+          "ttft_ms": 21.0,
+          "total_ms": 1501.2,
+          "asr_ms": 145.0,
+          "audio_seconds": 7.28
+        },
+        {
+          "input": "米国防総省事務所の米戦略司令部がこのデブリを追跡しています。",
+          "asr": "米国暴走事務所の米戦略司令部がこのデブリを追跡しています",
+          "ttft_ms": 21.8,
+          "total_ms": 977.5,
+          "asr_ms": 186.5,
+          "audio_seconds": 4.64
+        },
+        {
+          "input": "ヨーロッパは比較的小さな大陸ですが、独立国が多数あります。通常の状況では、複数の国を旅行しようとすると、ビザの申請や入国審査がに何度も必要になります。",
+          "asr": "ヨーロッパは比較的小さな大陸ですが 独立国が多数あります 通常の状況では複数の国を旅行しようとすると ビザの申請や入国審査が何度も必要になります",
+          "ttft_ms": 21.9,
+          "total_ms": 2665.0,
+          "asr_ms": 365.2,
+          "audio_seconds": 13.28
+        },
+        {
+          "input": "訪れようとする国が旅行勧告の対象となった場合、旅行健康保険や旅行キャンセル保険に影響する可能性があります。",
+          "asr": "訪れようとする国が旅行観光の対象となった場合 旅行健康保険や旅行キャンセル保険に影響する可能性があります",
+          "ttft_ms": 21.5,
+          "total_ms": 1871.7,
+          "asr_ms": 264.5,
+          "audio_seconds": 9.2
+        },
+        {
+          "input": "指輪（あまり高そうでないもの）をしておくと効果的です。",
+          "asr": "指はあまり高そうでないもの押しておくと効果的です",
+          "ttft_ms": 21.5,
+          "total_ms": 1005.0,
+          "asr_ms": 137.4,
+          "audio_seconds": 4.8
+        },
+        {
+          "input": "その下には、ウサギからカモシカや鹿までの中型の獲物を食べる中型の猫類が多くなります。",
+          "asr": "その下にはうさぎからカモシカやシカまでの中型の絵のを食べる中型のネコ類が多くなります",
+          "ttft_ms": 20.7,
+          "total_ms": 1496.2,
+          "asr_ms": 253.6,
+          "audio_seconds": 7.28
+        },
+        {
+          "input": "例えば、ノースカロライナ州のベネットスクールの生徒は毎年、州都への旅行に関するウェブサイトを制作しており、ウェブサイトは毎年改訂されますが、旧サイトはスクラップブックとして閲覧できるようにオンラインで保管されています。",
+          "asr": "例えばノースカロライナ州のベネットスクールの生徒は毎年シュートへの旅行に関するウェブサイトを制作しており ウェブサイトは毎年改訂されますが旧サイトはスクラップブックとして閲覧できるようにオンラインで保管されています",
+          "ttft_ms": 26.1,
+          "total_ms": 3165.4,
+          "asr_ms": 475.5,
+          "audio_seconds": 15.76
+        },
+        {
+          "input": "記者会見の音声記録によると、「彼女はとてもかわいくて、歌もかなり上手いとのこと」。",
+          "asr": "地下会見の音声記録によると 彼女はとてもかわいくて歌もかなりうまいとのこと",
+          "ttft_ms": 21.8,
+          "total_ms": 1302.0,
+          "asr_ms": 211.3,
+          "audio_seconds": 6.32
+        },
+        {
+          "input": "被告人たちの氏名は、ババ・カンジャール、ブータ・カンジャール、ランプロ・カンジャール、ガザ・カンジャール、ヴィシュヌ・カンジャールです。",
+          "asr": "被告人たちの氏名は ババカンジャー ブータカンジャー ランプロカンジャー ガザカンジャー ビスヌカンジャーです",
+          "ttft_ms": 21.5,
+          "total_ms": 1634.5,
+          "asr_ms": 267.2,
+          "audio_seconds": 8.0
+        },
+        {
+          "input": "復興努力に対するリベラル派からの批判では、ワシントンの内部関係者と思われる人物と復興契約を交わしたことに焦点を当てています。",
+          "asr": "復興努力に対するリベラル派からの批判では ワシントンの内部関係者と思われる人物と復興契約を交わしたことに焦点を当てています",
+          "ttft_ms": 22.6,
+          "total_ms": 2238.3,
+          "asr_ms": 308.1,
+          "audio_seconds": 11.12
+        },
+        {
+          "input": "教会の中央権力は千年以上も前からローマにあり、権力と資金が集中することで、多くの人がその教義が満たされているかどうかを疑問視するようになりました。",
+          "asr": "教会の中央権力は千年以上も前からローマにあり 権力と資金が集中することで多くの人がその競技が満たされているかどうかを疑問視するようなレミした",
+          "ttft_ms": 22.0,
+          "total_ms": 2305.8,
+          "asr_ms": 357.5,
+          "audio_seconds": 11.52
+        },
+        {
+          "input": "事故発生後、ギブソン氏は病院に搬送されましたが、その後まもなく死亡しました。",
+          "asr": "事故発生後 義武村氏は病院に搬送されましたが そのを無もなく死亡しました",
+          "ttft_ms": 21.5,
+          "total_ms": 1212.3,
+          "asr_ms": 200.9,
+          "audio_seconds": 5.92
+        },
+        {
+          "input": "また、水の中に入ってくるものは何でも攻撃し、ティラノサウルスのような巨大な恐竜も敵わないでしょう。",
+          "asr": "また 水の中に入ってくるものは何でも攻撃し ティラノサウルスのような巨大な恐竜もかわないでしょう",
+          "ttft_ms": 22.0,
+          "total_ms": 1785.4,
+          "asr_ms": 249.9,
+          "audio_seconds": 8.88
+        },
+        {
+          "input": "この理論によると、銀河の周りにある暗黒物質のほとんどは、一種のハローのように銀河を取り巻き、たくさんの小粒子でできていると言われています。",
+          "asr": "この理論によると 銀河の周りにある暗黒物質のほとんどは一種の波浪のように銀河を取り巻き たくさんの孤立星でできていると言われています",
+          "ttft_ms": 21.4,
+          "total_ms": 2234.6,
+          "asr_ms": 312.2,
+          "audio_seconds": 11.12
+        },
+        {
+          "input": "島を出てからフォークランドの通貨を両替することまず不可能なので、島を出る前に両替するようにしましょう。",
+          "asr": "島を出てからフォーコランドの通過を両替することまず不可能なので 島を出る前に両替するようにしましょう",
+          "ttft_ms": 21.9,
+          "total_ms": 1635.5,
+          "asr_ms": 241.6,
+          "audio_seconds": 8.0
+        },
+        {
+          "input": "しかし、そうではありませんでした。裏面に何か書かれていますが宝の地図ではありませんでした。",
+          "asr": "あしかしそうではありませんでした 裏面に何か書かれていますが宝の地図ではありませんでした",
+          "ttft_ms": 21.2,
+          "total_ms": 1731.8,
+          "asr_ms": 177.4,
+          "audio_seconds": 8.56
+        },
+        {
+          "input": "里親制度では、引き取られる前の家庭で不足していたあらゆる必需品を提供することになっています。",
+          "asr": "里親制度では 引き取られる前の過程で不足していたあらゆる必需品を提供することになっています",
+          "ttft_ms": 20.9,
+          "total_ms": 1462.4,
+          "asr_ms": 188.0,
+          "audio_seconds": 7.12
+        },
+        {
+          "input": "この伝統については、もちろんキリスト教における神学的な説明がありますが、西暦紀元前に見られた春と豊穣の儀式にちなむ可能性があります。",
+          "asr": "この伝統については もちろんキリスト教における神学的な説明がありますが 聖霊期限前に見られた春と春からの儀式にちなむ可能性があります",
+          "ttft_ms": 21.4,
+          "total_ms": 2639.5,
+          "asr_ms": 298.8,
+          "audio_seconds": 13.2
+        },
+        {
+          "input": "ハーシーとチェイスはファージ（ウイルス）を使い、そのDNAをバクテリアに移植しました。",
+          "asr": "ハーシーとチェイスはファージウイルスを使い その dna をバクテリアに移植しました",
+          "ttft_ms": 21.2,
+          "total_ms": 1303.6,
+          "asr_ms": 202.4,
+          "audio_seconds": 6.32
+        },
+        {
+          "input": "実際には、洞窟の存在を知っていても見つけるのは容易ではありません。洞窟に入ると、そこは完全に隔離された空間です。",
+          "asr": "実際には洞窟の存在を知っていても見つけるのは容易ではありません 洞窟に入るとそこは完全に隔離された空間です",
+          "ttft_ms": 21.5,
+          "total_ms": 2266.0,
+          "asr_ms": 250.5,
+          "audio_seconds": 11.28
+        },
+        {
+          "input": "カミーユ・サン＝サーンスによるフランスのオペラで使われたこの物語は、「麻薬と日本への愛に人生を左右された」ある芸術家の物語です。",
+          "asr": "神経 サンスンの夜フランスのオペラで使われたこの物語は 麻薬と日本への愛に人生を左右されたある芸術家の物語です",
+          "ttft_ms": 22.4,
+          "total_ms": 2117.8,
+          "asr_ms": 330.0,
+          "audio_seconds": 10.56
+        },
+        {
+          "input": "フェスティバルによっては、幼いお子供連れ家族向けに特別なキャンプ場を設けているところもあります。",
+          "asr": "フェスティバルによっては幼いお子供連れ家族向けに特別なキャンプ場を設けているところもあります",
+          "ttft_ms": 21.5,
+          "total_ms": 1400.9,
+          "asr_ms": 210.1,
+          "audio_seconds": 6.88
+        },
+        {
+          "input": "ほとんどの修道院では、準備なしで来た女性のために覆いを用意していますが、自前で特に明るい色のものを持参すると、入口で僧侶や尼僧から微笑んでもらえるでしょう。",
+          "asr": "ほとんどの修道院では準備なしで来た女性のためにお湯を用意していますが 自前で特に明るい色の物を除算すると 入り口で僧侶や謎から微笑んでもらえるでしょう",
+          "ttft_ms": 23.2,
+          "total_ms": 2508.0,
+          "asr_ms": 408.4,
+          "audio_seconds": 12.56
+        },
+        {
+          "input": "彼はこの噂を「政治的なおしゃべりと愚かさ」と呼びました。",
+          "asr": "彼はこの噂を政治的なおしゃべりとおろかさと呼びました",
+          "ttft_ms": 21.3,
+          "total_ms": 1288.3,
+          "asr_ms": 159.9,
+          "audio_seconds": 6.24
+        },
+        {
+          "input": "Ringはまた、競合するセキュリティ企業であるADTとの訴訟で和解しました。",
+          "asr": "リングはまた強豪するセキュリティ企業であるadtとのス朝で和解しました",
+          "ttft_ms": 21.6,
+          "total_ms": 1215.5,
+          "asr_ms": 172.8,
+          "audio_seconds": 5.92
+        },
+        {
+          "input": "スフィンクスは長い物語の背景であるとともに語り手でもあります。",
+          "asr": "スフィンクスは長い物語の背景であるとともに語り手でもあります",
+          "ttft_ms": 21.6,
+          "total_ms": 1210.3,
+          "asr_ms": 150.8,
+          "audio_seconds": 5.92
+        },
+        {
+          "input": "フィルターの効果には差がありますが、気になる場合は、信頼できる会社から密閉ボトル入りの水を購入することを検討してみてください。",
+          "asr": "フィルターの効果には差がありますが 気になる場合は信頼できる会社から密閉ボトル入りの水を購入することを検討してみてください",
+          "ttft_ms": 21.6,
+          "total_ms": 2122.8,
+          "asr_ms": 312.9,
+          "audio_seconds": 10.48
+        },
+        {
+          "input": "ここには当時を生き延びた多くの男女がおり、ユダヤ人かどうかを問わず、そこで大切な人が殺害されたり強制労働させられたりした人たちも大勢います。",
+          "asr": "ここには当時を生き延びた多くの男女がおり ユダヤ人かどうかを問わずそこで大切な人が殺害されたり強制労働をさせられたりした人たちも多勢います",
+          "ttft_ms": 21.3,
+          "total_ms": 2605.7,
+          "asr_ms": 344.5,
+          "audio_seconds": 12.88
+        },
+        {
+          "input": "彗星は、タンパク質を形成し、生命を支える有機物を運び、地球への水の供給源であった可能性があります。",
+          "asr": "水星はタンパク質を形成し生命を支える有机物を運び地球への水の供給源であった可能性があります",
+          "ttft_ms": 21.6,
+          "total_ms": 1852.7,
+          "asr_ms": 232.0,
+          "audio_seconds": 9.12
+        },
+        {
+          "input": "先日、中国の新華社通信は飛行機がハイジャックされたと報じました。",
+          "asr": "先日 中国の新華社通信は飛行機がハイジャックされたと報じました",
+          "ttft_ms": 21.4,
+          "total_ms": 1211.9,
+          "asr_ms": 179.2,
+          "audio_seconds": 5.92
+        },
+        {
+          "input": "キリスト教は千年以上にわたって言語や習慣の違うヨーロッパの国々を結びつけてきました。",
+          "asr": "キリスト教は千年以上にわたって言語や習慣の違うヨーロッパの国々を結びつけてきました",
+          "ttft_ms": 21.4,
+          "total_ms": 1599.3,
+          "asr_ms": 231.9,
+          "audio_seconds": 7.92
+        },
+        {
+          "input": "衛星電話は、基本的には携帯電話の代わりにはなりません。というのも、電話をかけるには衛星をはっきりと見通せる屋外にいなければならないからです。",
+          "asr": "衛星電話は基本的には携帯電話の代わりにはなりません というのも電話をかけるには衛星をはっきりと見通せる屋外にいなければならないからです",
+          "ttft_ms": 21.0,
+          "total_ms": 2677.7,
+          "asr_ms": 303.0,
+          "audio_seconds": 13.44
+        },
+        {
+          "input": "海外で暮らしてから帰国すると、新しい文化に順応した分だけ母国文化の習慣のを失っているものです。",
+          "asr": "海外で暮らしてから帰国すると新しい文化に遵用した分だけ母国文化の習慣の失っているものです",
+          "ttft_ms": 20.8,
+          "total_ms": 1692.3,
+          "asr_ms": 202.0,
+          "audio_seconds": 8.32
+        },
+        {
+          "input": "インターネットで「敵対的環境コース」について検索すると、おそらく現地企業の住所が出てくるでしょう。",
+          "asr": "インターネットで敵対的環境コースについて検索すると おそらく現地企業の住所が出てくるでしょう",
+          "ttft_ms": 20.8,
+          "total_ms": 1678.2,
+          "asr_ms": 191.0,
+          "audio_seconds": 8.24
+        },
+        {
+          "input": "より伝統的な教会では、イースターの週末の土曜日の夜に復活徹夜祭を催すことが多く、真夜中になると同時に信徒たちがキリストの復活を祝うための祝賀会を始める習慣があります。",
+          "asr": "より伝統的な教会では イースターの週末の土曜日の夜に復活節野菜を盛すことが多く 真夜中になると同時に信徒たちがキリストの復活を祝うための出火会を始める習慣があります",
+          "ttft_ms": 25.1,
+          "total_ms": 2856.0,
+          "asr_ms": 445.2,
+          "audio_seconds": 14.32
+        },
+        {
+          "input": "不可知論者であるチェンバースの主張は、彼にとって訴訟は「軽薄」なものであり、「誰でも誰かを訴えることができる」というものです。",
+          "asr": "フカチ論者であるチェンバースの主張は 彼にとって訴訟は軽薄なものであり誰でも誰かを訴えることができるというものです",
+          "ttft_ms": 22.2,
+          "total_ms": 1865.4,
+          "asr_ms": 285.8,
+          "audio_seconds": 9.2
+        },
+        {
+          "input": "衝突事故が起きた道路は、救急隊が赤いアウディTTから運転手を救助するまで一時通行止めになりました。",
+          "asr": "衝突事故が起きた道路は救急隊が赤いアウディ t t から運転手を救助するまで一時通行止めになりました",
+          "ttft_ms": 20.9,
+          "total_ms": 1665.5,
+          "asr_ms": 262.1,
+          "audio_seconds": 8.16
+        },
+        {
+          "input": "ごく薄く伸ばして他の金属に貼り付けることができます。「彩色写本」と呼ばれる手描きの挿絵の装飾に使用されることもあるほど薄くすることができます。",
+          "asr": "ごく薄伸ばして他の金属に貼り付けることができます 大色写本と呼ばれる低額の層への装飾に使用されることもあるほど薄くすることができます",
+          "ttft_ms": 21.4,
+          "total_ms": 2050.3,
+          "asr_ms": 293.4,
+          "audio_seconds": 10.16
+        },
+        {
+          "input": "日本の原子力庁によれば、原発内で放射性セシウムとヨウ素が特定されています。",
+          "asr": "日本の原子力庁によれば 原発内で放射性セスムと要素が特定されています",
+          "ttft_ms": 21.1,
+          "total_ms": 1356.9,
+          "asr_ms": 181.9,
+          "audio_seconds": 6.64
+        },
+        {
+          "input": "連合軍とアフガニスタン軍が当該区域に進入して現地の安全を確保し、支援のために連合軍のその他の航空機も派遣されています。",
+          "asr": "連合軍とアフガニスタン軍が東外空域に侵入して現地の安全を確保し支援のために連合軍のその他の航空機も派遣されています",
+          "ttft_ms": 22.3,
+          "total_ms": 1947.2,
+          "asr_ms": 305.8,
+          "audio_seconds": 9.68
+        },
+        {
+          "input": "新技術の台頭により、これまで明らかにならなかった脳の構造やプロセスを見たり調べたりすることができるようになりました。",
+          "asr": "新技術の台頭によりこれまで明らかにならなかった脳の構造やプロセスを見たり調べたりすることができるようになりました",
+          "ttft_ms": 20.6,
+          "total_ms": 1731.4,
+          "asr_ms": 219.1,
+          "audio_seconds": 8.56
+        },
+        {
+          "input": "なぜ、交通機関はこのような苦情を生み、日常的に故障するのでしょうか。交通機関の技術者が無能なだけなのでしょうか。それとももっと根本的な問題があるのでしょうか。",
+          "asr": "なぜ交通機関はこのような苦情を見日常的に故障するのでしょうか 交通機関の技術者が無能なだけなのでしょうか それとももっと根本的な問題があるのでしょうか",
+          "ttft_ms": 21.9,
+          "total_ms": 2587.7,
+          "asr_ms": 291.7,
+          "audio_seconds": 12.88
+        },
+        {
+          "input": "フランスの選挙法は、むしろ厳密に手続きを成文化しています。",
+          "asr": "フランスの選挙法はむしろ厳密に手続きを精分化しています",
+          "ttft_ms": 21.7,
+          "total_ms": 958.6,
+          "asr_ms": 151.9,
+          "audio_seconds": 4.56
+        },
+        {
+          "input": "プロット分析の結果は、公開サイトに掲載される予定です。",
+          "asr": "プロット分析の結果は公開サイトに掲載される予定です",
+          "ttft_ms": 21.8,
+          "total_ms": 969.8,
+          "asr_ms": 136.1,
+          "audio_seconds": 4.64
+        },
+        {
+          "input": "強風、ひょう、過度の降水量、および山火事は、雷雨、竜巻、水噴き、およびサイクロンなどの厳しい気象形態やその影響によるものです。",
+          "asr": "強風 強 角の高水流および山火事は 雷 雨鳴き 水鳴きおよびサイクロンなどの厳しい気象形態やその影響によるものです",
+          "ttft_ms": 21.7,
+          "total_ms": 2536.2,
+          "asr_ms": 327.5,
+          "audio_seconds": 12.72
+        },
+        {
+          "input": "昆虫学者は、この昆虫群について昆虫という呼称を正式な意味で使用しています。",
+          "asr": "昆虫学者はこの昆虫群について昆虫という表を正式な意味で使用しています",
+          "ttft_ms": 20.9,
+          "total_ms": 1304.4,
+          "asr_ms": 146.8,
+          "audio_seconds": 6.32
+        },
+        {
+          "input": "高い暗視能力で非常に夜目が効き、こっそりと移動するのも得意です。オセロットは周囲に溶け込み、獲物に飛びかかって狩りをします。",
+          "asr": "高い暗し能力で非常にやなめが聞き こっそりと移動するのも得意です オセロットは周囲に溶け込み 落ち物に飛びかかって狩りをします",
+          "ttft_ms": 22.3,
+          "total_ms": 2012.0,
+          "asr_ms": 372.9,
+          "audio_seconds": 9.92
+        },
+        {
+          "input": "国際的な制裁により、新しい航空機を購入することができません。",
+          "asr": "国際的な制裁により新しい航空機を購入することができません",
+          "ttft_ms": 20.9,
+          "total_ms": 1115.6,
+          "asr_ms": 125.0,
+          "audio_seconds": 5.36
+        },
+        {
+          "input": "地域的・季節的な厳しい気象現象としては、吹雪、吹雪、暴氷、砂嵐などがあります。",
+          "asr": "地域的季節的な厳しい気象現象としては 不吹不吹 暴風セナリスなどがあります",
+          "ttft_ms": 20.8,
+          "total_ms": 1521.3,
+          "asr_ms": 202.5,
+          "audio_seconds": 7.44
+        }
+      ]
+    },
+    "fr": {
+      "voice": "Ryan",
+      "count": 50,
+      "roundtrip": {
+        "metric": "wer",
+        "corpus": 0.049,
+        "mean": 0.0509,
+        "wer": 0.049,
+        "wer_mean": 0.0509,
+        "cer": 0.0165
+      },
+      "ttft_ms": {
+        "p50": 21.9,
+        "p90": 24.6
+      },
+      "total_ms_p50": 1775.0,
+      "errors": 0,
+      "examples": [
+        {
+          "input": "Cette formule est particulièrement appréciée par des jeunes qui quittent l’école, car elle leur permet de prendre une année de congé avant l’université, sans compromettre leurs études.",
+          "asr": "cette formule est particulièrement appréciée par des jeunes qui quittent l école car elle leur permet de prendre une année de congé avant l université sans compromettre leurs études",
+          "ttft_ms": 21.9,
+          "total_ms": 2787.3,
+          "asr_ms": 328.3,
+          "audio_seconds": 13.92
+        },
+        {
+          "input": "Martelly a intronisé hier un nouveau Conseil électoral provisoire (CEP) composé de neuf membres.",
+          "asr": "martelly a intronisé hier un nouveau conseil électoral provisoire ceb composé de neuf membres",
+          "ttft_ms": 22.0,
+          "total_ms": 1573.5,
+          "asr_ms": 196.1,
+          "audio_seconds": 7.76
+        },
+        {
+          "input": "Veuillez traiter le site avec toute la dignité, la solennité et le respect qu'il mérite. Ne faites pas de blagues sur l'Holocauste ou les nazis.",
+          "asr": "veuillez traiter le site avec toute la dignité la solennité et le respect qu il mérite ne faites pas de blagues sur l holocauste ou les nazis",
+          "ttft_ms": 21.5,
+          "total_ms": 1677.9,
+          "asr_ms": 316.8,
+          "audio_seconds": 8.24
+        },
+        {
+          "input": "En à peine deux semaines, les Américains et les Forces de la France Libre avaient libéré le sud de la France et se dirigeaient vers l'Allemagne.",
+          "asr": "en à peine deux semaines les américains et les forces de la france libre avaient libéré le sud de la france et se dirigeaient vers l allemagne",
+          "ttft_ms": 21.4,
+          "total_ms": 1544.3,
+          "asr_ms": 311.4,
+          "audio_seconds": 7.6
+        },
+        {
+          "input": "Les scientifiques espèrent comprendre comment les planètes se forment, et plus particulièrement comment la Terre s'est formée, puisque des comètes sont entrées en collision avec elle il y a longtemps.",
+          "asr": "les scientifiques espèrent comprendre comment les planètes se forment et plus particulièrement comment la terre s est formée puisque des comètes sont entrés en collision avec elle il y a longtemps",
+          "ttft_ms": 22.2,
+          "total_ms": 2960.4,
+          "asr_ms": 372.8,
+          "audio_seconds": 14.8
+        },
+        {
+          "input": "Six otages, dont des enfants et des personnes âgées, ont été libérés prématurément, tout comme les photographes philippins.",
+          "asr": "six otages dont des enfants et des personnes âgées ont été libérés prématurément tout comme les photographes philippines",
+          "ttft_ms": 20.9,
+          "total_ms": 1717.9,
+          "asr_ms": 239.5,
+          "audio_seconds": 8.48
+        },
+        {
+          "input": "Peu de gens les considèrent comme des dinosaures étant donne qu'ils ont des ailes et peuvent voler.",
+          "asr": "peut de gens les considèrent comme des dinosaures étant donnent qu ils ont des ailes et peuvent voler",
+          "ttft_ms": 21.7,
+          "total_ms": 970.1,
+          "asr_ms": 199.6,
+          "audio_seconds": 4.64
+        },
+        {
+          "input": "Certains atomes ont un noyau instable, de sorte qu'ils ont tendance à se briser avec peu ou pas de pression.",
+          "asr": "certains atomes ont un noyau instable de sorte qu ils ont tendance à se briser avec peu ou pas de pression",
+          "ttft_ms": 20.9,
+          "total_ms": 1584.8,
+          "asr_ms": 240.3,
+          "audio_seconds": 7.84
+        },
+        {
+          "input": "Voyager en avion peut être une expérience effrayante pour les personnes de tous âges et de tous horizons, en particulier si elles n'ont jamais volé auparavant ou ont vécu un événement traumatisant.",
+          "asr": "voyager en avion peut être une expérience effrayante pour les personnes de tous âges et de tous horizons en particulier si elles n ont jamais volé auparavant ou ont vécu un événement tronatisant",
+          "ttft_ms": 25.0,
+          "total_ms": 3521.7,
+          "asr_ms": 426.9,
+          "audio_seconds": 17.68
+        },
+        {
+          "input": "La plupart des districts sont desservis par de petits caboteurs japonais, qui sont confortables et robustes.",
+          "asr": "la plupart des districts sont desservis par de petits caboteurs japonais qui sont confortables et robustes",
+          "ttft_ms": 21.2,
+          "total_ms": 1276.2,
+          "asr_ms": 210.4,
+          "audio_seconds": 6.16
+        },
+        {
+          "input": "Au même moment, la marine allemande, utilisant principalement des U-Boots, tentait d'arrêter ce trafic.",
+          "asr": "au même moment la marine allemande utilisant principalement des ubuts tentait d arrêter ce trafic",
+          "ttft_ms": 21.7,
+          "total_ms": 1688.7,
+          "asr_ms": 227.0,
+          "audio_seconds": 8.32
+        },
+        {
+          "input": "Danius a déclaré : « En ce moment, nous ne faisons rien. J'ai appelé et envoyé des courriels à son plus proche collaborateur et j'ai reçu des réponses très amicales. Pour l'instant, c'est certainement suffisant. »",
+          "asr": "danyus a déclaré en ce moment nous ne faisons rien j ai appelé et envoyé des courriels à son plus proche collaborateur et j ai reçu des réponses très amicales pour l instant c est certainement suffisant",
+          "ttft_ms": 25.3,
+          "total_ms": 2643.5,
+          "asr_ms": 472.3,
+          "audio_seconds": 13.2
+        },
+        {
+          "input": "Le rugissement du tigre ne ressemble pas au rugissement ample du lion, mais plutôt à une phrase dont les mots seraient des cris et des grondements.",
+          "asr": "là le rugissement du tigre ne ressemble pas au rugissement ample du lion mais plutôt à une phrase dont les mots seraient des cris et des grondements",
+          "ttft_ms": 21.2,
+          "total_ms": 2318.6,
+          "asr_ms": 299.9,
+          "audio_seconds": 11.6
+        },
+        {
+          "input": "Le chef suprême Tupua Tamasese Lealofi III fut assassiné lors un rassemblement pacifique qui se tenait en ville, durant la luttee de l’indépendance organisée par le mouvement Mau.",
+          "asr": "le chef suprême tupoua tamaseleofi trois fut assassiné lors d un rassemblement pacifique qui se tenait en ville durant la lutte de l indépendance organisée par le mouvement mo",
+          "ttft_ms": 22.6,
+          "total_ms": 3091.9,
+          "asr_ms": 381.0,
+          "audio_seconds": 15.6
+        },
+        {
+          "input": "La sclérose en plaques est une maladie qui affecte le système nerveux central, composé du cerveau, de la moelle épinière et du nerf optique.",
+          "asr": "la sclérose en plaque est une maladie qui affecte le système nerveux central composé du cerveau de la moelle épinière et du nerf optique",
+          "ttft_ms": 22.0,
+          "total_ms": 1596.6,
+          "asr_ms": 312.1,
+          "audio_seconds": 7.92
+        },
+        {
+          "input": "L'Argentine est connue pour avoir une des meilleures équipes et parmi les meilleurs joueurs de polo dans le monde.",
+          "asr": "l argentine est connu pour avoir une des meilleures équipes et parmi les meilleurs joueurs de polo dans le monde",
+          "ttft_ms": 20.9,
+          "total_ms": 1741.0,
+          "asr_ms": 227.5,
+          "audio_seconds": 8.64
+        },
+        {
+          "input": "Il est presque impossible d’échanger de l’argent des Malouines en dehors des îles, alors changez-le avant de quitter les îles.",
+          "asr": "il est presque impossible d échanger de l argent des malouines en dehors des îles alors changez le avant de quitter les îles",
+          "ttft_ms": 22.4,
+          "total_ms": 1518.2,
+          "asr_ms": 274.8,
+          "audio_seconds": 7.44
+        },
+        {
+          "input": "Ils ont souvent plus d'autonomie que les membres d'équipe traditionnels car leurs équipes peuvent se réunir en fonction de différent fuseaux horaires, ce qui peut ne pas être compris par leur direction locale.",
+          "asr": "ils ont souvent plus d autonomie que les membres d équipe traditionnels car leurs équipes peuvent se réunir en fonction de différents fuseaux horaires ce qui peut ne pas être compris par leur direction locale",
+          "ttft_ms": 22.6,
+          "total_ms": 2906.8,
+          "asr_ms": 374.5,
+          "audio_seconds": 14.64
+        },
+        {
+          "input": "Les cultures et les tribus anciennes ont commencé à les garder près d'elles pour avoir facilement accès au lait, aux poils, à la viande et aux peaux.",
+          "asr": "les cultures et les tribus anciennes ont commencé à les garder près d elles pour avoir facilement accès au lait au poil à la viande et au pot",
+          "ttft_ms": 22.0,
+          "total_ms": 2675.0,
+          "asr_ms": 317.9,
+          "audio_seconds": 13.44
+        },
+        {
+          "input": "Les premières informations concernant Taïwan remontent au XVe siècle, tandis que des navigateurs européens passant par là en firent mention sous le nom d’Ilha Formosa, ou « belle île ».",
+          "asr": "les premières informations concernant taïwan remontent au xvème siècle tandis que des navigateurs européens passant par là en fermention sous le nom d ilha formosa ou belle île",
+          "ttft_ms": 25.3,
+          "total_ms": 2829.8,
+          "asr_ms": 365.6,
+          "audio_seconds": 14.16
+        },
+        {
+          "input": "Les atomes sont si incroyablement petits que des milliards d’entre eux pourraient entrer dans la période à la fin de cette phrase.",
+          "asr": "les atomes sont si incroyablement petits que des milliards d entre eux pourraient entrer dans la période à la fin de cette phrase",
+          "ttft_ms": 21.3,
+          "total_ms": 2505.6,
+          "asr_ms": 263.3,
+          "audio_seconds": 12.56
+        },
+        {
+          "input": "Lors de son discours sur Wikinews le mois dernier, Adam Cuerden, directeur de Commons, a exprimé sa frustration quant aux suppressions qui avaient été faites.",
+          "asr": "lors de son discours sur wikinews le mois dernier adam cuerden directeur de commons a exprimé sa frustration quant aux suppressions qui avaient été faites",
+          "ttft_ms": 21.7,
+          "total_ms": 2984.8,
+          "asr_ms": 312.7,
+          "audio_seconds": 14.96
+        },
+        {
+          "input": "Comme cette tactique n'a suscité qu'une timide réaction, l'Allemagne s'attendait à une réaction semblable face à sa guerre sous-marine sans limites.",
+          "asr": "comme cette tactique n a suscité qu une timide réaction l allemagne s attendait à une réaction semblable face à guerre sous marine sans limites",
+          "ttft_ms": 21.9,
+          "total_ms": 2104.3,
+          "asr_ms": 321.4,
+          "audio_seconds": 10.48
+        },
+        {
+          "input": "Le secret de leur réussite est le concept de niche, une tâche spéciale dévolue à chaque félin, l'empêchant d'entrer en compétition avec les autres.",
+          "asr": "le secret de leur réussite est le concept de niche une tâche spéciale d évolu à chaque félin l empêchant d entrer en compétition avec les autres",
+          "ttft_ms": 22.0,
+          "total_ms": 1876.2,
+          "asr_ms": 332.4,
+          "audio_seconds": 9.28
+        },
+        {
+          "input": "Au début de cette semaine, l'accident d'un hélicoptère de la police a tué trois personnes et en a blessé trois autres.",
+          "asr": "au début de cette semaine l accident d un hélicoptère de la police a tué trois personnes et en a blessé trois autres",
+          "ttft_ms": 21.7,
+          "total_ms": 1533.3,
+          "asr_ms": 239.8,
+          "audio_seconds": 7.52
+        },
+        {
+          "input": "Les résultats définitifs des élections présidentielles et parlementaires namibiennes indiquent que le président sortant, Hifikepunye Pohamba, a été réélu par une large majorité.",
+          "asr": "les résultats définitifs des élections présidentielles et parlementaires n amibianes indiquent que le président sortant hifikepunye pour en bas a été réélu par une large majorité",
+          "ttft_ms": 22.3,
+          "total_ms": 2318.3,
+          "asr_ms": 357.6,
+          "audio_seconds": 11.6
+        },
+        {
+          "input": "Après sept jours de défaites électorales aux élections de mi-mandat, Bush a fait part de son projet d'élargir le commerce en Asie.",
+          "asr": "après sept jours de défaits électoraux aux élections de mi mandat bush a fait part de son projet d élargir le commerce en asie",
+          "ttft_ms": 22.0,
+          "total_ms": 1600.6,
+          "asr_ms": 290.5,
+          "audio_seconds": 7.92
+        },
+        {
+          "input": "Selon l'agence nucléaire japonaise, du césium et de l'iode radioactifs ont été identifiés à la centrale.",
+          "asr": "selon l agence nucléaire japonaise du sésium et de l iode radioactif ont été identifiés à la centrale",
+          "ttft_ms": 22.2,
+          "total_ms": 1288.3,
+          "asr_ms": 285.2,
+          "audio_seconds": 6.24
+        },
+        {
+          "input": "Hamilton a confirmé que l’hôpital universitaire d’Howard a admis le patient dans un état stable.",
+          "asr": "emilson a confirmé que l hôpital universitaire des howard admis le patient dans un état stable",
+          "ttft_ms": 22.4,
+          "total_ms": 1080.4,
+          "asr_ms": 201.8,
+          "audio_seconds": 5.12
+        },
+        {
+          "input": "Les porcs sont porteurs de la maladie, qui est ensuite transmise à l'homme par les moustiques.",
+          "asr": "les poires sont porteurs de la maladie qui ensuite transmise à l homme par les moustiques",
+          "ttft_ms": 21.3,
+          "total_ms": 1476.7,
+          "asr_ms": 203.2,
+          "audio_seconds": 7.2
+        },
+        {
+          "input": "Comme la pollution lumineuse à leur époque n'était pas aussi préoccupant qu'aujourd'hui, ils sont généralement situés dans des villes ou sur des campus, plus faciles d'accès que ceux construits à l'époque moderne.",
+          "asr": "comme la pollution lumineuse à leur époque n était pas aussi préoccupant qu aujourd hui ils sont généralement situés dans des villes ou sur des campus plus faciles d accès que ceux construits à l époque moderne",
+          "ttft_ms": 24.6,
+          "total_ms": 2416.3,
+          "asr_ms": 431.7,
+          "audio_seconds": 12.0
+        },
+        {
+          "input": "Le porte-parole de Bush, Gordon Johndroe, a qualifié la promesse de la Corée du Nord « d'étape majeure vers l'objectif de la dénucléarisation vérifiable de la péninsule coréenne ».",
+          "asr": "le porte parole de bush gordon johnro a qualifié la promesse de la corée du nord d étape majeure vers l objectif de la dénuclearisation vérifiable de la péninsule coréenne",
+          "ttft_ms": 24.4,
+          "total_ms": 2095.4,
+          "asr_ms": 393.6,
+          "audio_seconds": 10.4
+        },
+        {
+          "input": "Les blogs sont un outil qui stimule la collaboration et encourage les élèves à prolonger leur apprentissage bien au-delà de la journée scolaire traditionnelle.",
+          "asr": "les blogs sont un outil qui stimule la collaboration et encourage les élèves à prolonger leur apprentissage bien au delà de la journée scolaire traditionnelle",
+          "ttft_ms": 21.6,
+          "total_ms": 1775.0,
+          "asr_ms": 279.0,
+          "audio_seconds": 8.72
+        },
+        {
+          "input": "Un couple peut très bien estimer qu'il n'est pas dans leur intérêt, ni dans celui de l'enfant, de s'occuper de l'éducation d'un bébé.",
+          "asr": "un couple peut très bien estimer qu il n est pas dans leur intérêt ni dans celui de l enfant de s occuper de l éducation d un bébé",
+          "ttft_ms": 21.9,
+          "total_ms": 1517.5,
+          "asr_ms": 289.5,
+          "audio_seconds": 7.36
+        },
+        {
+          "input": "Les mutations peuvent avoir de nombreux effets différents selon le type de mutation, l'importance de la partie du matériel génétique affectée et si les cellules affectées sont des cellules germinales.",
+          "asr": "les mutations peuvent avoir de nombreux effets différents selon le type de mutation l importance de la partie du matériel génétique affectée et si les cellules affectées sont des cellules germinales",
+          "ttft_ms": 21.9,
+          "total_ms": 2453.6,
+          "asr_ms": 345.5,
+          "audio_seconds": 12.08
+        },
+        {
+          "input": "Le Machu Picchu est composé de trois structures principales, à savoir l'Intihuatana, le temple du soleil et la salle des trois fenêtres.",
+          "asr": "le machu picchu est composé de trois structures principales à savoir l intown watana le temple du soleil et la salle des trois fenêtres",
+          "ttft_ms": 22.2,
+          "total_ms": 2615.6,
+          "asr_ms": 285.9,
+          "audio_seconds": 12.88
+        },
+        {
+          "input": "Les opinions d'Aristote sur toutes les questions scientifiques, y compris la psychologie, ont été acceptées.",
+          "asr": "les opinions d aristote sur toutes les questions scientifiques y compris la psychologie ont été acceptées",
+          "ttft_ms": 20.9,
+          "total_ms": 1550.8,
+          "asr_ms": 204.8,
+          "audio_seconds": 7.52
+        },
+        {
+          "input": "La ville romantique et fascinante de Sintra, située au nord, est facilement accessible et a été rendue célèbre auprès des étrangers par le récit éclatant de sa splendeur qu'en a fait Lord Byron.",
+          "asr": "la ville romantique et fascinante de cindra située au nord est facilement accessible et a été rendue célèbre auprès des étrangers par le récit éclatant de sa splendeur qu en a fait lord byron",
+          "ttft_ms": 25.6,
+          "total_ms": 2903.5,
+          "asr_ms": 429.0,
+          "audio_seconds": 14.4
+        },
+        {
+          "input": "La science montre désormais que cette économie massivement basée sur le carbone a délogé la biosphère de son état de stabilité qui a soutenu l'évolution humaine pendant deux millions d'années.",
+          "asr": "la science montre désormais que cette économie massivement basée sur le carbone a délogé la biosphère de son état de stabilité qui a soutenu l évolution humaine pendant deux millions d années",
+          "ttft_ms": 22.9,
+          "total_ms": 2752.4,
+          "asr_ms": 382.9,
+          "audio_seconds": 13.68
+        },
+        {
+          "input": "Des animaux rares tels que l'ours brun d'Europe, le loup, l'aigle, le hibou, le lynx, le chat sauvage et le grand tétras peuvent y être aperçus, ainsi que bien d'autres espèces communes.",
+          "asr": "tes animaux rares tels que l ours brun d europe le loup l aigle le ibou le lynx le chat sauvage et le grand étra peut y être aperçu ainsi que bien d autres espèces communes",
+          "ttft_ms": 25.7,
+          "total_ms": 2399.3,
+          "asr_ms": 450.3,
+          "audio_seconds": 11.92
+        },
+        {
+          "input": "Selon l'ONG Mangola, Médecins Sans Frontières et l'Organisation mondiale de la santé, il s'agit de la pire épidémie enregistrée dans le pays.",
+          "asr": "selon louang jé mangola médecin sans frontières et l organisation mondiale de la santé il s agit de la pire épidémie enregistrée dans le pays",
+          "ttft_ms": 22.4,
+          "total_ms": 1517.2,
+          "asr_ms": 325.0,
+          "audio_seconds": 7.44
+        },
+        {
+          "input": "Aujourd’hui, Tombouctou est une ville pauvre, bien que sa réputation en fasse une attraction touristique, et elle dispose d’un aéroport.",
+          "asr": "aujourd hui tombouctou est une ville pauvre bien que sa réputation en fasse une attraction touristique et elle dispose d un aéroport",
+          "ttft_ms": 22.2,
+          "total_ms": 2210.4,
+          "asr_ms": 284.6,
+          "audio_seconds": 10.96
+        },
+        {
+          "input": "Les croisières à Saint-Pétersbourg incluent du temps passé dans la ville. Les passagers des croisières sont exemptés de l'obligation de visa (voir les conditions).",
+          "asr": "les croisières à saint petersbourg incluent du temps passé dans la ville les passagers des croisières sont exemptés de l obligation de visa voir les conditions",
+          "ttft_ms": 21.2,
+          "total_ms": 2572.8,
+          "asr_ms": 314.6,
+          "audio_seconds": 12.8
+        },
+        {
+          "input": "Pour admirer les plus beaux panoramas de Hong Kong, quittez l’île et rejoignez le front de mer de Kowloon situé en face.",
+          "asr": "pour admirer les plus beaux panoramas de hong kong quittez l île et rejoignez le front de mer de colonne situé en face",
+          "ttft_ms": 21.1,
+          "total_ms": 1358.6,
+          "asr_ms": 266.9,
+          "audio_seconds": 6.64
+        },
+        {
+          "input": "L'élevage de rennes est un moyen de subsistance important chez les Samis et la culture qui entoure ce commerce revêt une grande importance pour beaucoup d'autres professions.",
+          "asr": "l élevage de rennes est un moyen de subsistance important chez les samis et la culture qui entoure ce commerce revêt une grande importance pour beaucoup d autres professions",
+          "ttft_ms": 21.8,
+          "total_ms": 2252.2,
+          "asr_ms": 290.0,
+          "audio_seconds": 11.2
+        },
+        {
+          "input": "Ils voient très bien dans l'obscurité grâce à leur vision nocturne, et se déplacent aussi très furtivement. Les ocelots traquent leurs proies en se fondant dans leur environnement avant de se jeter sur elles.",
+          "asr": "ils voient très bien dans l obscurité grâce à leur vision nocturne et se déplacent aussi très furtivement les ossologues traquent leurs proies en se fondant dans leur environnement avant de se jeter sur elles",
+          "ttft_ms": 24.6,
+          "total_ms": 2479.0,
+          "asr_ms": 424.5,
+          "audio_seconds": 12.4
+        },
+        {
+          "input": "Les voies navigables intérieures peuvent être un excellent thème pour des vacances.",
+          "asr": "les voies navigables intérieures peuvent être un excellent thème pour des vacances",
+          "ttft_ms": 21.9,
+          "total_ms": 1155.9,
+          "asr_ms": 151.4,
+          "audio_seconds": 5.6
+        },
+        {
+          "input": "Les images infrarouges révèlent, au vu des variations de température le jour et la nuit, qu’il s’agit sans doute de grottes.",
+          "asr": "les images infrarouges révèlent au vu des variations de température le jour et la nuit qu il s agit sans doute de grottes",
+          "ttft_ms": 21.4,
+          "total_ms": 1572.1,
+          "asr_ms": 294.4,
+          "audio_seconds": 7.76
+        },
+        {
+          "input": "Les plages de Tamaki Drive se trouvent sur le port de Waitemata, dans la banlieue chic de Mission Bay et de Saint Heliers dans le centre d’Auckland.",
+          "asr": "les plages de tamaki drive se trouvent sur le port de waitamaza dans la banlieue chic de mission bay et de saint helier dans le centre d auckland",
+          "ttft_ms": 21.9,
+          "total_ms": 1746.0,
+          "asr_ms": 292.0,
+          "audio_seconds": 8.64
+        },
+        {
+          "input": "L’harmonie au lieu de travail est cruciale, car elle met l’accent sur l’effort collectif plutôt que de faire l’éloge des réalisations individuelles.",
+          "asr": "l harmonie au lieu de travail est cruciale car elle met l accent sur l effort collectif plutôt que de faire l éloge des réalisations individuelles",
+          "ttft_ms": 23.8,
+          "total_ms": 1599.9,
+          "asr_ms": 295.6,
+          "audio_seconds": 7.92
+        }
+      ]
+    }
+  },
+  "warmup_tts": {
+    "ttft_ms": 28.5,
+    "total_ms": 273.3,
+    "error": null
+  }
+}

@@ -40,7 +40,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 已用开源数据建立 ASR / MT / TTS 评测基线，评测集和结果见
   [docs/evaluation.md](docs/evaluation.md)
 - 本轮 A/B：ASR 1.7B 宏平均主指标 0.0638 → 0.0446；MT 7B chrF 45.83 → 47.49；
-  TTS 1.7B ASR 回听宏平均 0.0557 → 0.0456
+  TTS 1.7B ASR 回听宏平均 0.0484 → 0.0386（50 句/语言）
 
 ## 文档
 
