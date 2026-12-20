@@ -1,0 +1,120 @@
+{
+  "name": "hy-mt2-1.8b-vs-7b-q4-flores",
+  "comet_model": "Unbabel/wmt22-comet-da",
+  "baseline": "docs/benchmarks/eval-mt-hy-mt2-1.8b-flores.json",
+  "candidate": "docs/benchmarks/eval-mt-hy-mt2-7b-q4-flores.json",
+  "directions": {
+    "en>zh": {
+      "n": 100,
+      "baseline": 0.8878,
+      "candidate": 0.894,
+      "delta": 0.0062,
+      "wins": 58,
+      "losses": 39
+    },
+    "zh>en": {
+      "n": 100,
+      "baseline": 0.8654,
+      "candidate": 0.8691,
+      "delta": 0.0037,
+      "wins": 56,
+      "losses": 40
+    },
+    "en>ja": {
+      "n": 100,
+      "baseline": 0.9095,
+      "candidate": 0.9214,
+      "delta": 0.0119,
+      "wins": 66,
+      "losses": 34
+    },
+    "ja>en": {
+      "n": 100,
+      "baseline": 0.8666,
+      "candidate": 0.8771,
+      "delta": 0.0105,
+      "wins": 70,
+      "losses": 27
+    },
+    "en>fr": {
+      "n": 100,
+      "baseline": 0.8784,
+      "candidate": 0.8857,
+      "delta": 0.0073,
+      "wins": 55,
+      "losses": 41
+    },
+    "fr>en": {
+      "n": 100,
+      "baseline": 0.8861,
+      "candidate": 0.8928,
+      "delta": 0.0067,
+      "wins": 62,
+      "losses": 29
+    },
+    "zh>fr": {
+      "n": 100,
+      "baseline": 0.8345,
+      "candidate": 0.8472,
+      "delta": 0.0127,
+      "wins": 62,
+      "losses": 37
+    },
+    "fr>zh": {
+      "n": 100,
+      "baseline": 0.871,
+      "candidate": 0.881,
+      "delta": 0.01,
+      "wins": 56,
+      "losses": 42
+    },
+    "zh>ja": {
+      "n": 100,
+      "baseline": 0.9028,
+      "candidate": 0.9105,
+      "delta": 0.0077,
+      "wins": 70,
+      "losses": 27
+    },
+    "ja>zh": {
+      "n": 100,
+      "baseline": 0.8762,
+      "candidate": 0.8885,
+      "delta": 0.0123,
+      "wins": 65,
+      "losses": 35
+    },
+    "fr>ja": {
+      "n": 100,
+      "baseline": 0.8943,
+      "candidate": 0.9037,
+      "delta": 0.0093,
+      "wins": 63,
+      "losses": 36
+    },
+    "ja>fr": {
+      "n": 100,
+      "baseline": 0.8291,
+      "candidate": 0.8475,
+      "delta": 0.0183,
+      "wins": 69,
+      "losses": 31
+    }
+  },
+  "macro": {
+    "baseline": 0.8751,
+    "candidate": 0.8849,
+    "delta": 0.0097
+  },
+  "sentence_paired": {
+    "n": 1200,
+    "mean_delta": 0.0097,
+    "ci95": [
+      0.0079,
+      0.0115
+    ],
+    "wins": 752,
+    "losses": 418,
+    "ties": 30
+  }
+}

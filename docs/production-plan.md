@@ -41,14 +41,15 @@ ASR 流式、按需回退加载等）仍保留在本文件中作为后续路线�
   （zh/ja/fr 改善，en 略升；句级配对 bootstrap 95% CI 跨 0，仍需人工听感复核）。
 - **MT**：切换到 Hy-MT2-7B Q4_K_M（官方 GGUF，通过 Ollama 常驻）。FLORES-200
   12 方向宏平均 chrF 45.83 → 47.49、BLEU 29.91 → 32.37；1,200 句配对 chrF
-  平均 +1.72（bootstrap 95% CI 1.24–2.21），10/12 方向提升。1.8B 保留为可切换
+  平均 +1.72（bootstrap 95% CI 1.24–2.21），10/12 方向提升；COMET 12/12 方向
+  提升，宏平均 0.8751 → 0.8849（配对 CI 0.0079–0.0115）。1.8B 保留为可切换
   后端；术语表和上下文提示仍默认关闭。
 - **观测与远程**：Prometheus 指标、`/api/ready`、应用访问令牌登录和 Caddy TLS
   部署已实现并通过本地远程链路验证。
 - **资源**：三个服务进程显存合计约 16,142 MiB（Ollama 7B + audio.cpp +
   网关），低于 20 GiB 目标；端到端首音 P50 865.2 ms、P90 923.8 ms。
-- **仍未完成**：多用户并发调度、audio.cpp ASR 流式、按需回退加载、COMET/人工
-  听感评测、真实远程网络和更大规模人工 TTS 评测。
+- **仍未完成**：多用户并发调度、audio.cpp ASR 流式、按需回退加载、人工听感评测、
+  真实远程网络和更大规模人工 TTS 评测。
 
 ## 1. 目标与边界
 
@@ -130,7 +131,7 @@ MT 约 0.24 s + audio.cpp TTS 首块约 0.03 s ≈ 0.96 s；这是单次样例�
 
 ### 2.3 当前缺口
 
-- 开源评测已建立，但还没有内部领域数据和 COMET / 人工听感评测；
+- 开源评测和 COMET 已建立，但还没有内部领域数据和人工听感评测；
 - 跨句上下文和术语表已实现但默认关闭，尚未用对话域数据完成 A/B；
 - 长句仍按 VAD/长度切分，语义边界还没有利用 ASR 标点或稳定前缀；
 - ASR / MT 仍是整段处理，不是增量；
@@ -157,7 +158,7 @@ WER 不高于基线；P95 首音不超过目标；显存不超预算；任何一
 本轮已用 [eval_asr.py](../scripts/eval_asr.py)、[eval_mt.py](../scripts/eval_mt.py)
 和 [eval_tts.py](../scripts/eval_tts.py) 建立公开集基线，结果见
 [evaluation.md](evaluation.md)。[benchmark_pipeline.py](../scripts/benchmark_pipeline.py)
-仍是独立的延迟基准；COMET、人工 MOS/CMOS、更多音色和真实设备听感还需要后续补。
+仍是独立的延迟基准；人工 MOS/CMOS、更多音色和真实设备听感还需要后续补。
 
 ### 3.2 ASR
 
@@ -390,6 +391,10 @@ audio.cpp 异常时的回退。它贡献了数 GB 显存，却不在正常路径
 验收：质量不下降、首音不明显回退；正常路径显存下降；断句可配置。
 
 ### Phase 2：模型 A/B
+
+2026-12-21 状态：ASR 0.6B/1.7B、TTS 0.6B/1.7B（50 句/语言）、MT 1.8B/7B Q4
+的 A/B 均已完成，结果见 [evaluation.md](evaluation.md)；下面保留原始清单作为
+验收记录。
 
 - Qwen3-ASR-0.6B vs 1.7B（质量/延迟/显存）；
 - Qwen3-TTS-0.6B vs 1.7B（音质、回听 WER、首音）；

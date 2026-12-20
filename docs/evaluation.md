@@ -122,6 +122,34 @@ sacreBLEU chrF / BLEU；en/fr 使用 `13a` tokenizer，zh 使用 `zh`，ja 使�
 切换到 Hy-MT2-7B Q4（Ollama），1.8B 可通过 `SIMUL_MT_BACKEND=transformers`
 切回。原始结果：[eval-mt-hy-mt2-7b-q4-flores.json](benchmarks/eval-mt-hy-mt2-7b-q4-flores.json)。
 
+### 3.2 COMET 语义指标
+
+补充用参考译文驱动的 **COMET**（`Unbabel/wmt22-comet-da`）对同一批 1,200 句
+逐句配对评分。每个方向 100 句，两个模型使用相同的 source/reference 和 seed。
+
+| 指标 | 1.8B | 7B Q4 | 变化 |
+|---|---:|---:|---:|
+| 方向宏平均 COMET | 0.8751 | 0.8849 | +0.0097 |
+| 逐句配对均值 | — | — | +0.0097 |
+| 配对 bootstrap 95% CI | — | — | [0.0079, 0.0115] |
+| 逐句胜/负/平 | — | — | 752 / 418 / 30 |
+
+12 个方向全部提升（最小 +0.0037，最大 +0.0183），包括 chrF 略降的 en→zh
+（+0.0062）和 fr→zh（+0.0100）。这与 chrF 的部分方向差异互补，说明 7B 的
+语义质量整体更好，而不是单纯换词。结果：
+[eval-comet-hy-mt2-1.8b-vs-7b-q4-flores.json](benchmarks/eval-comet-hy-mt2-1.8b-vs-7b-q4-flores.json)。
+
+COMET 环境与 chrF/BLEU 的 `.venv` 依赖有冲突，因此用独立环境：
+
+```bash
+./scripts/install_comet_env.sh
+.venv-comet/bin/python scripts/eval_comet.py \
+  --baseline docs/benchmarks/eval-mt-hy-mt2-1.8b-flores.json \
+  --candidate docs/benchmarks/eval-mt-hy-mt2-7b-q4-flores.json \
+  --model Unbabel/wmt22-comet-da \
+  --name hy-mt2-1.8b-vs-7b-q4-flores
+```
+
 术语表和跨句背景提示能力已实现并验证；默认仍关闭，因为 FLORES 是独立句子，
 不能证明真实会话中上下文一定获益。后续需要用对话/会议语料做 context A/B 后再
 开启。
@@ -173,12 +201,14 @@ TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.2
 
 - FLEURS validation 只有 50 句/语言；方言/口音和噪声子集尚未系统覆盖；
 - ASR 评测用真实语言提示，不是自动语种识别；生产会有自动识别误差；
-- FLORES-200 是独立句子，无法评估跨句上下文；本轮没有 COMET；
+- FLORES-200 是独立句子，无法评估跨句上下文；已补 COMET，但仍没有内部领域数据
+  和人工评测；
 - TTS 有 50 句/语言，且用 ASR 回听代替人工听感；1.7B 的宏平均改善在句级配对
   bootstrap 下置信区间跨 0，en 略升，需要人工 MOS 和更大样本复核；
 - 部分评测与生产服务共享 GPU，延迟数字是共享环境下的近似值；模型精度不受影响；
 - 远程网络、并发多用户和真实 24 GB 服务器上的性能尚未实测；
-- MT 7B 用 Q4_K_M，目标为中文的两个方向略有回退，且仍未使用 COMET / 人工评测。
+- MT 7B 用 Q4_K_M，chrF 在目标为中文的两个方向略有回退；COMET 12 方向均提升，
+  但仍没有人工评测。
 
 ## 7. 复现
 

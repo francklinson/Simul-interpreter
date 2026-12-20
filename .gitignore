@@ -1,5 +1,6 @@
 .venv/
 .venv-mt/
+.venv-comet/
 models/
 tests_output/
 logs/
