@@ -10,8 +10,8 @@ JSON 都在仓库中；数据集本体在 `data/eval/`，不提交 Git。
 
 - ASR：**Qwen3-ASR-1.7B**（0.6B 保留为基线/候选）；
 - TTS 主路径：**audio.cpp Qwen3-TTS-1.7B**；Python Qwen3-TTS-0.6B 作为回退；
-- MT：**Hy-MT2-1.8B** 保持；新增上下文/术语能力，但默认关闭，配置与风险见
-  [deployment.md](deployment.md)。
+- MT：**Hy-MT2-7B Q4_K_M（Ollama）**；Hy-MT2-1.8B 保留为可切换的回退后端。
+  上下文/术语能力可用但默认关闭，配置与风险见 [deployment.md](deployment.md)。
 
 ## 1. 数据与口径
 
@@ -60,7 +60,7 @@ PyTorch 峰值 allocated。
 [0.6B](benchmarks/eval-asr-qwen3-asr-0.6b.json)、
 [1.7B](benchmarks/eval-asr-qwen3-asr-1.7b.json)。
 
-## 3. MT 基线
+## 3. MT 基线与 7B A/B
 
 设置：FLORES-200 test，12 个方向，每方向 100 句，seed 20261221；请求
 `http://127.0.0.1:8002/translate`，温度和采样策略保持生产配置。指标为
@@ -85,10 +85,46 @@ sacreBLEU chrF / BLEU；en/fr 使用 `13a` tokenizer，zh 使用 `zh`，ja 使�
 
 原始结果：[eval-mt-hy-mt2-1.8b-flores.json](benchmarks/eval-mt-hy-mt2-1.8b-flores.json)。
 
-本轮没有更换 MT 权重。已实现并验证的是 Hy-MT2 的术语表和跨句背景提示能力；
-默认关闭，因为 FLORES 是独立句子，不能证明真实会话中上下文一定获益。后续需要
-用对话/会议语料做 context A/B 后再开启。更大参数或 GGUF 量化 MT 仍属于后续
-路线，未在本轮切换。
+### 3.1 Hy-MT2-7B Q4_K_M A/B
+
+使用官方 `tencent/Hy-MT2-7B-GGUF` 的 Q4_K_M（Apache-2.0）通过 Ollama 运行，
+同一 prompt、同一随机种子、同样 12×100 句 FLORES-200 test。7B 必须使用它自己的
+`<|startoftext|>/<|extra_0|>` 模板，不能套用 1.8B 的 `<｜hy_...｜>` 模板；模板错误
+会导致严重漏译和控制 token 泄漏。`scripts/install_ollama_mt.sh` 固定了正确模板。
+
+| 方向 | 1.8B chrF | 7B chrF | 变化 | 1.8B P50 | 7B P50 |
+|---|---:|---:|---:|---:|---:|
+| en→zh | 38.61 | 38.27 | -0.34 | 239.5 ms | 256.9 ms |
+| zh→en | 54.97 | 57.22 | +2.25 | 293.5 ms | 286.1 ms |
+| en→ja | 40.33 | 41.29 | +0.96 | 451.1 ms | 478.1 ms |
+| ja→en | 53.03 | 56.34 | +3.31 | 290.1 ms | 282.0 ms |
+| en→fr | 66.74 | 68.71 | +1.97 | 458.3 ms | 399.9 ms |
+| fr→en | 64.11 | 66.28 | +2.17 | 298.9 ms | 285.8 ms |
+| zh→fr | 52.61 | 54.56 | +1.95 | 465.8 ms | 404.7 ms |
+| fr→zh | 32.59 | 32.00 | -0.59 | 262.0 ms | 273.4 ms |
+| zh→ja | 32.75 | 34.85 | +2.10 | 444.0 ms | 478.9 ms |
+| ja→zh | 28.42 | 30.81 | +2.39 | 242.7 ms | 264.5 ms |
+| fr→ja | 35.81 | 37.09 | +1.28 | 480.7 ms | 494.2 ms |
+| ja→fr | 49.97 | 52.49 | +2.52 | 475.7 ms | 420.0 ms |
+| **宏平均 chrF** | **45.83** | **47.49** | **+1.66** | — | — |
+
+补充统计：
+
+- 12 个方向中 10 个 chrF 提升；en→zh 和 fr→zh 小幅下降。
+- 1,200 句的句级配对 chrF 平均提升 +1.72，配对 bootstrap 95% CI
+  [1.24, 2.21]；句级胜/负/平 690 / 473 / 37。
+- 宏平均 BLEU（各方向算术平均）29.91 → 32.37。
+- 两个配置 errors 都是 0。
+- 7B 的 12 个方向 P50 在 256.9–494.2 ms，1.8B 为 239.5–480.7 ms；端到端首音
+  的实测代价见 [performance.md](performance.md)（P50 842.5 → 865.2 ms）。
+
+结论：7B Q4 在本轮开源 MT 集上显著优于 1.8B，延迟仍满足 1–2 秒预算；生产 MT
+切换到 Hy-MT2-7B Q4（Ollama），1.8B 可通过 `SIMUL_MT_BACKEND=transformers`
+切回。原始结果：[eval-mt-hy-mt2-7b-q4-flores.json](benchmarks/eval-mt-hy-mt2-7b-q4-flores.json)。
+
+术语表和跨句背景提示能力已实现并验证；默认仍关闭，因为 FLORES 是独立句子，
+不能证明真实会话中上下文一定获益。后续需要用对话/会议语料做 context A/B 后再
+开启。
 
 ## 4. TTS A/B
 
@@ -125,6 +161,10 @@ TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.2
 [performance.md](performance.md) 的“质量档复测”一节。原始结果：
 [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)。
 
+再加入 MT 7B 后，当前生产配置的首音中位数 865.2 ms、P90 923.8 ms；MT 中位数
+从 137.7 ms 增到 150.8 ms，但 P90 和显存仍在预算内。原始结果：
+[audiocpp-stream-1.7b-mt7b.json](benchmarks/audiocpp-stream-1.7b-mt7b.json)。
+
 远程服务器会增加网络 RTT；当前未接入真实外部网络，因此远程端到端延迟需在部署
 后按 [deployment.md](deployment.md) 再测一次，预算按用户选择的 1–2 秒执行。
 
@@ -136,7 +176,8 @@ TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.2
 - TTS 只有 20 句/语言，且用 ASR 回听代替人工听感；zh/fr 的小幅回退需要更大
   样本复核；
 - 部分评测与生产服务共享 GPU，延迟数字是共享环境下的近似值；模型精度不受影响；
-- 远程网络、并发多用户和真实 24 GB 服务器上的性能尚未实测。
+- 远程网络、并发多用户和真实 24 GB 服务器上的性能尚未实测；
+- MT 7B 用 Q4_K_M，目标为中文的两个方向略有回退，且仍未使用 COMET / 人工评测。
 
 ## 7. 复现
 
@@ -157,8 +198,20 @@ HF_ENDPOINT=https://hf-mirror.com \
   --limit 50 --seed 20261221
 
 # MT
-.venv/bin/python scripts/eval_mt.py \
+# 1.8B 基线：需要临时启动一个 transformers 后端；下面以 8004 为例
+SIMUL_MT_BACKEND=transformers SIMUL_MT_PORT=8004 \
+  .venv-mt/bin/python -m app.mt_server &
+.venv/bin/python scripts/eval_mt.py --url http://127.0.0.1:8004 \
   --name hy-mt2-1.8b-flores --limit 100 --seed 20261221
+
+# 7B：导入官方 GGUF，并临时启动一个 8003 的 wrapper
+python3 scripts/download_models.py mt_quality
+./scripts/install_ollama_mt.sh
+SIMUL_MT_BACKEND=ollama SIMUL_MT_PORT=8003 \
+  .venv-mt/bin/python -m app.mt_server &
+.venv/bin/python scripts/eval_mt.py \
+  --url http://127.0.0.1:8003 \
+  --name hy-mt2-7b-q4-flores --limit 100 --seed 20261221
 
 # TTS：需要先启动对应 audio.cpp 服务，并传入其模型 id
 .venv/bin/python scripts/eval_tts.py \

@@ -20,6 +20,17 @@ MODELS = {
         ),
     ],
     "mt": [("Tencent-Hunyuan/Hy-MT2-1.8B", "Hy-MT2-1.8B")],
+    "mt_quality": [
+        ("Tencent-Hunyuan/Hy-MT2-7B-GGUF", "Hy-MT2-7B-GGUF"),
+    ],
+}
+
+FILE_PATTERNS = {
+    "Hy-MT2-7B-GGUF": [
+        "Hy-MT2-7B-Q4_K_M.gguf",
+        "README_CN.md",
+        "LICENSE.txt",
+    ],
 }
 
 
@@ -33,7 +44,11 @@ def main() -> None:
             dest = ROOT / "models" / folder
             dest.mkdir(parents=True, exist_ok=True)
             print(f"[download] {repo} -> {dest}", flush=True)
-            snapshot_download(repo, local_dir=str(dest))
+            patterns = FILE_PATTERNS.get(folder)
+            if patterns:
+                snapshot_download(repo, local_dir=str(dest), allow_file_pattern=patterns)
+            else:
+                snapshot_download(repo, local_dir=str(dest))
             print(f"[done] {repo}", flush=True)
 
 

@@ -11,6 +11,9 @@ Environment=HF_HUB_OFFLINE=1
 Environment=TRANSFORMERS_VERBOSITY=error
 Environment=SIMUL_MT_HOST=127.0.0.1
 Environment=SIMUL_MT_PORT=8002
+Environment=SIMUL_MT_BACKEND=ollama
+Environment=SIMUL_MT_OLLAMA_URL=http://127.0.0.1:11434
+Environment=SIMUL_MT_OLLAMA_MODEL=simul-hy-mt2-7b-q4
 ExecStart=%h/Audio/simul-interpreter/.venv-mt/bin/python -m app.mt_server
 Restart=on-failure
 RestartSec=4

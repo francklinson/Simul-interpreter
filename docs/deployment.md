@@ -12,7 +12,8 @@ Caddy（公网 TLS；应用内访问令牌）
         ▼
 网关 127.0.0.1:8765
   ├── Qwen3-ASR / Python TTS 回退（网关进程内）
-  ├── Hy-MT2 127.0.0.1:8002
+  ├── Hy-MT2 7B 适配器 127.0.0.1:8002
+  │      └── Ollama 127.0.0.1:11434（常驻 Hy-MT2-7B Q4_K_M）
   └── audio.cpp Qwen3-TTS 127.0.0.1:8093
 ```
 
@@ -23,13 +24,18 @@ Caddy（公网 TLS；应用内访问令牌）
 
 - Linux + 可用的 NVIDIA 驱动和 CUDA（当前验证环境：RTX 3090 24 GB、CUDA 12.8）；
 - Python 3.12、GCC 13、CMake 4.x、Ninja；构建 audio.cpp 时需要这些工具；
+- **Ollama**（系统服务，端口 11434），用于常驻 Hy-MT2-7B Q4_K_M；
 - 如果要访问公网：一个解析到服务器的域名，以及开放的 80/443 端口；
 - 如果要只用内网/私有网络：使用 `tls internal` 的 Caddy 配置，或者用 VPN/SSH 隧道。
 - 浏览器端需要 **HTTPS 或 localhost** 才能使用麦克风（`getUserMedia` 的安全上下文
   要求），因此远程部署不要直接暴露明文 HTTP 页面。
 
-不要在公网上直接暴露 `8765 / 8002 / 8093`。下面的 Caddy 只代理网关的 8765，
+不要在公网上直接暴露 `8765 / 8002 / 8093 / 11434`。下面的 Caddy 只代理网关的 8765，
 模型服务继续只监听回环地址。
+
+Ollama 可按官方安装方式安装（见 <https://ollama.com/download>）；部署前确认
+`systemctl is-active ollama` 为 `active`。`install_ollama_mt.sh` 只负责把已下载的
+官方 GGUF 导入现有 Ollama，不安装或启动 Ollama 本身。
 
 ## 2. 在服务器上安装服务
 
@@ -48,6 +54,8 @@ GPU。
 cd ~/Audio/simul-interpreter
 python3 scripts/download_models.py all
 ./scripts/install_envs.sh
+# 需要先安装并启动 Ollama；随后把官方 7B GGUF 导入 Ollama：
+./scripts/install_ollama_mt.sh
 # audio.cpp 的构建命令见 README；构建产物应在
 # ~/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server
 ./scripts/install_services.sh
@@ -67,11 +75,16 @@ sudo loginctl enable-linger "$USER"
 systemctl --user is-active \
   simul-interpreter.service simul-interpreter-mt.service \
   simul-interpreter-audiocpp.service
+systemctl is-active ollama
+ollama ps
 curl http://127.0.0.1:8765/api/ready
 ```
 
 `/api/ready` 返回 200 且 `ready=true` 才表示真实会话可以开始；如果 `degraded=true`，
 说明 audio.cpp 不可用，系统正在使用 Python TTS 回退，可以工作但延迟会更高。
+如果 `ready=false` 且 `mt` 不可用，检查 `ollama ps` 和
+`journalctl --user -u simul-interpreter-mt.service`；常见原因是 Ollama 服务未运行
+或没有导入 `simul-hy-mt2-7b-q4`。
 
 ## 3. Caddy：HTTPS 与 WebSocket
 
@@ -227,6 +240,9 @@ WebSocket 基准。
 | `SIMUL_VAD_PROFILE` | `fast`/`balanced`/`accurate` | 400/550/700 ms 静音确认；最大分段 5.5/5.5/8 s |
 | `SIMUL_MT_CONTEXT_TURNS` | 整数 | 0 关闭；2 表示把最近两段原文/译文作为背景 |
 | `SIMUL_MT_GLOSSARY_FILE` | JSON 路径 | 术语表，格式见下 |
+| `SIMUL_MT_BACKEND` | `ollama`/`transformers` | 生产默认 `ollama`；`transformers` 可切回 1.8B Python 后端 |
+| `SIMUL_MT_OLLAMA_URL` | URL | Ollama 地址，默认 `http://127.0.0.1:11434` |
+| `SIMUL_MT_OLLAMA_MODEL` | model 名称 | 默认 `simul-hy-mt2-7b-q4` |
 | `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
 | `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证 |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
@@ -255,9 +271,14 @@ TTS 发音词典示例：
 这些配置可通过 systemd drop-in、`systemctl --user edit` 或服务单元的环境段设置。
 默认值保持当前行为；启用前应复测质量、延迟和显存。
 
+MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
+`simul-interpreter-mt.service`，会加载已下载的 Hy-MT2-1.8B；切换到 Ollama 时
+请确认 `ollama ps` 中模型为 `UNTIL Forever`，网关的 MT 健康状态应指向
+`simul-hy-mt2-7b-q4`。
+
 ## 7. 安全清单
 
-- [ ] 仅开放 80/443（或 VPN 端口）；8765/8002/8093 只在 `127.0.0.1` 监听。
+- [ ] 仅开放 80/443（或 VPN 端口）；8765/8002/8093/11434 只在 `127.0.0.1` 监听。
 - [ ] 设置强随机的 `SIMUL_ACCESS_TOKEN`；不要提交到 Git；定期轮换。
 - [ ] 支持时启用安全响应头、访问日志和 TLS 自动续期。
 - [ ] 限制服务器访问来源（防火墙/安全组/VPN）；不允许任意公网 IP 直连。
@@ -269,7 +290,7 @@ TTS 发音词典示例：
 
 - 单会话：网关的 `session_gate` 会拒绝第二个并发会话。多用户需要先完成 worker
   池、GPU 调度和队列设计，不能简单去掉锁。
-- 远程网络会增加 RTT；本机基准为 P50 0.83 秒，远程应以 1–2 秒预算验收。
+- 远程网络会增加 RTT；本机基准为 P50 0.87 秒，远程应以 1–2 秒预算验收。
 - 当前只有共享访问令牌，没有用户级账号、细粒度权限、审计和配额；适合小规模
   个人/团队。要做完整账号体系需要额外认证层。
 - 评测、模型 A/B 与质量改进的路线见 [production-plan.md](production-plan.md)。

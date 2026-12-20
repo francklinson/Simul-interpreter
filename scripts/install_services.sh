@@ -24,6 +24,13 @@ else
   systemctl --user disable simul-interpreter-audiocpp.service >/dev/null 2>&1 || true
   echo "未找到 $AUDIOCPP_BIN，跳过 audio.cpp 服务；网关将使用 Python TTS 回退路径。"
 fi
+
+if ! command -v ollama >/dev/null 2>&1; then
+  echo "警告：未找到 Ollama；MT 7B 后端不可用。请安装 Ollama 后执行 ./scripts/install_ollama_mt.sh。"
+elif ! ollama list 2>/dev/null | grep -q 'simul-hy-mt2-7b-q4'; then
+  echo "警告：Ollama 未导入 simul-hy-mt2-7b-q4；请先执行 ./scripts/install_ollama_mt.sh，否则 MT 不就绪。"
+fi
+
 systemctl --user enable simul-interpreter-mt.service
 systemctl --user enable simul-interpreter.service
 systemctl --user restart simul-interpreter-mt.service

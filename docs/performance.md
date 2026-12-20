@@ -3,8 +3,8 @@
 测试日期：2026-12-18（Asia/Shanghai）
 
 2026-12-21 更新：生产默认已切换为 **Qwen3-ASR-1.7B + audio.cpp
-Qwen3-TTS-1.7B 流式**（Python TTS 0.6B 仍作回退）。同一组用例的复测见下方
-“质量档复测”；实时性能仍为亚秒级。
+Qwen3-TTS-1.7B 流式 + Hy-MT2-7B Q4（Ollama）**（Python TTS 0.6B 仍作回退）。
+同一组用例的复测见下方；实时性能仍为亚秒级。
 
 ## 结论（0.6B 基线）
 
@@ -52,6 +52,30 @@ Qwen3-TTS-1.7B 流式**（Python TTS 0.6B 仍作回退）。同一组用例的�
 结论：模型质量档带来的首音代价约 10–15 ms，本机仍低于 1 秒；远程 1–2 秒预算
 主要留给网络 RTT 和客户端侧。显存仍低于 20 GiB，有桌面和突发空间。原始数据见
 [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)。
+
+## 最终生产配置：再切换 MT 7B（2026-12-21）
+
+在 ASR/TTS 1.7B 的基础上，把 MT 从 Hy-MT2-1.8B 换成官方 Hy-MT2-7B Q4_K_M
+（通过 Ollama 常驻）。同一组用例复测：
+
+| 指标 | 1.7B ASR/TTS + MT 1.8B | 1.7B ASR/TTS + MT 7B |
+|---|---:|---:|
+| 端到端首音 P50 | 842.5 ms | 865.2 ms |
+| 端到端首音 P90 | 937.7 ms | 923.8 ms |
+| 端到端首音范围 | 793.8–946.2 ms | 826.9–924.9 ms |
+| ASR 中位数 | 183.7 ms | 182.7 ms |
+| MT 中位数 | 137.7 ms | 150.8 ms |
+| TTS 完整合成中位数 | 706.4 ms | 719.1 ms |
+| 三服务显存合计（进程值） | 15,056 MiB | 16,142 MiB |
+
+分用例首音中位数（MT 7B）：`zh_human_to_en` 923.8 ms、`zh_tts_to_en`
+851.4 ms、`en_tts_to_zh` 829.6 ms、`fr_tts_to_zh` 865.2 ms、`ja_tts_to_en`
+889.9 ms。显存由 Ollama 常驻约 5.5 GiB、audio.cpp 约 4.1 GiB、网关约 6.3 GiB
+组成；`ollama ps` 显示 `UNTIL Forever`（`keep_alive=-1`）。原始数据：
+[audiocpp-stream-1.7b-mt7b.json](benchmarks/audiocpp-stream-1.7b-mt7b.json)。
+
+MT 7B A/B 的质量结果和配对显著性见 [evaluation.md](evaluation.md)；端到端 P50
+增加约 23 ms，仍在本机 1 秒内。
 
 ## 测试环境（0.6B 基线）
 
@@ -158,6 +182,8 @@ audio.cpp 服务报告的 `ttft_ms` 在预热后通常为 17–27 ms；刚重启
 - [baseline-python.json](benchmarks/baseline-python.json)
 - [audiocpp-stream.json](benchmarks/audiocpp-stream.json)
 - [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)（1.7B 质量档）
+- [audiocpp-stream-1.7b-mt7b.json](benchmarks/audiocpp-stream-1.7b-mt7b.json)
+  （最终生产配置，含 MT 7B）
 
 复测工具是 [scripts/benchmark_pipeline.py](../scripts/benchmark_pipeline.py)：
 

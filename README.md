@@ -7,7 +7,7 @@
 耳机麦克风
    │  浏览器采集 16 kHz 单声道 PCM
    ▼
-Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 1.8B  ──►  audio.cpp Qwen3-TTS 1.7B（流式）
+Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio.cpp Qwen3-TTS 1.7B（流式）
    │                                                      │
    └────────────── 双语字幕 / 网页 ───────────────────────┘
                                                           ▼
@@ -15,20 +15,21 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 1.8B  ──►  audio.
 ```
 
 当前 TTS 主路径使用 C++ 框架 **audio.cpp** 的流式 PCM；Python Qwen3-TTS 0.6B 保留为
-回退。模型权重下载完成后，推理不访问网络。三个服务都只监听 `127.0.0.1`。
+回退。模型权重下载完成后，推理不访问网络。所有模型服务都只监听 `127.0.0.1`。
 
 ## 当前状态
 
-- 已安装并启动三个用户级 systemd 服务：
+- 已安装并启动以下服务：
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
-  - `simul-interpreter-mt.service`：Hy-MT2 翻译，端口 `8002`
+  - `simul-interpreter-mt.service`：Hy-MT2 翻译 HTTP 适配器，后端为 Ollama，端口 `8002`
   - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 1.7B 流式服务，端口 `8093`
+  - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
 - 首页：<http://127.0.0.1:8765>
-- 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；三个服务在 GPU 上运行，常驻
-  显存合计约 15 GB
+- 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
+  三个进程合计约 16 GB 显存
 - 音频输出设备由浏览器选择，不影响系统其他程序
-- 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.84 秒**（P90 约
-  0.94 秒），详见 [docs/performance.md](docs/performance.md)
+- 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
+  0.92 秒），详见 [docs/performance.md](docs/performance.md)
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待
 - 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
@@ -38,6 +39,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 1.8B  ──►  audio.
   [docs/deployment.md](docs/deployment.md)
 - 已用开源数据建立 ASR / MT / TTS 评测基线，评测集和结果见
   [docs/evaluation.md](docs/evaluation.md)
+- 本轮 A/B：ASR 1.7B 宏平均主指标 0.0638 → 0.0446；MT 7B chrF 45.83 → 47.49；
+  TTS 1.7B ASR 回听宏平均 0.0557 → 0.0456
 
 ## 文档
 
@@ -86,7 +89,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 1.8B  ──►  audio.
 |---|---|
 | ASR | 界面开放 23 个常用源语言 + 自动识别；模型本身支持 30 种语言 |
 | 中文方言识别 | 22 种，包括粤语（香港口音）、粤语（广东口音）、四川话、吴语（含上海话）、闽南话、东北话、河南话、陕西话、天津话、山东话、云南话、浙江话、福建话、湖北话、湖南话、江西话、安徽话、河北话、山西话、甘肃话、贵州话、宁夏话 |
-| 翻译 | Hy-MT2 1.8B 支持 33 个语种互译及 5 种民汉/方言变体；界面按 ASR 可用语言做了交集 |
+| 翻译 | Hy-MT2 7B / 1.8B 支持 33 个语种互译及 5 种民汉/方言变体；界面按 ASR 可用语言做了交集 |
 | TTS | 中文、英文、日文、韩文、法文、德文、西班牙文、意大利文、葡萄牙文、俄文 |
 
 语音输出的中文音色中有北京口音（Dylan）和四川口音（Eric）可选，但**不是完整方言
@@ -103,10 +106,10 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 1.8B  ──►  audio.
 
 ## 延迟与质量
 
-当前默认使用 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-1.7B 流式**；同一组 5 个用例
-下，从最后一个语音采样到浏览器收到第一块译文音频的中位数约 **842.5 毫秒**，
-P90 约 937.7 毫秒。下面是 2026-12-18 的 0.6B 对照基线，保留用于说明流式 TTS 的
-收益：
+当前默认使用 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-1.7B 流式 +
+Hy-MT2-7B Q4**；同一组 5 个用例下，从最后一个语音采样到浏览器收到第一块译文音频
+的中位数约 **865.2 毫秒**，P90 约 923.8 毫秒。下面是 2026-12-18 的 0.6B 对照
+基线，保留用于说明流式 TTS 的收益：
 
 | 路径 | 中位数 | P90 |
 |---|---:|---:|
@@ -134,7 +137,7 @@ simul-interpreter/
 │   ├── auth.py            可选访问令牌、登录页和会话 cookie
 │   ├── session.py         单个音频会话：VAD → ASR → MT → TTS（支持流式 audio.cpp）
 │   ├── engine.py          Qwen3-ASR / Python Qwen3-TTS 封装（回退使用）
-│   ├── mt_server.py       Hy-MT2 独立翻译服务
+│   ├── mt_server.py       Hy-MT2 翻译服务（Ollama 7B 或 transformers 1.8B）
 │   ├── vad.py             Silero 流式 VAD 分段
 │   ├── metrics.py         Prometheus 指标
 │   ├── tts_text.py        TTS 文本清理和发音词典
@@ -158,6 +161,7 @@ simul-interpreter/
 │   ├── download_models.py 从 ModelScope 下载模型
 │   ├── install_envs.sh    重建两个虚拟环境
 │   ├── install_services.sh 安装并启动 systemd 用户服务
+│   ├── install_ollama_mt.sh 把 7B GGUF 导入 Ollama
 │   ├── stop_services.sh   停止并禁用服务
 │   ├── install_eval_env.sh 安装评测依赖
 │   ├── fetch_eval_data.py 下载 FLEURS / FLORES / OPUS
@@ -166,16 +170,19 @@ simul-interpreter/
 │   ├── eval_tts.py        TTS 首音与 ASR 回听评测
 │   ├── benchmark_pipeline.py  WebSocket 实时性能基准
 │   └── ws_client.py       不经过浏览器的音频文件测试客户端
-├── systemd/               三个 systemd 用户服务模板
+├── systemd/               用户级服务模板（Ollama 为系统级服务）
 └── README.md
 ```
 
-为什么有三个进程：
+为什么有多个进程：
 
-- Qwen3-ASR 和 Python Qwen3-TTS 需要 `transformers==4.57.x`，Hy-MT2 需要
-  `transformers>=5.6`，所以网关和 MT 分开。
+- Qwen3-ASR 和 Python Qwen3-TTS 需要 `transformers==4.57.x`，Hy-MT2 的
+  transformers 后端需要 `transformers>=5.6`，所以网关和 MT 分开；
+- MT 当前由 `simul-interpreter-mt.service` 作为 HTTP 适配器，后端是系统级
+  `ollama.service` 中的官方 Hy-MT2-7B Q4_K_M；可通过 `SIMUL_MT_BACKEND=transformers`
+  切回 1.8B Python 后端。Ollama 让 7B 量化模型以 4.6 GB 级 GGUF 常驻 24 GB GPU；
 - TTS 又拆出一个独立的 C++ audio.cpp 服务，通过 CUDA 直接流式生成 PCM；Python
-  Qwen3-TTS 保留为回退，因此三条链路不会互相阻塞，也不依赖 Python 的
+  Qwen3-TTS 0.6B 保留为回退，因此链路不会互相阻塞，也不依赖 Python 的
   音频生成速度。audio.cpp 使用同一组本地 Qwen3-TTS 权重，不需要 GGUF。
 
 外部目录 `~/Audio/audio.cpp` 是单独克隆的第三方仓库，不在本仓库的版本控制中；
@@ -191,6 +198,8 @@ systemctl --user status \
   simul-interpreter.service \
   simul-interpreter-mt.service \
   simul-interpreter-audiocpp.service
+systemctl status ollama
+ollama ps
 
 # 日志
 journalctl --user \
@@ -207,6 +216,7 @@ curl http://127.0.0.1:8093/health
 ./scripts/stop_services.sh
 
 # 重新安装/重启
+./scripts/install_ollama_mt.sh
 ./scripts/install_services.sh
 ```
 
@@ -216,6 +226,8 @@ Python Qwen3-TTS。audio.cpp 如果在一次会话中途退出，当前正在进
 
 服务是用户级的，登录后自动启动。如果要在未登录时也运行，可自行开启
 `loginctl enable-linger`。服务里设置了 `HF_HUB_OFFLINE=1`，运行期不会尝试联网。
+MT 7B 由系统级 `ollama.service` 承载；重装/换机器后先执行
+`./scripts/install_ollama_mt.sh` 导入 `simul-hy-mt2-7b-q4`，再启动服务。
 
 ## 观测、认证和远程访问
 
@@ -239,13 +251,15 @@ Caddy 在这里只负责 TLS 和反向代理，不负责访问控制；完整远
 cd ~/Audio/simul-interpreter
 ./scripts/install_envs.sh
 python3 scripts/download_models.py all
+./scripts/install_ollama_mt.sh
 ```
 
 `install_envs.sh` 会复用系统 Python 中已有的 CUDA PyTorch 和音频依赖（两个 venv
 都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。
 
 下载脚本现在包含 0.6B 和 1.7B 的质量档模型组：
-`asr_quality`、`tts_quality`；`all` 会一并下载。
+`asr_quality`、`tts_quality`、`mt_quality`；`all` 会一并下载。7B GGUF 需要通过
+Ollama 导入，首次执行 `install_ollama_mt.sh` 即可。
 
 ### audio.cpp（可选，低延迟 TTS）
 
@@ -273,16 +287,18 @@ cmake --build build/cuda-rel --target audiocpp_server -j"$(nproc)"
 `systemctl --user disable --now simul-interpreter-audiocpp.service`），网关会回退到
 Python Qwen3-TTS。
 
-模型约占用 16 GB 磁盘（`download_models.py all` 会同时下载 0.6B 与 1.7B）：
+模型约占用 21 GB 磁盘（`download_models.py all` 会同时下载 0.6B、1.7B 和 7B MT）：
 
 - `Qwen/Qwen3-ASR-0.6B`：约 1.8 GB
 - `Qwen/Qwen3-ASR-1.7B`：约 4.4 GB
 - `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`：约 2.4 GB（含内部的 speech tokenizer）
 - `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`：约 3.6 GB（含内部的 speech tokenizer）
 - `Tencent-Hunyuan/Hy-MT2-1.8B`：约 3.9 GB
+- `Tencent-Hunyuan/Hy-MT2-7B-GGUF`（Q4_K_M）：约 4.6 GB
 
 当前 systemd 单元通过 `SIMUL_ASR_MODEL` 使用 1.7B ASR；Python TTS 回退仍使用
-0.6B（`SIMUL_TTS_MODEL`）。audio.cpp 主路径的模型路径在
+0.6B（`SIMUL_TTS_MODEL`）；MT 单元使用 `SIMUL_MT_BACKEND=ollama` 指向 Ollama
+7B，设回 `transformers` 可切回 1.8B。audio.cpp 主路径的模型路径在
 `config/audiocpp-server.json` 里单独配置，不跟随 `SIMUL_TTS_MODEL`；该配置使用
 相对配置目录的路径，便于换机器部署。需要回到 0.6B 质量档时，改回对应模型目录
 即可。

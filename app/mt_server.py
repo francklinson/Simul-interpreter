@@ -10,12 +10,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+import httpx
 import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -29,6 +31,9 @@ log = logging.getLogger("simul.mt")
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "models" / "Hy-MT2-1.8B"
+MT_BACKEND = os.environ.get("SIMUL_MT_BACKEND", "transformers").strip().lower()
+OLLAMA_URL = os.environ.get("SIMUL_MT_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_MODEL = os.environ.get("SIMUL_MT_OLLAMA_MODEL", "simul-hy-mt2-7b-q4")
 
 
 class GlossaryTerm(BaseModel):
@@ -160,6 +165,15 @@ class Translator:
         self.ready = True
         log.info("Hy-MT2 ready in %.1fs", self.load_seconds)
 
+    def info(self) -> dict[str, Any]:
+        return {
+            "ready": self.ready,
+            "model": self.model_path.name,
+            "load_seconds": self.load_seconds,
+            "device": str(getattr(self._model, "device", "unknown")),
+            "backend": "transformers",
+        }
+
     online_model = os.environ.get("SIMUL_MT_SAMPLING", "1").lower() not in {
         "0", "false", "no", "off",
     }
@@ -214,7 +228,133 @@ class Translator:
         return self._clean_output(output), prompt
 
 
-translator = Translator()
+class OllamaTranslator:
+    """Talk to an already-running Ollama server using the official Hy-MT2 GGUF."""
+
+    def __init__(self) -> None:
+        self.model = OLLAMA_MODEL
+        self.base_url = OLLAMA_URL
+        self._client = httpx.Client(timeout=180.0)
+        self._lock = threading.Lock()
+        self.ready = False
+        self.load_seconds: float | None = None
+
+    def load(self) -> None:
+        started = time.perf_counter()
+        try:
+            response = self._client.get(f"{self.base_url}/api/tags")
+            response.raise_for_status()
+            models = response.json().get("models", [])
+            available = {
+                str(item.get("name") or "")
+                for item in models
+                if isinstance(item, dict)
+            }
+            if not any(
+                name == self.model or name.startswith(f"{self.model}:")
+                for name in available
+            ):
+                raise RuntimeError(
+                    f"Ollama model {self.model!r} not found; available: "
+                    f"{', '.join(sorted(available))[:500]}"
+                )
+            self.ready = True
+            self.load_seconds = time.perf_counter() - started
+            log.info(
+                "Ollama MT backend ready model=%s url=%s",
+                self.model,
+                self.base_url,
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.ready = False
+            log.error("Ollama MT backend unavailable: %s", exc)
+
+    def info(self) -> dict[str, Any]:
+        return {
+            "ready": self.ready,
+            "model": self.model,
+            "load_seconds": self.load_seconds,
+            "device": "ollama",
+            "backend": "ollama",
+            "url": self.base_url,
+        }
+
+    def translate(
+        self,
+        text: str,
+        source_code: str,
+        target_code: str,
+        *,
+        context: str = "",
+        glossary: list[GlossaryTerm] | None = None,
+    ) -> tuple[str, str]:
+        if not self.ready:
+            raise RuntimeError("Ollama translation backend is not ready")
+        if target_code not in LANGUAGES:
+            raise ValueError(f"Unsupported target language: {target_code}")
+        source_code = source_code or "auto"
+        prompt = Translator._prompt(
+            text,
+            source_code,
+            target_code,
+            context=context,
+            glossary=glossary,
+        )
+        options: dict[str, Any] = {"num_predict": 1024}
+        if Translator.online_model:
+            options.update(
+                temperature=0.7,
+                top_p=0.6,
+                top_k=20,
+                repeat_penalty=1.05,
+            )
+        else:
+            options.update(temperature=0.0, top_p=1.0, top_k=1, repeat_penalty=1.05)
+        payload = {
+            "model": self.model,
+            "prompt": prompt,
+            "stream": False,
+            # Keep the GGUF resident so the first user after an idle period
+            # does not pay the multi-second model load cost.
+            "keep_alive": -1,
+            "options": options,
+        }
+        with self._lock:
+            response = self._client.post(
+                f"{self.base_url}/api/generate", json=payload
+            )
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Ollama error ({response.status_code}): {response.text[:300]}"
+            )
+        data = response.json()
+        if data.get("error"):
+            raise RuntimeError(f"Ollama error: {data['error']}")
+        output = self._clean_output(str(data.get("response") or ""))
+        return output, prompt
+
+    @staticmethod
+    def _clean_output(text: str) -> str:
+        text = Translator._clean_output(text)
+        # Quantized Hy-MT2 GGUF runs occasionally emit malformed or truncated
+        # control-token variants at the end of a translation.  They are not
+        # translatable text and must not leak into subtitles or TTS.
+        text = re.sub(
+            r"<[^<>\n]{0,80}hy[ _-]?(?:end|assistant|user|begin|place|suggested)"
+            r"[^<>\n]{0,80}(?:>|$)",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+        text = re.sub(r"</?suggested_response>", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"<｜[^｜\n]*｜>", "", text)
+        text = re.sub(r"<\|[^<>\n]*\|>", "", text)
+        return text.strip()
+
+
+translator: Translator | OllamaTranslator = (
+    OllamaTranslator() if MT_BACKEND == "ollama" else Translator()
+)
 
 
 @asynccontextmanager
@@ -231,12 +371,7 @@ app = FastAPI(title="Local speech interpreter MT service", lifespan=lifespan)
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {
-        "ready": translator.ready,
-        "model": translator.model_path.name,
-        "load_seconds": translator.load_seconds,
-        "device": str(getattr(translator._model, "device", "unknown")),
-    }
+    return translator.info()
 
 
 @app.post("/translate")
