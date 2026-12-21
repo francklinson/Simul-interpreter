@@ -1194,3 +1194,14 @@ select option {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* E2E mode: the cascade-only language/voice controls do not apply. */
+.shell.is-e2e .cascade-only {
+  display: none !important;
+}
+
+.shell.is-e2e #e2eNote {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.6;
+}

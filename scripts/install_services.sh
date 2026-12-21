@@ -13,6 +13,16 @@ for unit in \
   ln -sfn "$PROJECT/systemd/$unit" "$UNIT_DIR/$unit"
 done
 
+SEAMLESS_HOME="$HOME/Audio/e2e-repro/seamless_streaming"
+SEAMLESS_UNIT="$PROJECT/systemd/simul-interpreter-seamless.service"
+if [[ -x "$SEAMLESS_HOME/.venv/bin/uvicorn" && -f "$SEAMLESS_UNIT" ]]; then
+  ln -sfn "$SEAMLESS_UNIT" "$UNIT_DIR/simul-interpreter-seamless.service"
+  SEAMLESS_AVAILABLE=1
+else
+  SEAMLESS_AVAILABLE=0
+  echo "未找到 SeamlessStreaming 工作区，跳过端到端服务；页面只提供级联模式。"
+fi
+
 systemctl --user daemon-reload
 AUDIOCPP_BIN="$HOME/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server"
 if [[ -x "$AUDIOCPP_BIN" ]]; then
@@ -32,6 +42,10 @@ elif ! ollama list 2>/dev/null | grep -q 'simul-hy-mt2-7b-q4'; then
 fi
 
 systemctl --user enable simul-interpreter-mt.service
+if [[ "$SEAMLESS_AVAILABLE" == "1" ]]; then
+  systemctl --user enable simul-interpreter-seamless.service
+  systemctl --user restart simul-interpreter-seamless.service
+fi
 systemctl --user enable simul-interpreter.service
 systemctl --user restart simul-interpreter-mt.service
 systemctl --user restart simul-interpreter.service
@@ -39,7 +53,8 @@ systemctl --user restart simul-interpreter.service
 systemctl --user --no-pager --full status \
   simul-interpreter-audiocpp.service \
   simul-interpreter-mt.service \
-  simul-interpreter.service || true
+  simul-interpreter.service \
+  simul-interpreter-seamless.service || true
 
 if [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)" != "yes" ]]; then
   echo
@@ -49,4 +64,4 @@ fi
 
 echo
 echo "Open: http://127.0.0.1:8765"
-echo "Logs: journalctl --user -u simul-interpreter -u simul-interpreter-mt -u simul-interpreter-audiocpp -f"
+echo "Logs: journalctl --user -u simul-interpreter -u simul-interpreter-mt -u simul-interpreter-audiocpp -u simul-interpreter-seamless -f"

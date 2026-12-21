@@ -23,10 +23,11 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译 HTTP 适配器，后端为 Ollama，端口 `8002`
   - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 0.6B 流式服务，端口 `8093`
+  - `simul-interpreter-seamless.service`：端到端 SeamlessStreaming 实时服务，端口 `8000`，只供 `8765` 的端到端模式调用
   - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
-- 首页：<http://127.0.0.1:8765>
+- 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联或端到端
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
-  三个进程合计约 13.6 GB 显存
+  三个进程合计约 13.6 GB 显存；同时运行端到端服务时总计约 21 GB
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
@@ -45,6 +46,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   最终默认 TTS 取 0.6B（1.7B 可通过配置切换）
 - 术语表遵循（IFMTBench 938 条 / 4,985 术语）：20.76% → 76.27%；术语表接口
   默认关闭，需显式配置
+- 端到端模式：SeamlessStreaming 自动识别源语言，支持 36 种目标语音；仅字幕为译文，
+  不提供级联的源语言/音色选择。详见 [端到端模式](docs/e2e-mode.md)
 
 ## 文档
 
@@ -53,6 +56,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
 - [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
+- [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
 
 ## 使用
@@ -65,7 +69,10 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
    - 当前系统默认输出是 **xiaodu-A26-52E7** 蓝牙音箱，不是耳机。
    - 这台机器上同时存在 USB Audio、GA102 HDMI、xiaodu 三个输出，请按耳机实际连接选择。
    - 点「试听」可以立即验证目标语言音色和所选输出。
-4. 选择源语言、目标语言和合成音色。默认「自动识别」即可。
+4. 在「翻译设置」顶部选择翻译模式：
+   - **级联**：选择源语言、目标语言和合成音色。默认「自动识别」即可。
+   - **端到端 SeamlessStreaming**：选择 36 个目标语言之一；源语言由模型自动识别，
+     界面隐藏音色和源语言控件。
 5. 点「开始同传」。说话时停顿约 0.55 秒，系统就会把这一段识别、翻译，并在翻译
    完成后立即开始流式播放译文。
 6. 点「停止同传」会先处理完排在队列里的语音。舞台下方的「停止播放」只停止播放，
@@ -208,7 +215,8 @@ cd ~/Audio/simul-interpreter
 systemctl --user status \
   simul-interpreter.service \
   simul-interpreter-mt.service \
-  simul-interpreter-audiocpp.service
+  simul-interpreter-audiocpp.service \
+  simul-interpreter-seamless.service
 systemctl status ollama
 ollama ps
 
@@ -222,6 +230,7 @@ journalctl --user \
 curl http://127.0.0.1:8765/api/health
 curl http://127.0.0.1:8002/health
 curl http://127.0.0.1:8093/health
+curl http://127.0.0.1:8000/
 
 # 一键验收（远程启用访问令牌时导出 SIMUL_ACCESS_TOKEN）
 ./scripts/acceptance_check.sh
@@ -270,6 +279,10 @@ python3 scripts/download_models.py all
 
 `install_envs.sh` 会复用系统 Python 中已有的 CUDA PyTorch 和音频依赖（两个 venv
 都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。
+
+网关的端到端适配器额外使用 `python-socketio`/`aiohttp`，已写入
+`scripts/install_envs.sh`。SeamlessStreaming 服务位于独立工作区
+`~/Audio/e2e-repro/seamless_streaming`，其 Python 3.9 环境和模型不在本仓库中。
 
 下载脚本现在包含 0.6B 和 1.7B 的质量档模型组：
 `asr_quality`、`tts_quality`、`mt_quality`；`all` 会一并下载。7B GGUF 需要通过
@@ -349,7 +362,9 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 
 - 单会话、单人说话；不支持说话人分离和多人重叠语音。
 - 句子级同传，没有逐字流式字幕，也没有边识别边增量翻译；流式的是 TTS 音频。
-- 目标语言只有 10 种，因为受本机 TTS 模型能力限制。
+- 级联模式目标语言只有 10 种，受本机 TTS 模型能力限制；端到端模式支持
+  SeamlessStreaming 的 36 个语音目标，但没有源文字幕和可选择音色，中文方言仅支持
+  粤语源语。端到端权重的 CC-BY-NC-4.0 许可仅适用于内部研究。
 - 方言识别不等于方言翻译和方言语音合成；非粤语方言通常先转成普通话文本再翻译。
 - TTS 的 9 个音色母语分别是中文、英语、日语和韩语；法语、德语、西班牙语、意大利语、
   葡萄牙语和俄语使用可跨语言音色，可能带口音。

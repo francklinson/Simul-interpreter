@@ -153,6 +153,61 @@ TARGET_LANGUAGES = [
     for c in TARGET_CODES
 ]
 
+# SeamlessStreaming exposes a larger speech target set than the cascaded
+# system.  Keep the UI's cascade codes mapped to Seamless' three-letter codes
+# and expose the rest of the model's 36 speech targets in E2E mode.
+_E2E_TARGETS = [
+    ("eng", "英语", "English", "en"),
+    ("arb", "阿拉伯语", "العربية", None),
+    ("ben", "孟加拉语", "বাংলা", None),
+    ("cat", "加泰罗尼亚语", "Català", None),
+    ("ces", "捷克语", "Čeština", "cs"),
+    ("cmn", "中文（普通话）", "中文", "zh"),
+    ("cym", "威尔士语", "Cymraeg", None),
+    ("dan", "丹麦语", "Dansk", None),
+    ("deu", "德语", "Deutsch", "de"),
+    ("est", "爱沙尼亚语", "Eesti", None),
+    ("fin", "芬兰语", "Suomi", None),
+    ("fra", "法语", "Français", "fr"),
+    ("hin", "印地语", "हिन्दी", "hi"),
+    ("ind", "印尼语", "Bahasa Indonesia", "id"),
+    ("ita", "意大利语", "Italiano", "it"),
+    ("jpn", "日语", "日本語", "ja"),
+    ("kor", "韩语", "한국어", "ko"),
+    ("mlt", "马耳他语", "Malti", None),
+    ("nld", "荷兰语", "Nederlands", "nl"),
+    ("pes", "波斯语", "فارسی", "fa"),
+    ("pol", "波兰语", "Polski", "pl"),
+    ("por", "葡萄牙语", "Português", "pt"),
+    ("ron", "罗马尼亚语", "Română", None),
+    ("rus", "俄语", "Русский", "ru"),
+    ("slk", "斯洛伐克语", "Slovenčina", None),
+    ("spa", "西班牙语", "Español", "es"),
+    ("swe", "瑞典语", "Svenska", None),
+    ("swh", "斯瓦希里语", "Kiswahili", None),
+    ("tel", "泰卢固语", "తెలుగు", None),
+    ("tgl", "菲律宾语", "Filipino", "fil"),
+    ("tha", "泰语", "ไทย", "th"),
+    ("tur", "土耳其语", "Türkçe", "tr"),
+    ("ukr", "乌克兰语", "Українська", None),
+    ("urd", "乌尔都语", "اردو", None),
+    ("uzn", "乌兹别克语", "Oʻzbekcha", None),
+    ("vie", "越南语", "Tiếng Việt", "vi"),
+]
+
+E2E_TARGET_LANGUAGES = [
+    {
+        "code": code,
+        "label": label,
+        "native": native,
+        "cascade_code": cascade_code,
+    }
+    for code, label, native, cascade_code in _E2E_TARGETS
+]
+
+E2E_TARGET_CODES = [item["code"] for item in E2E_TARGET_LANGUAGES]
+
+
 VOICES = [
     {"id": "Vivian", "label": "Vivian · 中文女声", "native": "中文"},
     {"id": "Serena", "label": "Serena · 中文女声（温柔）", "native": "中文"},

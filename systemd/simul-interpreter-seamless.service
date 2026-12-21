@@ -1,0 +1,14 @@
+[Unit]
+Description=SeamlessStreaming realtime E2E research service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/e2e-repro/seamless_streaming/space/seamless_server
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/Audio/e2e-repro/seamless_streaming/.venv/bin/uvicorn app_pubsub:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+TimeoutStartSec=180
+
+[Install]
+WantedBy=default.target

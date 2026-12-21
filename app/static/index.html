@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b1019" />
     <title>本地同声传译</title>
-    <link rel="stylesheet" href="/static/style.css?v=3" />
+    <link rel="stylesheet" href="/static/style.css?v=4" />
   </head>
   <body>
     <div class="ambient ambient-a"></div>
     <div class="ambient ambient-b"></div>
 
-    <div class="shell">
+    <div class="shell" id="shell">
       <header class="topbar">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
@@ -24,7 +24,7 @@
           </div>
           <div>
             <h1>本地同声传译</h1>
-            <p>离线语音识别 · 翻译 · 合成</p>
+            <p id="brandSubtitle">离线语音识别 · 翻译 · 合成</p>
           </div>
         </div>
         <div class="topbar-right">
@@ -62,12 +62,12 @@
               <div class="wave-art" aria-hidden="true">
                 <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
               </div>
-              <h2>准备就绪</h2>
-              <p>
+              <h2 id="emptyTitle">准备就绪</h2>
+              <p id="emptyLead">
                 点击右侧「开始同传」，对着耳机麦克风说话。<br />
                 一句话停顿片刻后，译文会从所选耳机输出。
               </p>
-              <p class="empty-sub">
+              <p class="empty-sub" id="emptySub">
                 支持 22 种中文方言：粤语、四川话、吴语、闽南话、东北话等
               </p>
             </div>
@@ -107,7 +107,7 @@
               </label>
               <div class="device-row">
                 <span class="mini-note" id="sinkNote">首次使用请允许麦克风权限</span>
-                <button class="small-btn" id="previewBtn" type="button">试听</button>
+                <button class="small-btn cascade-only" id="previewBtn" type="button">试听</button>
               </div>
             </section>
 
@@ -116,6 +116,13 @@
                 <h2>翻译设置</h2>
               </div>
               <label class="field">
+                <span class="field-label">翻译模式</span>
+                <select id="modeSelect" aria-label="翻译模式">
+                  <option value="cascade">级联（ASR · MT · TTS）</option>
+                  <option value="e2e">端到端 SeamlessStreaming（实验）</option>
+                </select>
+              </label>
+              <label class="field cascade-only">
                 <span class="field-label">源语言</span>
                 <select id="sourceSelect" aria-label="源语言"></select>
               </label>
@@ -123,11 +130,11 @@
                 <span class="field-label">目标语言</span>
                 <select id="targetSelect" aria-label="目标语言"></select>
               </label>
-              <label class="field">
+              <label class="field cascade-only">
                 <span class="field-label">合成音色</span>
                 <select id="voiceSelect" aria-label="合成音色"></select>
               </label>
-              <label class="switch-row">
+              <label class="switch-row cascade-only">
                 <span>
                   <span class="field-label">合成语音</span>
                   <span class="mini-note">关闭后只显示译文</span>
@@ -135,6 +142,9 @@
                 <input type="checkbox" id="ttsToggle" checked />
                 <span class="switch" aria-hidden="true"></span>
               </label>
+              <div class="mini-note" id="e2eNote" hidden>
+                源语言自动识别；SeamlessStreaming 直接生成译文语音，不提供级联的源语言、音色选择。
+              </div>
 
             </section>
           </div>
@@ -150,11 +160,11 @@
       </main>
 
       <footer class="footer">
-        <span>Qwen3-ASR 0.6B · Hy-MT2 1.8B · Qwen3-TTS 0.6B</span>
+        <span id="footerModels">Qwen3-ASR 0.6B · Hy-MT2 1.8B · Qwen3-TTS 0.6B</span>
         <span>所有推理在本机显卡完成</span>
       </footer>
     </div>
 
-    <script src="/static/app.js?v=3" defer></script>
+    <script src="/static/app.js?v=4" defer></script>
   </body>
 </html>

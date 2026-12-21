@@ -22,9 +22,12 @@ from starlette.websockets import WebSocketDisconnect
 
 from . import metrics
 from . import auth
+from .e2e_session import E2ESession
 from .engine import AppEngine
 from .languages import (
     DIALECT_NAMES,
+    E2E_TARGET_CODES,
+    E2E_TARGET_LANGUAGES,
     LANGUAGES,
     SOURCE_CODES,
     SOURCE_LANGUAGES,
@@ -44,6 +47,7 @@ log = logging.getLogger("simul.app")
 ROOT = Path(__file__).resolve().parents[1]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MT_URL = os.environ.get("SIMUL_MT_URL", "http://127.0.0.1:8002").rstrip("/")
+E2E_URL = os.environ.get("SIMUL_E2E_URL", "http://127.0.0.1:8000").rstrip("/")
 VOICE_IDS = {voice["id"] for voice in VOICES}
 TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
 AUDIOCPP_URL = os.environ.get(
@@ -88,6 +92,16 @@ async def audiocpp_health(client: httpx.AsyncClient | None) -> dict[str, Any]:
         return {"ready": data.get("status") == "ok", **data}
     except Exception as exc:  # noqa: BLE001
         return {"ready": False, "error": str(exc)}
+
+
+async def e2e_available() -> bool:
+    """Return whether the local SeamlessStreaming service answers."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(1.0, connect=0.5)) as client:
+            response = await client.get(f"{E2E_URL}/")
+            return response.status_code == 200
+    except Exception:  # noqa: BLE001
+        return False
 
 
 async def warmup_audiocpp(client: httpx.AsyncClient, model: str) -> None:
@@ -418,6 +432,11 @@ async def config() -> dict[str, Any]:
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
+        "e2e": {
+            "available": await e2e_available(),
+            "label": "SeamlessStreaming",
+            "target_languages": E2E_TARGET_LANGUAGES,
+        },
         "sample_rate": 16000,
         "limits": {
             "profile": VAD_PROFILE,
@@ -521,6 +540,35 @@ async def stream(websocket: WebSocket) -> None:
                 {"type": "error", "message": "第一条消息必须是 start"}
             )
             await websocket.close(code=1002)
+            return
+
+        mode = str(hello.get("mode") or "cascade").strip().lower()
+        if mode not in {"cascade", "e2e"}:
+            await websocket.send_json(
+                {"type": "error", "message": f"不支持的翻译模式：{mode}"}
+            )
+            await websocket.close(code=1002)
+            return
+
+        if mode == "e2e":
+            target_code = str(hello.get("target_lang") or "eng")
+            if target_code not in E2E_TARGET_CODES:
+                await websocket.send_json(
+                    {"type": "error", "message": f"端到端模型不支持的目标语言：{target_code}"}
+                )
+                await websocket.close(code=1002)
+                return
+            session = E2ESession(websocket, target_code, E2E_URL)
+            log.info("session start mode=e2e target=%s", target_code)
+            metrics.SESSION_STATUS.labels(status="started").inc()
+            metrics.SESSIONS_ACTIVE.inc()
+            metrics.SESSION_TTS_MODE.labels(
+                tts_mode="e2e",
+                tts_enabled="true",
+            ).inc()
+            counted = True
+            await session.run()
+            log.info("session end mode=e2e")
             return
 
         source_code = str(hello.get("source_lang") or "auto")

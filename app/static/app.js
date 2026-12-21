@@ -37,6 +37,14 @@ const els = {
   startBtnText: document.getElementById("startBtnText"),
   startIcon: document.getElementById("startIcon"),
   stopPlaybackBtn: document.getElementById("stopPlaybackBtn"),
+  shell: document.getElementById("shell"),
+  modeSelect: document.getElementById("modeSelect"),
+  e2eNote: document.getElementById("e2eNote"),
+  brandSubtitle: document.getElementById("brandSubtitle"),
+  emptyTitle: document.getElementById("emptyTitle"),
+  emptyLead: document.getElementById("emptyLead"),
+  emptySub: document.getElementById("emptySub"),
+  footerModels: document.getElementById("footerModels"),
 };
 
 const state = {
@@ -77,6 +85,12 @@ const state = {
   streamMutedIds: new Set(),
   streamAudioReady: false,
   ttsMode: "python",
+  mode: "cascade",
+  e2eAvailable: false,
+  e2eTargets: [],
+  e2eTargetMap: new Map(),
+  cascadeTarget: "en",
+  e2eTarget: "eng",
 };
 
 /* ------------------------------------------------------------------ */
@@ -96,11 +110,16 @@ function readSettings() {
 
 function saveSettings() {
   try {
+    const currentTarget = els.targetSelect.value;
     localStorage.setItem(
       SETTINGS_KEY,
       JSON.stringify({
+        mode: state.mode,
         source_lang: els.sourceSelect.value,
-        target_lang: els.targetSelect.value,
+        target_lang: currentTarget,
+        cascade_target_lang:
+          state.mode === "cascade" ? currentTarget : state.cascadeTarget,
+        e2e_target_lang: state.mode === "e2e" ? currentTarget : state.e2eTarget,
         speaker: els.voiceSelect.value,
         tts: els.ttsToggle.checked,
         micId: els.micSelect.value,
@@ -120,6 +139,18 @@ function modelReady() {
     state.config.mt &&
     state.config.mt.ready
   );
+}
+
+function e2eReady() {
+  return !!(state.config && state.e2eAvailable);
+}
+
+function modeReady() {
+  return state.mode === "e2e" ? e2eReady() : modelReady();
+}
+
+function ttsEnabledForMode() {
+  return state.mode === "e2e" ? true : els.ttsToggle.checked;
 }
 
 function setServerPill(kind, text) {
@@ -211,9 +242,10 @@ function updateSinkNote() {
 
 function refreshUi() {
   const phase = state.phase;
-  const ready = modelReady() && !state.bootFailed;
+  const ready = modeReady() && !state.bootFailed;
   const noConfig = !state.populated;
   const locked = phase !== "idle" || noConfig;
+  const e2e = state.mode === "e2e";
 
   // Header pill
   if (phase === "active") {
@@ -258,25 +290,31 @@ function refreshUi() {
   els.outputSelect.disabled = locked || !state.supportsSinkId;
   els.refreshDevicesBtn.disabled = locked;
   els.clearBtn.disabled = locked;
+  els.modeSelect.disabled = locked;
   els.ttsToggle.disabled = locked;
   els.voiceSelect.disabled = locked || !els.ttsToggle.checked;
   els.previewBtn.disabled =
-    locked || !els.ttsToggle.checked || state.previewBusy || !ready;
+    locked ||
+    e2e ||
+    !els.ttsToggle.checked ||
+    state.previewBusy ||
+    !ready;
   els.previewBtn.textContent = state.previewBusy ? "合成中…" : "试听";
 
   // Mode chip
+  const prefix = e2e ? "端到端 · " : "";
   if (phase === "active") {
-    els.modeChip.textContent = "同传中";
+    els.modeChip.textContent = `${prefix}同传中`;
   } else if (phase === "starting") {
-    els.modeChip.textContent = "启动中";
+    els.modeChip.textContent = `${prefix}启动中`;
   } else if (phase === "stopping") {
-    els.modeChip.textContent = "收尾中";
+    els.modeChip.textContent = `${prefix}收尾中`;
   } else if (ready) {
-    els.modeChip.textContent = "等待开始";
+    els.modeChip.textContent = `${prefix}等待开始`;
   } else if (state.bootFailed) {
     els.modeChip.textContent = "未连接";
   } else {
-    els.modeChip.textContent = "加载中";
+    els.modeChip.textContent = `${prefix}加载中`;
   }
 
   // Idle stage message (active/stopping stages are driven by server events)
@@ -285,6 +323,10 @@ function refreshUi() {
       setStageStatus("无法连接本地服务，正在重试…");
     } else if (!state.config) {
       setStageStatus("正在连接本地服务…");
+    } else if (e2e && !state.e2eAvailable) {
+      setStageStatus("端到端服务未启动");
+    } else if (e2e) {
+      setStageStatus("准备就绪（端到端）");
     } else if (!state.config.engine.ready) {
       setStageStatus("正在加载本地模型…");
     } else if (!state.config.mt.ready) {
@@ -302,12 +344,20 @@ function refreshUi() {
 
   // Service notes
   els.mtNote.classList.remove("is-ready", "is-error");
-  if (ready) {
-    els.mtNote.textContent = "翻译服务已就绪";
-    els.mtNote.classList.add("is-ready");
-  } else if (state.bootFailed) {
+  if (state.bootFailed) {
     els.mtNote.textContent = "无法连接本地服务，正在重试…";
     els.mtNote.classList.add("is-error");
+  } else if (e2e && ready) {
+    els.mtNote.textContent = "端到端服务已就绪";
+    els.mtNote.classList.add("is-ready");
+  } else if (e2e && state.config) {
+    els.mtNote.textContent = state.e2eAvailable
+      ? "端到端模型加载中…"
+      : "端到端服务未启动，请先启动 8000 服务";
+    els.mtNote.classList.add("is-error");
+  } else if (ready) {
+    els.mtNote.textContent = "翻译服务已就绪";
+    els.mtNote.classList.add("is-ready");
   } else if (state.config) {
     els.mtNote.textContent = "翻译模型加载中…";
   } else {
@@ -344,18 +394,53 @@ function syncVoiceToTarget() {
   }
 }
 
+function fillTargetsForMode(mode) {
+  const languages =
+    mode === "e2e" ? state.e2eTargets : state.config.target_languages;
+  state.targetMap = new Map(languages.map((lang) => [lang.code, lang]));
+  fillSelect(
+    els.targetSelect,
+    languages.map((lang) => ({
+      value: lang.code,
+      label: formatLanguage(lang),
+    }))
+  );
+}
+
+function applyModeUi() {
+  const e2e = state.mode === "e2e";
+  els.shell.classList.toggle("is-e2e", e2e);
+  els.e2eNote.hidden = !e2e;
+  els.modeSelect.value = state.mode;
+  if (e2e) {
+    els.brandSubtitle.textContent = "离线端到端语音翻译 · SeamlessStreaming";
+    els.emptyTitle.textContent = "准备就绪（端到端）";
+    els.emptyLead.innerHTML =
+      "点击右侧「开始同传」，对着麦克风说话。<br />SeamlessStreaming 会自动识别源语言，并直接生成译文语音。";
+    els.emptySub.textContent =
+      "支持 36 种目标语音语言；中文方言仅明确支持粤语源语";
+    els.footerModels.textContent =
+      "SeamlessStreaming 2.5B · UnitY2 · 单调解码器 · vocoder_v2";
+  } else {
+    els.brandSubtitle.textContent = "离线语音识别 · 翻译 · 合成";
+    els.emptyTitle.textContent = "准备就绪";
+    els.emptyLead.innerHTML =
+      "点击右侧「开始同传」，对着耳机麦克风说话。<br />一句话停顿片刻后，译文会从所选耳机输出。";
+    els.emptySub.textContent =
+      "支持 22 种中文方言：粤语、四川话、吴语、闽南话、东北话等";
+    els.footerModels.textContent =
+      "Qwen3-ASR 0.6B · Hy-MT2 1.8B · Qwen3-TTS 0.6B";
+  }
+}
+
 function applySavedSelections() {
   const saved = state.saved || {};
   if (state.sourceMap.has(saved.source_lang)) {
     els.sourceSelect.value = saved.source_lang;
   }
-  if (state.targetMap.has(saved.target_lang)) {
-    els.targetSelect.value = saved.target_lang;
-  }
   if (
     saved.speaker &&
-    state.voiceIds.has(saved.speaker) &&
-    saved.target_lang === els.targetSelect.value
+    state.voiceIds.has(saved.speaker)
   ) {
     els.voiceSelect.value = saved.speaker;
   } else {
@@ -366,8 +451,47 @@ function applySavedSelections() {
 
 function populateConfig(config) {
   state.sourceMap = new Map(config.source_languages.map((l) => [l.code, l]));
-  state.targetMap = new Map(config.target_languages.map((l) => [l.code, l]));
   state.voiceIds = new Set(config.voices.map((v) => v.id));
+  state.e2eTargets = config.e2e?.target_languages || [];
+  state.e2eTargetMap = new Map(
+    state.e2eTargets.map((lang) => [lang.code, lang])
+  );
+  state.e2eAvailable = !!(
+    config.e2e?.available &&
+    state.e2eTargets.length
+  );
+  const saved = state.saved || {};
+  const cascadeMap = new Map(
+    config.target_languages.map((lang) => [lang.code, lang])
+  );
+  let cascadeTarget = saved.cascade_target_lang;
+  if (!cascadeMap.has(cascadeTarget)) {
+    cascadeTarget =
+      saved.mode !== "e2e" && cascadeMap.has(saved.target_lang)
+        ? saved.target_lang
+        : cascadeMap.has("en")
+          ? "en"
+          : config.target_languages[0].code;
+  }
+  state.cascadeTarget = cascadeTarget;
+  let e2eTarget = saved.e2e_target_lang;
+  if (!state.e2eTargetMap.has(e2eTarget)) {
+    if (saved.mode === "e2e" && state.e2eTargetMap.has(saved.target_lang)) {
+      e2eTarget = saved.target_lang;
+    } else {
+      const mapped = state.e2eTargets.find(
+        (lang) => lang.cascade_code === cascadeTarget
+      );
+      e2eTarget =
+        mapped?.code ||
+        (state.e2eTargetMap.has("eng")
+          ? "eng"
+          : state.e2eTargets[0]?.code || "eng");
+    }
+  }
+  state.e2eTarget = e2eTarget;
+  state.mode =
+    saved.mode === "e2e" && state.e2eAvailable ? "e2e" : "cascade";
 
   fillSelect(
     els.sourceSelect,
@@ -377,26 +501,64 @@ function populateConfig(config) {
     }))
   );
   fillSelect(
-    els.targetSelect,
-    config.target_languages.map((lang) => ({
-      value: lang.code,
-      label: formatLanguage(lang),
-    }))
-  );
-  fillSelect(
     els.voiceSelect,
     config.voices.map((voice) => ({ value: voice.id, label: voice.label }))
   );
+  fillTargetsForMode(state.mode);
 
   els.sourceSelect.value = state.sourceMap.has("auto")
     ? "auto"
     : config.source_languages[0].code;
   setSelectValue(
     els.targetSelect,
-    state.targetMap.has("en") ? "en" : config.target_languages[0].code
+    state.mode === "e2e" ? state.e2eTarget : state.cascadeTarget
   );
+  const e2eOption = [...els.modeSelect.options].find(
+    (option) => option.value === "e2e"
+  );
+  if (e2eOption) e2eOption.disabled = !state.e2eAvailable;
+  applyModeUi();
   syncVoiceToTarget();
   els.ttsToggle.checked = true;
+}
+
+function switchMode(mode) {
+  if (mode === state.mode) return;
+  if (state.phase !== "idle") {
+    els.modeSelect.value = state.mode;
+    return;
+  }
+  if (mode === "e2e" && !state.e2eAvailable) {
+    els.modeSelect.value = state.mode;
+    showBanner("端到端 SeamlessStreaming 服务当前未启动。", "mode");
+    return;
+  }
+  if (state.mode === "e2e") {
+    state.e2eTarget = els.targetSelect.value;
+  } else {
+    state.cascadeTarget = els.targetSelect.value;
+  }
+  state.mode = mode;
+  if (mode === "e2e") {
+    if (!state.e2eTargetMap.has(state.e2eTarget)) {
+      const mapped = state.e2eTargets.find(
+        (lang) => lang.cascade_code === state.cascadeTarget
+      );
+      state.e2eTarget = mapped?.code || "eng";
+    }
+    fillTargetsForMode("e2e");
+    setSelectValue(els.targetSelect, state.e2eTarget);
+  } else {
+    fillTargetsForMode("cascade");
+    setSelectValue(els.targetSelect, state.cascadeTarget);
+  }
+  els.modeSelect.value = state.mode;
+  applyModeUi();
+  if (state.mode === "cascade") {
+    syncVoiceToTarget();
+  }
+  saveSettings();
+  refreshUi();
 }
 
 function populateDeviceSelect(select, devices, preferred, fallbackPrefix) {
@@ -512,7 +674,7 @@ async function boot() {
       hideBanner();
     }
     refreshUi();
-    if (!modelReady()) {
+    if (!modeReady()) {
       state.bootTimer = setTimeout(boot, 2000);
     }
   } catch (err) {
@@ -991,7 +1153,13 @@ function stopAllPlayback() {
 }
 
 async function playPreview() {
-  if (state.phase !== "idle" || !els.ttsToggle.checked || state.previewBusy) return;
+  if (
+    state.phase !== "idle" ||
+    state.mode === "e2e" ||
+    !ttsEnabledForMode() ||
+    state.previewBusy
+  )
+    return;
   hideBanner();
   stopAllPlayback();
   const token = ++state.previewToken;
@@ -1229,11 +1397,12 @@ function openSession() {
       ws.send(
         JSON.stringify({
           type: "start",
+          mode: state.mode,
           source_lang: els.sourceSelect.value,
           target_lang: els.targetSelect.value,
           speaker: els.voiceSelect.value,
-          tts: els.ttsToggle.checked,
-          stream_audio: state.streamAudioReady && els.ttsToggle.checked,
+          tts: ttsEnabledForMode(),
+          stream_audio: state.streamAudioReady && ttsEnabledForMode(),
         })
       );
     };
@@ -1410,7 +1579,7 @@ function handleSocketClose(ws, event) {
 
 async function startSession() {
   if (state.phase !== "idle") return;
-  if (!modelReady() || state.bootFailed) {
+  if (!modeReady() || state.bootFailed) {
     showBanner("模型尚未就绪，请稍候再试。", "start");
     return;
   }
@@ -1424,7 +1593,7 @@ async function startSession() {
   setStageStatus("正在准备音频输出…");
   refreshUi();
 
-  if (els.ttsToggle.checked) {
+  if (ttsEnabledForMode()) {
     try {
       await prepareStreamPlayer();
       state.streamAudioReady = true;
@@ -1580,9 +1749,17 @@ function bindEvents() {
     updateSinkNote();
   });
   els.targetSelect.addEventListener("change", () => {
-    syncVoiceToTarget();
+    if (state.mode === "cascade") {
+      state.cascadeTarget = els.targetSelect.value;
+      syncVoiceToTarget();
+    } else {
+      state.e2eTarget = els.targetSelect.value;
+    }
     saveSettings();
     refreshUi();
+  });
+  els.modeSelect.addEventListener("change", () => {
+    switchMode(els.modeSelect.value);
   });
   els.ttsToggle.addEventListener("change", () => {
     saveSettings();
