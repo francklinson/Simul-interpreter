@@ -3,13 +3,14 @@
 评测日期：2026-12-21（Asia/Shanghai）
 
 本阶段没有内部业务数据，因此使用公开数据集建立可重复的 ASR / MT / TTS 基线，
-并完成 Qwen3-ASR / Qwen3-TTS 0.6B → 1.7B 的 A/B。评测脚本、随机种子和原始
+并完成 Qwen3-ASR 0.6B → 1.7B、Qwen3-TTS 0.6B/1.7B 的 A/B。评测脚本、随机种子和原始
 JSON 都在仓库中；数据集本体在 `data/eval/`，不提交 Git。
 
 当前生产选择：
 
 - ASR：**Qwen3-ASR-1.7B**（0.6B 保留为基线/候选）；
-- TTS 主路径：**audio.cpp Qwen3-TTS-1.7B**；Python Qwen3-TTS-0.6B 作为回退；
+- TTS 主路径：**audio.cpp Qwen3-TTS-0.6B**；1.7B 为可选质量档，Python
+  Qwen3-TTS-0.6B 作为回退；
 - MT：**Hy-MT2-7B Q4_K_M（Ollama）**；Hy-MT2-1.8B 保留为可切换的回退后端。
   上下文/术语能力可用但默认关闭，配置与风险见 [deployment.md](deployment.md)。
 
@@ -192,31 +193,42 @@ context A/B 后再开启。
 
 ## 4. TTS A/B
 
-设置：每语言 50 句，seed 20261221；输入来自 FLORES-200 英文/中文/日文/法文
+设置：每语言 100 句，seed 20261221；输入来自 FLORES-200 英文/中文/日文/法文
 句子，过滤 20–220 字符且不含数字；通过 audio.cpp 流式 `/v1/audio/speech`
-生成 24 kHz PCM；记录首个音频块 TTFT；随后用 **同一个 Qwen3-ASR-0.6B** 做
-回听，比较输入与回听文本的可懂度（英文/法文 WER，中文/日文 CER）。回听只作为
-自动化代理指标，不等于人工 MOS。早期曾做 20 句预实验，单语言排名与 50 句结果
-不一致；这里以 50 句结果为准。
+生成 24 kHz PCM；记录首个音频块 TTFT；随后用**生产 ASR Qwen3-ASR-1.7B** 回听，
+比较输入与回听文本的可懂度（英文/法文 WER，中文/日文 CER）。回听只作为自动化
+代理指标，不等于人工 MOS。
 
-| 语言 | 0.6B round-trip | 1.7B round-trip | 变化 | 0.6B TTFT | 1.7B TTFT |
-|---|---:|---:|---:|---:|---:|
-| en (WER) | 0.0198 | 0.0245 | +0.0047 | 18.1 ms | 21.1 ms |
-| zh (CER) | 0.0242 | 0.0155 | -0.0087 | 18.0 ms | 21.2 ms |
-| ja (CER) | 0.0706 | 0.0653 | -0.0053 | 18.3 ms | 21.5 ms |
-| fr (WER) | 0.0791 | 0.0490 | -0.0301 | 18.6 ms | 21.9 ms |
-| **宏平均** | **0.0484** | **0.0386** | **-0.0099** | — | — |
+早期 20 句、50 句的结果会随语言和样本翻转；50 句、ASR 0.6B 时宏平均曾显示
+1.7B 更优（0.0484 → 0.0386）。扩大到 100 句后，无论回听用 ASR 0.6B
+（0.0440 vs 0.0556）还是生产 ASR 1.7B（下表），0.6B 的宏平均都更低。这里以
+100 句/语言 + 生产 ASR 1.7B 为主表，早先 50 句结果仅作历史记录。
 
-TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.21，0.6B 约
-0.17，二者都远快于实时的 1.0。1.7B 首音比 0.6B 多约 3 ms，完整合成约慢
-0.03–0.04 秒。
+| 语言 | 0.6B TTS round-trip | 1.7B TTS round-trip | 0.6B TTFT | 1.7B TTFT |
+|---|---:|---:|---:|---:|
+| en (WER) | 0.0185 | 0.0224 | 18.2 ms | 21.2 ms |
+| zh (CER) | 0.0190 | 0.0200 | 18.3 ms | 21.3 ms |
+| ja (CER) | 0.0522 | 0.0438 | 18.3 ms | 21.7 ms |
+| fr (WER) | 0.0224 | 0.0593 | 18.4 ms | 21.9 ms |
+| **宏平均** | **0.0280** | **0.0364** | — | — |
 
-结论：1.7B 在 zh/ja/fr 上回听误差下降，en 略升；宏平均 0.0484 → 0.0386。
-句级配对 bootstrap（200 句）均值差 -0.0079，95% CI [-0.0243, 0.0032]，在
-这个样本量下不能断言差异显著。生产保留 1.7B 作为质量优先默认（官方模型自然度
-预期更高），Python 回退保留 0.6B；该选择仍需人工 MOS 和更大样本复核。原始结果：
-[0.6B 50 句](benchmarks/eval-tts-qwen3-tts-0.6b-50.json)、
-[1.7B 50 句](benchmarks/eval-tts-qwen3-tts-1.7b-50.json)。
+1.7B 在 ja 上更低，0.6B 在 en/zh/fr 上更低，宏平均 0.6B 更低。TTFT 是预热后
+首个音频块耗时；0.6B 完整合成 RTF 约 0.17，1.7B 约 0.20，二者都远快于实时
+的 1.0。0.6B 首音低约 3 ms，整段合成也更快。
+
+400 个句级配对中，1.7B−0.6B 的均值差为 **+0.0089**（误差更高），bootstrap
+95% CI **[-0.0019, 0.0249]**；1.7B 更低 63 句、0.6B 更低 77 句、260 句相同
+（多句回听完全相同）。差异在句级并不显著，但 0.6B 的语料级宏平均更低、首音更快、
+显存更少。因此**最终默认取 0.6B**，1.7B 保留为
+`config/audiocpp-server.1.7b.json` 可选质量档（ja 上回听误差更低）。
+
+结果：
+[0.6B + ASR1.7B 100 句](benchmarks/eval-tts-qwen3-tts-0.6b-100-asr17b.json)、
+[1.7B + ASR1.7B 100 句](benchmarks/eval-tts-qwen3-tts-1.7b-100-asr17b.json)、
+[0.6B + ASR0.6B 100 句](benchmarks/eval-tts-qwen3-tts-0.6b-100.json)、
+[1.7B + ASR0.6B 100 句](benchmarks/eval-tts-qwen3-tts-1.7b-100.json)。
+历史 50 句：[0.6B](benchmarks/eval-tts-qwen3-tts-0.6b-50.json)、
+[1.7B](benchmarks/eval-tts-qwen3-tts-1.7b-50.json)。
 
 ## 5. 端到端复测
 
@@ -226,8 +238,9 @@ TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.2
 [performance.md](performance.md) 的“质量档复测”一节。原始结果：
 [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)。
 
-再加入 MT 7B 后，当前生产配置的首音中位数 865.2 ms、P90 923.8 ms；MT 中位数
-从 137.7 ms 增到 150.8 ms，但 P90 和显存仍在预算内。原始结果：
+再加入 MT 7B 后，TTS 1.7B 质量档的首音中位数 865.2 ms、P90 923.8 ms；MT 中位数
+从 137.7 ms 增到 150.8 ms，但 P90 和显存仍在预算内。最终默认 TTS 0.6B 的首音更低
+（18.2 ms 对 21.2–21.9 ms），三个服务显存合计降到 13,642 MiB。原始结果：
 [audiocpp-stream-1.7b-mt7b.json](benchmarks/audiocpp-stream-1.7b-mt7b.json)。
 
 远程服务器会增加网络 RTT；当前未接入真实外部网络，因此远程端到端延迟需在部署
@@ -239,8 +252,8 @@ TTFT 是预热后的首个音频块耗时；1.7B 完整合成 RTF 约 0.20–0.2
 - ASR 评测用真实语言提示，不是自动语种识别；生产会有自动识别误差；
 - FLORES-200 是独立句子，无法评估跨句上下文；已补 COMET，但仍没有内部领域数据
   和人工评测；
-- TTS 有 50 句/语言，且用 ASR 回听代替人工听感；1.7B 的宏平均改善在句级配对
-  bootstrap 下置信区间跨 0，en 略升，需要人工 MOS 和更大样本复核；
+- TTS 已做 100 句/语言，但仍用 ASR 回听代替人工听感；0.6B 的语料级宏平均更低，
+  但 400 句配对 CI 跨 0，1.7B 在 ja 上更好，最终选择仍需人工 MOS 复核；
 - 部分评测与生产服务共享 GPU，延迟数字是共享环境下的近似值；模型精度不受影响；
 - 远程网络、并发多用户和真实 24 GB 服务器上的性能尚未实测；
 - MT 7B 用 Q4_K_M，chrF 在目标为中文的两个方向略有回退；COMET 12 方向均提升，
@@ -287,12 +300,13 @@ SIMUL_MT_BACKEND=ollama SIMUL_MT_PORT=8003 \
 .venv/bin/python scripts/eval_glossary.py \
   --name hy-mt2-7b-q4-ifmtbench-terminology --limit 0
 
-# TTS：需要先启动对应 audio.cpp 服务，并传入其模型 id
+# TTS：默认 0.6B（生产服务 8093）；测 1.7B 时先替换配置并重启 audio.cpp
 .venv/bin/python scripts/eval_tts.py \
-  --name qwen3-tts-1.7b \
-  --tts-url http://127.0.0.1:8094 \
-  --tts-model qwen3-tts-stream-17b \
-  --languages en zh ja fr --limit 20 --seed 20261221
+  --name qwen3-tts-0.6b-100-asr17b \
+  --tts-url http://127.0.0.1:8093 \
+  --tts-model qwen3-tts-stream \
+  --asr-model models/Qwen3-ASR-1.7B \
+  --languages en zh ja fr --limit 100 --seed 20261221
 ```
 
 评测脚本默认从 `data/eval/` 读取数据并写入 `docs/benchmarks/`。`eval_asr.py`

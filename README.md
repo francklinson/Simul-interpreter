@@ -7,7 +7,7 @@
 耳机麦克风
    │  浏览器采集 16 kHz 单声道 PCM
    ▼
-Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio.cpp Qwen3-TTS 1.7B（流式）
+Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio.cpp Qwen3-TTS 0.6B（流式）
    │                                                      │
    └────────────── 双语字幕 / 网页 ───────────────────────┘
                                                           ▼
@@ -22,11 +22,11 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 已安装并启动以下服务：
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译 HTTP 适配器，后端为 Ollama，端口 `8002`
-  - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 1.7B 流式服务，端口 `8093`
+  - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 0.6B 流式服务，端口 `8093`
   - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
 - 首页：<http://127.0.0.1:8765>
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
-  三个进程合计约 16 GB 显存
+  三个进程合计约 13.6 GB 显存
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
@@ -40,7 +40,9 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 已用开源数据建立 ASR / MT / TTS 评测基线，评测集和结果见
   [docs/evaluation.md](docs/evaluation.md)
 - 本轮 A/B：ASR 1.7B 宏平均主指标 0.0638 → 0.0446；MT 7B chrF 45.83 → 47.49；
-  COMET 0.8751 → 0.8849；TTS 1.7B ASR 回听宏平均 0.0484 → 0.0386（50 句/语言）
+  COMET 0.8751 → 0.8849。TTS 100 句/语言、生产 ASR 1.7B 回听：Qwen3-TTS 0.6B
+  宏平均 **0.0280**，1.7B 为 0.0364；0.6B 在 en/zh/fr 更低，1.7B 在 ja 更低。
+  最终默认 TTS 取 0.6B（1.7B 可通过配置切换）
 - 术语表遵循（IFMTBench 938 条 / 4,985 术语）：20.76% → 76.27%；术语表接口
   默认关闭，需显式配置
 
@@ -109,10 +111,11 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 
 ## 延迟与质量
 
-当前默认使用 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-1.7B 流式 +
-Hy-MT2-7B Q4**；同一组 5 个用例下，从最后一个语音采样到浏览器收到第一块译文音频
-的中位数约 **865.2 毫秒**，P90 约 923.8 毫秒。下面是 2026-12-18 的 0.6B 对照
-基线，保留用于说明流式 TTS 的收益：
+当前默认使用 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-0.6B 流式 +
+Hy-MT2-7B Q4**。端到端首音基准是在 **TTS 1.7B 质量档**下测得的：同一组 5 个
+用例从最后一个语音采样到浏览器收到第一块译文音频的中位数约 **865.2 毫秒**，
+P90 约 923.8 毫秒；最终 0.6B TTS 的首音块更低（18.2 ms 对 21.2–21.9 ms），
+显存也更低。下面是 2026-12-18 的 0.6B 对照基线，保留用于说明流式 TTS 的收益：
 
 | 路径 | 中位数 | P90 |
 |---|---:|---:|
@@ -311,8 +314,8 @@ Python Qwen3-TTS。
 0.6B（`SIMUL_TTS_MODEL`）；MT 单元使用 `SIMUL_MT_BACKEND=ollama` 指向 Ollama
 7B，设回 `transformers` 可切回 1.8B。audio.cpp 主路径的模型路径在
 `config/audiocpp-server.json` 里单独配置，不跟随 `SIMUL_TTS_MODEL`；该配置使用
-相对配置目录的路径，便于换机器部署。需要回到 0.6B 质量档时，改回对应模型目录
-即可。
+相对配置目录的路径，便于换机器部署。默认是 0.6B；要试 TTS 1.7B 质量档，可用
+`config/audiocpp-server.1.7b.json` 替换默认配置并重启 audio.cpp 服务。
 
 ## 不使用浏览器的测试
 

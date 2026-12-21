@@ -36,9 +36,10 @@ ASR 流式、按需回退加载等）仍保留在本文件中作为后续路线�
 - **ASR**：切换到 Qwen3-ASR-1.7B。FLEURS validation 5 语言宏平均主指标
   0.0638 → 0.0446（-30.1%），各语言 P50 延迟增加约 62–107 ms；加载峰值
   allocated 约 4.48 GiB。生产首音仍在本机 1 秒内。
-- **TTS**：主路径切换到 audio.cpp Qwen3-TTS-1.7B，Python 0.6B 保留回退。首音
-  TTFT 从约 18.3 ms 增到约 21.5 ms；50 句/语言回听宏平均 0.0484 → 0.0386
-  （zh/ja/fr 改善，en 略升；句级配对 bootstrap 95% CI 跨 0，仍需人工听感复核）。
+- **TTS**：最终默认取 audio.cpp Qwen3-TTS-0.6B，1.7B 保留为可切换质量档，Python
+  0.6B 仍为回退。100 句/语言、生产 ASR 1.7B 回听宏平均：0.6B 为 0.0280，
+  1.7B 为 0.0364；0.6B 在 en/zh/fr 更低、1.7B 在 ja 更低，且 0.6B 首音低约
+  3 ms、显存更低。句级配对 CI 仍跨 0，人工听感继续待复核。
 - **MT**：切换到 Hy-MT2-7B Q4_K_M（官方 GGUF，通过 Ollama 常驻）。FLORES-200
   12 方向宏平均 chrF 45.83 → 47.49、BLEU 29.91 → 32.37；1,200 句配对 chrF
   平均 +1.72（bootstrap 95% CI 1.24–2.21），10/12 方向提升；COMET 12/12 方向
@@ -47,8 +48,9 @@ ASR 流式、按需回退加载等）仍保留在本文件中作为后续路线�
   （938 条 / 4,985 术语）；术语表和上下文提示仍默认关闭。
 - **观测与远程**：Prometheus 指标、`/api/ready`、应用访问令牌登录和 Caddy TLS
   部署已实现并通过本地远程链路验证。
-- **资源**：三个服务进程显存合计约 16,142 MiB（Ollama 7B + audio.cpp +
-  网关），低于 20 GiB 目标；端到端首音 P50 865.2 ms、P90 923.8 ms。
+- **资源**：最终三个服务进程显存合计约 **13,642 MiB**（Ollama 7B + audio.cpp
+  0.6B + 网关），低于 20 GiB 目标；五个用例的端到端基准在 TTS 1.7B 质量档下为
+  P50 865.2 ms、P90 923.8 ms，最终 0.6B 配置的首音和显存更低。
 - **仍未完成**：多用户并发调度、audio.cpp ASR 流式、按需回退加载、人工听感评测、
   真实远程网络和更大规模人工 TTS 评测。
 
@@ -121,14 +123,14 @@ MT 约 0.24 s + audio.cpp TTS 首块约 0.03 s ≈ 0.96 s；这是单次样例�
 后为 4620 MiB；如果同时移除 Python 网关里的 ASR 和 TTS 回退，模型进程合计约
 9074 MiB，节省约 1720 MiB。**收益来自减少重复模型和进程开销，不是 C++ 天然更省显存。**
 
-2026-12-21 最终生产配置（ASR 1.7B + audio.cpp TTS 1.7B + MT 7B Q4）：
+2026-12-21 最终默认配置（ASR 1.7B + audio.cpp TTS 0.6B + MT 7B Q4）：
 
 | 进程 | 显存 |
 |---|---:|
-| Ollama（Hy-MT2-7B Q4_K_M） | 5540 MiB |
-| Python 网关（Qwen3-ASR 1.7B + Python TTS 0.6B 回退） | 6404 MiB |
-| audio.cpp Qwen3-TTS 1.7B | 4198 MiB |
-| **三个服务进程合计** | **16142 MiB** |
+| Ollama（Hy-MT2-7B Q4_K_M） | 5528 MiB |
+| Python 网关（Qwen3-ASR 1.7B + Python TTS 0.6B 回退） | 6400 MiB |
+| audio.cpp Qwen3-TTS 0.6B | 1714 MiB |
+| **三个服务进程合计** | **13,642 MiB** |
 
 ### 2.3 当前缺口
 
@@ -212,8 +214,8 @@ Hy-MT2-7B 的官方 GGUF 已通过 Ollama 接入并完成 A/B：12 方向宏平�
 
 当前 TTS 已有 audio.cpp 流式路径，下一阶段可从以下方向提升：
 
-- Qwen3-TTS-12Hz-1.7B-CustomVoice 已上线并完成 ASR 回听 A/B；Python 0.6B 保留
-  回退；
+- Qwen3-TTS 0.6B/1.7B 已完成 100 句/语言 ASR 回听 A/B；默认 0.6B，1.7B 保留为
+  `config/audiocpp-server.1.7b.json` 可选质量档；
 - 已实现保守的 TTS 文本清理（NFKC、空白、Markdown）和可配置发音词典；数字、日期、
   缩写、单位、金额和中英混读的语言感知规范化仍待办；
 - 对输出做响度归一化和峰值限制，避免不同音色/语言间音量跳动；
@@ -395,7 +397,7 @@ audio.cpp 异常时的回退。它贡献了数 GB 显存，却不在正常路径
 
 ### Phase 2：模型 A/B
 
-2026-12-21 状态：ASR 0.6B/1.7B、TTS 0.6B/1.7B（50 句/语言）、MT 1.8B/7B Q4
+2026-12-21 状态：ASR 0.6B/1.7B、TTS 0.6B/1.7B（100 句/语言）、MT 1.8B/7B Q4
 的 A/B 均已完成，结果见 [evaluation.md](evaluation.md)；下面保留原始清单作为
 验收记录。
 

@@ -10,7 +10,7 @@
     {
       "id": "qwen3-tts-stream",
       "family": "qwen3_tts",
-      "path": "../models/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "path": "../models/Qwen3-TTS-12Hz-0.6B-CustomVoice",
       "task": "tts",
       "mode": "streaming",
       "default_voice_preset": { "voice_id": "Vivian" }

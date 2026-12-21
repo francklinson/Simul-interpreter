@@ -3,8 +3,8 @@
 测试日期：2026-12-18（Asia/Shanghai）
 
 2026-12-21 更新：生产默认已切换为 **Qwen3-ASR-1.7B + audio.cpp
-Qwen3-TTS-1.7B 流式 + Hy-MT2-7B Q4（Ollama）**（Python TTS 0.6B 仍作回退）。
-同一组用例的复测见下方；实时性能仍为亚秒级。
+Qwen3-TTS-0.6B 流式 + Hy-MT2-7B Q4（Ollama）**；TTS 1.7B 保留为可切换质量档，
+Python TTS 0.6B 仍作回退。质量档复测见下方；最终默认配置的首音和显存更低。
 
 ## 结论（0.6B 基线）
 
@@ -53,7 +53,7 @@ Qwen3-TTS-1.7B 流式 + Hy-MT2-7B Q4（Ollama）**（Python TTS 0.6B 仍作回�
 主要留给网络 RTT 和客户端侧。显存仍低于 20 GiB，有桌面和突发空间。原始数据见
 [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)。
 
-## 最终生产配置：再切换 MT 7B（2026-12-21）
+## 质量档端到端：TTS 1.7B + MT 7B（2026-12-21）
 
 在 ASR/TTS 1.7B 的基础上，把 MT 从 Hy-MT2-1.8B 换成官方 Hy-MT2-7B Q4_K_M
 （通过 Ollama 常驻）。同一组用例复测：
@@ -76,6 +76,27 @@ Qwen3-TTS-1.7B 流式 + Hy-MT2-7B Q4（Ollama）**（Python TTS 0.6B 仍作回�
 
 MT 7B A/B 的质量结果和配对显著性见 [evaluation.md](evaluation.md)；端到端 P50
 增加约 23 ms，仍在本机 1 秒内。
+
+## 最终默认：TTS 0.6B（2026-12-21）
+
+100 句/语言、同一生产 ASR 1.7B 的回听 A/B 显示 0.6B TTS 宏平均误差 0.0280，
+低于 1.7B 的 0.0364（0.6B 在 en/zh/fr 更低，1.7B 在 ja 更低），首音也低约
+3 ms。因此默认 TTS 回到 0.6B；1.7B 保留为
+`config/audiocpp-server.1.7b.json` 可选质量档。
+
+当前服务进程显存实测：
+
+| 进程 | 显存 |
+|---|---:|
+| Ollama（Hy-MT2-7B Q4_K_M） | 5528 MiB |
+| Python 网关（Qwen3-ASR 1.7B + Python TTS 0.6B 回退） | 6400 MiB |
+| audio.cpp Qwen3-TTS 0.6B | 1714 MiB |
+| **三个服务进程合计** | **13,642 MiB** |
+
+五个用例的端到端基准是在更重的 TTS 1.7B 质量档下测得的（P50 865.2 ms /
+P90 923.8 ms）；最终 0.6B 的 TTS 首音块和显存均更低，ASR/MT 未变。因此 865.2 /
+923.8 ms 仍是最终配置的保守参考，仍明显低于 1 秒。下一轮在原始 case 音频可复用时
+可补一次 0.6B 端到端五用例复测。
 
 ## 测试环境（0.6B 基线）
 

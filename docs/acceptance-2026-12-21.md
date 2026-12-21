@@ -1,6 +1,6 @@
 # 2026-12-21 生产验收记录
 
-结论：本地生产已切换到 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-1.7B 流式 +
+结论：本地生产已切换到 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-0.6B 流式 +
 Hy-MT2-7B Q4（Ollama）**，质量、延迟和显存均通过本轮开源评测；远程 HTTPS、
 应用访问令牌、登录 cookie、WebSocket、TTS PCM 和观测接口已通过本地链路验证。
 其余生产化工作（多用户调度、实际远程服务器域名/证书切换）仍需要目标环境信息。
@@ -14,7 +14,7 @@ Hy-MT2-7B Q4（Ollama）**，质量、延迟和显存均通过本轮开源评测
 |---|---|---|
 | 网关 | Qwen3-ASR-1.7B；Python Qwen3-TTS-0.6B 回退 | 8765 |
 | MT | `simul-interpreter-mt.service` → `simul-hy-mt2-7b-q4` → Ollama | 8002 / 11434 |
-| TTS 主路径 | audio.cpp Qwen3-TTS-1.7B 流式 PCM | 8093 |
+| TTS 主路径 | audio.cpp Qwen3-TTS-0.6B 流式 PCM；1.7B 可选质量档 | 8093 |
 | 反向代理（远程） | Caddy TLS + 应用登录令牌；示例见 `deploy/` | 80/443 或 8443 |
 | 就绪 | `/api/ready`；`ready=true`、`degraded=false` | — |
 
@@ -31,12 +31,12 @@ Hy-MT2-7B Q4（Ollama）**，质量、延迟和显存均通过本轮开源评测
 | MT BLEU 宏平均 | 29.91 | 32.37 | +2.46 |
 | MT COMET（1,200 句） | 0.8751 | 0.8849 | 12/12 方向提升 |
 | 术语表遵循（IFMTBench 938 条 / 4,985 术语） | 20.76% | 76.27% | 术语表接口有效，但默认关闭 |
-| TTS ASR 回听宏平均（50 句/语言） | 0.0484 | 0.0386 | 1.7B 略优；配对 CI 跨 0 |
-| 本机端到端首音 P50 | 829.8 ms（0.6B 路径） | 865.2 ms（1.7B ASR/TTS + 7B MT） | 仍在 1 秒内 |
+| TTS ASR 回听宏平均（100 句/语言，生产 ASR 1.7B） | 1.7B：0.0364 | 0.6B：0.0280 | 默认取 0.6B；1.7B 保留可选 |
+| 本机端到端首音 P50 | 829.8 ms（0.6B 基线） | 865.2 ms（TTS 1.7B 质量档测得） | 仍在 1 秒内 |
 | 端到端首音 P90 | 929.0 ms | 923.8 ms | 满足 1–2 秒远程预算 |
-| 三服务显存合计 | 10,794 MiB | 16,142 MiB | 低于 20 GiB 目标 |
+| 三服务显存合计 | 10,794 MiB | 13,642 MiB | 低于 20 GiB 目标 |
 
-ASR 各语言、MT 各方向、COMET 置信区间、TTS 50 句细节、原始 JSON 均见
+ASR 各语言、MT 各方向、COMET 置信区间、TTS 100 句细节、原始 JSON 均见
 [evaluation.md](evaluation.md) 和 `docs/benchmarks/`。
 
 ## 生产化能力
@@ -56,14 +56,17 @@ ASR 各语言、MT 各方向、COMET 置信区间、TTS 50 句细节、原始 JS
 
 - 13 个单元测试通过（文本清理、MT prompt、访问令牌、Ollama 后端控制 token 清理）；
 - 三个用户服务 + Ollama 服务 active，`/api/ready` 返回 ready；
-- 本机 5 用例 × 3 轮端到端基准；
-- FLEURS ASR A/B、FLORES-200 MT A/B（chrF/BLEU/COMET）、TTS 50 句回听 A/B；
+- 本机 5 用例 × 3 轮端到端基准（TTS 1.7B 质量档；最终 0.6B 首音更低）；
+- FLEURS ASR A/B、FLORES-200 MT A/B（chrF/BLEU/COMET）、TTS 100 句回听 A/B；
 - IFMTBench 术语表遵循：938 条、4,985 术语，20.76% → 76.27%；
 - 用 Caddy 2.11.9 `tls internal` + 临时 `SIMUL_ACCESS_TOKEN` + headless Chrome
   假麦克风验证了登录、cookie、WebSocket、VAD 分段、TTS PCM 和浏览器帧，无 JS/网络
   错误；验证后移除了临时令牌；
 - 临时 7B 模型曾与 1.8B 同时常驻做 A/B，最终只保留 7B，释放约 4.4 GiB；
 - Ollama `keep_alive=-1` 使 7B 模型 `UNTIL Forever`。
+- 停掉 audio.cpp 时 `/api/ready` 仍为 200、`ready=true/degraded=true`，WebSocket
+  会话自动走 Python TTS 0.6B 并返回音频；停掉 MT 适配器时 `/api/ready` 返回
+  503、恢复后回到 200。
 
 ## 已知限制
 
@@ -74,8 +77,9 @@ ASR 各语言、MT 各方向、COMET 置信区间、TTS 50 句细节、原始 JS
   不能替代真实网络 RTT 测试。
 - MT 上下文提示已实现但默认关闭且尚未做对话域验证；术语表已通过 IFMTBench 验证，
   默认仍需显式配置。
-- TTS 1.7B 的宏平均改善在 50 句下句级配对 bootstrap CI 跨 0；en 略回退，保留
-  1.7B 是质量优先选择，后续应做更大样本和人工偏好评测。
+- TTS 100 句/语言（生产 ASR 1.7B）回听宏平均：0.6B 0.0280 低于 1.7B
+  0.0364，0.6B 在 en/zh/fr 更低、1.7B 在 ja 更低；句级配对 CI 仍跨 0，
+  最终默认取 0.6B，1.7B 保留为可选质量档，人工听感仍待评测。
 
 ## 复核命令
 
