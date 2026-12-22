@@ -153,6 +153,21 @@ function ttsEnabledForMode() {
   return state.mode === "e2e" ? true : els.ttsToggle.checked;
 }
 
+function targetShortLabel() {
+  const option = els.targetSelect.options[els.targetSelect.selectedIndex];
+  if (!option) return "";
+  return option.textContent.split(" · ")[0];
+}
+
+function updateE2eNote() {
+  if (state.mode !== "e2e") return;
+  const target = els.targetSelect.value;
+  els.e2eNote.textContent =
+    target === "jpn"
+      ? "源语言自动识别；当前目标为日语，SeamlessStreaming 的日语目标质量不稳定，建议使用级联。"
+      : "源语言自动识别；SeamlessStreaming 直接生成译文语音，不提供级联的源语言、音色选择。";
+}
+
 function setServerPill(kind, text) {
   els.serverPill.dataset.state = kind;
   els.serverPillText.textContent = text;
@@ -302,7 +317,8 @@ function refreshUi() {
   els.previewBtn.textContent = state.previewBusy ? "合成中…" : "试听";
 
   // Mode chip
-  const prefix = e2e ? "端到端 · " : "";
+  const targetLabel = e2e ? targetShortLabel() : "";
+  const prefix = e2e ? `端到端 → ${targetLabel} · ` : "";
   if (phase === "active") {
     els.modeChip.textContent = `${prefix}同传中`;
   } else if (phase === "starting") {
@@ -341,6 +357,7 @@ function refreshUi() {
   updateLiveDot();
   updateMicState();
   updateSinkNote();
+  updateE2eNote();
 
   // Service notes
   els.mtNote.classList.remove("is-ready", "is-error");
