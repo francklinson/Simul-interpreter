@@ -37,6 +37,8 @@ Transformers/Qwen 运行时互相影响。它只绑定本机回环地址，没�
 - 网关把浏览器采集的 512 样本（32 ms）音频帧聚合成 200 ms 再送 Socket.IO；较小的
   帧会导致模型出现重复译文的退化。停止时网关补 2 秒静音让服务 VAD 收尾，再关闭
   Socket.IO 会话。
+- 端到端模式默认打开浏览器 `noiseSuppression`，与官方 Seamless Space 一致；
+  级联模式仍保持原来的降噪设置。`echoCancellation` 在两种模式下都关闭。
 
 ## 启动与验证
 

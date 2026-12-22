@@ -1242,7 +1242,10 @@ async function acquireMic() {
     channelCount: { ideal: 1 },
     sampleRate: { ideal: 16000 },
     echoCancellation: false,
-    noiseSuppression: false,
+    // The official SeamlessStreaming demo enables browser noise suppression;
+    // the streaming model is much more prone to repeating/hallucinating on
+    // noisy input than the cascade ASR.  Keep the cascade path unchanged.
+    noiseSuppression: state.mode === "e2e",
     autoGainControl: true,
   };
   if (selected && selected !== "default") {
