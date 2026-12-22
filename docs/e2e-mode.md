@@ -58,6 +58,8 @@ systemd/simul-interpreter-seamless.service
 主工作区只包含网关适配器；完整的 Python 3.9 环境、模型、权重和官方 React 服务在
 `~/Audio/e2e-repro/seamless_streaming`。详细复现步骤和当前限制见该目录的
 `README.md`，以及 [SeamlessStreaming 复现记录](../../e2e-repro/seamless_streaming/README.md)。
+本次复现与测试的完整记录见
+[SeamlessStreaming 复现与测试记录](e2e-reproduction-2026-12-22.md)。
 
 本机实测结果：
 
