@@ -86,6 +86,37 @@ curl http://127.0.0.1:8765/api/ready
 `journalctl --user -u simul-interpreter-mt.service`；常见原因是 Ollama 服务未运行
 或没有导入 `simul-hy-mt2-7b-q4`。
 
+### 2.1 SimulS2ST-Omni profile（24GB 单卡）
+
+新增的 SimulS2ST-Omni 中英端到端模式运行在独立栈中，不与完整级联/Seamless 栈
+同时常驻（RTX 3090 24GB 放不下两者）。它复用同一网页和 8765 网关，但使用
+`simul-interpreter-simul-gateway.service` 作为网关 profile：
+
+```bash
+cd ~/Audio/simul-interpreter
+# 先确认 Simul 工作区、权重和模拟服务存在
+ls ~/Audio/e2e-repro/simuls2st/repo/demo/server.py
+./scripts/use_simul_stack.sh          # 只切换当前运行栈
+# 或 ./scripts/use_simul_stack.sh --enable  # 同时改为开机默认
+```
+
+Simul profile 启动：
+
+- `simul-interpreter-simul.service`：8766，模型服务；
+- `simul-interpreter-simul-gateway.service`：8765，复用前端/鉴权/会话锁；
+- 原 `simul-interpreter.service` 与 MT/audio.cpp/Seamless 单元不变，但需要停止。
+
+切回：
+
+```bash
+./scripts/use_cascade_stack.sh
+# 或 ./scripts/use_cascade_stack.sh --enable  # 改为开机默认级联/Seamless
+```
+
+Simul profile 下 `/api/ready` 在 `simul=true` 且网关的 ASR/TTS 引擎已加载时返回
+200；`cascade_ready=false` 表示级联 MT 未启动。完整说明见
+[SimulS2ST-Omni 模式](simuls2st-mode.md)。
+
 ## 3. Caddy：HTTPS 与 WebSocket
 
 ### 3.1 公网域名（推荐）
@@ -220,7 +251,7 @@ JS/网络错误。验证后移除了临时令牌，生产本地访问恢复为�
 
 | 接口 | 用途 |
 |---|---|
-| `GET /api/health` | 组件级健康信息，包含 `ready`/`degraded` |
+| `GET /api/health` | 组件级健康信息，包含 `ready`/`cascade_ready`/`simul`/`degraded` |
 | `GET /api/ready` | 编排器/负载均衡就绪探针；未就绪返回 503 |
 | `GET /metrics` | Prometheus 指标 |
 
@@ -258,6 +289,7 @@ WebSocket 基准。
 | `SIMUL_MT_OLLAMA_MODEL` | model 名称 | 默认 `simul-hy-mt2-7b-q4` |
 | `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
 | `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证 |
+| `SIMUL_SIMUL_URL` | WebSocket URL | SimulS2ST-Omni 服务地址，默认 `ws://127.0.0.1:8766` |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
 
 术语表示例：

@@ -89,8 +89,12 @@ const state = {
   e2eAvailable: false,
   e2eTargets: [],
   e2eTargetMap: new Map(),
+  simulAvailable: false,
+  simulTargets: [],
+  simulTargetMap: new Map(),
   cascadeTarget: "en",
   e2eTarget: "eng",
+  simulTarget: "eng",
 };
 
 /* ------------------------------------------------------------------ */
@@ -120,6 +124,8 @@ function saveSettings() {
         cascade_target_lang:
           state.mode === "cascade" ? currentTarget : state.cascadeTarget,
         e2e_target_lang: state.mode === "e2e" ? currentTarget : state.e2eTarget,
+        simul_target_lang:
+          state.mode === "simul" ? currentTarget : state.simulTarget,
         speaker: els.voiceSelect.value,
         tts: els.ttsToggle.checked,
         micId: els.micSelect.value,
@@ -145,12 +151,22 @@ function e2eReady() {
   return !!(state.config && state.e2eAvailable);
 }
 
+function simulReady() {
+  return !!(state.config && state.simulAvailable);
+}
+
+function streamingMode() {
+  return state.mode === "e2e" || state.mode === "simul";
+}
+
 function modeReady() {
-  return state.mode === "e2e" ? e2eReady() : modelReady();
+  if (state.mode === "e2e") return e2eReady();
+  if (state.mode === "simul") return simulReady();
+  return modelReady();
 }
 
 function ttsEnabledForMode() {
-  return state.mode === "e2e" ? true : els.ttsToggle.checked;
+  return streamingMode() ? true : els.ttsToggle.checked;
 }
 
 function targetShortLabel() {
@@ -160,7 +176,12 @@ function targetShortLabel() {
 }
 
 function updateE2eNote() {
-  if (state.mode !== "e2e") return;
+  if (!streamingMode()) return;
+  if (state.mode === "simul") {
+    els.e2eNote.textContent =
+      "仅支持中文↔英语；选择目标语言后源语言自动确定为另一种（中文→英语 / 英语→中文）；SimulS2ST-Omni 直接生成译文语音，不提供级联的源语言、音色选择。";
+    return;
+  }
   const target = els.targetSelect.value;
   els.e2eNote.textContent =
     target === "jpn"
@@ -260,7 +281,7 @@ function refreshUi() {
   const ready = modeReady() && !state.bootFailed;
   const noConfig = !state.populated;
   const locked = phase !== "idle" || noConfig;
-  const e2e = state.mode === "e2e";
+  const streaming = streamingMode();
 
   // Header pill
   if (phase === "active") {
@@ -310,15 +331,16 @@ function refreshUi() {
   els.voiceSelect.disabled = locked || !els.ttsToggle.checked;
   els.previewBtn.disabled =
     locked ||
-    e2e ||
+    streaming ||
     !els.ttsToggle.checked ||
     state.previewBusy ||
     !ready;
   els.previewBtn.textContent = state.previewBusy ? "合成中…" : "试听";
 
   // Mode chip
-  const targetLabel = e2e ? targetShortLabel() : "";
-  const prefix = e2e ? `端到端 → ${targetLabel} · ` : "";
+  const targetLabel = streaming ? targetShortLabel() : "";
+  const streamingLabel = state.mode === "simul" ? "SimulS2ST" : "端到端";
+  const prefix = streaming ? `${streamingLabel} → ${targetLabel} · ` : "";
   if (phase === "active") {
     els.modeChip.textContent = `${prefix}同传中`;
   } else if (phase === "starting") {
@@ -339,10 +361,16 @@ function refreshUi() {
       setStageStatus("无法连接本地服务，正在重试…");
     } else if (!state.config) {
       setStageStatus("正在连接本地服务…");
-    } else if (e2e && !state.e2eAvailable) {
+    } else if (state.mode === "simul" && !state.simulAvailable) {
+      setStageStatus("SimulS2ST-Omni 服务未启动");
+    } else if (state.mode === "e2e" && !state.e2eAvailable) {
       setStageStatus("端到端服务未启动");
-    } else if (e2e) {
-      setStageStatus("准备就绪（端到端）");
+    } else if (streaming) {
+      setStageStatus(
+        state.mode === "simul"
+          ? "准备就绪（SimulS2ST-Omni）"
+          : "准备就绪（端到端）"
+      );
     } else if (!state.config.engine.ready) {
       setStageStatus("正在加载本地模型…");
     } else if (!state.config.mt.ready) {
@@ -364,10 +392,18 @@ function refreshUi() {
   if (state.bootFailed) {
     els.mtNote.textContent = "无法连接本地服务，正在重试…";
     els.mtNote.classList.add("is-error");
-  } else if (e2e && ready) {
+  } else if (state.mode === "simul" && ready) {
+    els.mtNote.textContent = "SimulS2ST-Omni 服务已就绪";
+    els.mtNote.classList.add("is-ready");
+  } else if (state.mode === "simul" && state.config) {
+    els.mtNote.textContent = state.simulAvailable
+      ? "SimulS2ST-Omni 模型加载中…"
+      : "SimulS2ST-Omni 服务未启动，请先启动 8766 服务";
+    els.mtNote.classList.add("is-error");
+  } else if (state.mode === "e2e" && ready) {
     els.mtNote.textContent = "端到端服务已就绪";
     els.mtNote.classList.add("is-ready");
-  } else if (e2e && state.config) {
+  } else if (state.mode === "e2e" && state.config) {
     els.mtNote.textContent = state.e2eAvailable
       ? "端到端模型加载中…"
       : "端到端服务未启动，请先启动 8000 服务";
@@ -412,8 +448,14 @@ function syncVoiceToTarget() {
 }
 
 function fillTargetsForMode(mode) {
-  const languages =
-    mode === "e2e" ? state.e2eTargets : state.config.target_languages;
+  let languages;
+  if (mode === "e2e") {
+    languages = state.e2eTargets;
+  } else if (mode === "simul") {
+    languages = state.simulTargets;
+  } else {
+    languages = state.config.target_languages;
+  }
   state.targetMap = new Map(languages.map((lang) => [lang.code, lang]));
   fillSelect(
     els.targetSelect,
@@ -425,11 +467,11 @@ function fillTargetsForMode(mode) {
 }
 
 function applyModeUi() {
-  const e2e = state.mode === "e2e";
-  els.shell.classList.toggle("is-e2e", e2e);
-  els.e2eNote.hidden = !e2e;
+  const streaming = streamingMode();
+  els.shell.classList.toggle("is-e2e", streaming);
+  els.e2eNote.hidden = !streaming;
   els.modeSelect.value = state.mode;
-  if (e2e) {
+  if (state.mode === "e2e") {
     els.brandSubtitle.textContent = "离线端到端语音翻译 · SeamlessStreaming";
     els.emptyTitle.textContent = "准备就绪（端到端）";
     els.emptyLead.innerHTML =
@@ -438,6 +480,15 @@ function applyModeUi() {
       "支持 36 种目标语音语言；中文方言仅明确支持粤语源语";
     els.footerModels.textContent =
       "SeamlessStreaming 2.5B · UnitY2 · 单调解码器 · vocoder_v2";
+  } else if (state.mode === "simul") {
+    els.brandSubtitle.textContent = "离线端到端语音翻译 · SimulS2ST-Omni";
+    els.emptyTitle.textContent = "准备就绪（SimulS2ST-Omni）";
+    els.emptyLead.innerHTML =
+      "点击右侧「开始同传」，对着麦克风说话。<br />SimulS2ST-Omni 仅支持中文↔英语，选择目标语言后自动按对应方向翻译。";
+    els.emptySub.textContent =
+      "仅支持中文↔英语；不保留级联的源语言、音色与字幕开关";
+    els.footerModels.textContent =
+      "Qwen2.5-Omni-3B · OmniTalker · VoiceBox/Vocos";
   } else {
     els.brandSubtitle.textContent = "离线语音识别 · 翻译 · 合成";
     els.emptyTitle.textContent = "准备就绪";
@@ -477,6 +528,14 @@ function populateConfig(config) {
     config.e2e?.available &&
     state.e2eTargets.length
   );
+  state.simulTargets = config.simul?.target_languages || [];
+  state.simulTargetMap = new Map(
+    state.simulTargets.map((lang) => [lang.code, lang])
+  );
+  state.simulAvailable = !!(
+    config.simul?.available &&
+    state.simulTargets.length
+  );
   const saved = state.saved || {};
   const cascadeMap = new Map(
     config.target_languages.map((lang) => [lang.code, lang])
@@ -484,7 +543,9 @@ function populateConfig(config) {
   let cascadeTarget = saved.cascade_target_lang;
   if (!cascadeMap.has(cascadeTarget)) {
     cascadeTarget =
-      saved.mode !== "e2e" && cascadeMap.has(saved.target_lang)
+      saved.mode !== "e2e" &&
+      saved.mode !== "simul" &&
+      cascadeMap.has(saved.target_lang)
         ? saved.target_lang
         : cascadeMap.has("en")
           ? "en"
@@ -507,8 +568,38 @@ function populateConfig(config) {
     }
   }
   state.e2eTarget = e2eTarget;
-  state.mode =
-    saved.mode === "e2e" && state.e2eAvailable ? "e2e" : "cascade";
+  let simulTarget = saved.simul_target_lang;
+  if (!state.simulTargetMap.has(simulTarget)) {
+    if (saved.mode === "simul" && state.simulTargetMap.has(saved.target_lang)) {
+      simulTarget = saved.target_lang;
+    } else {
+      const mapped = state.simulTargets.find(
+        (lang) => lang.cascade_code === cascadeTarget
+      );
+      simulTarget =
+        mapped?.code ||
+        (state.simulTargetMap.has("eng")
+          ? "eng"
+          : state.simulTargets[0]?.code || "eng");
+    }
+  }
+  state.simulTarget = simulTarget;
+  const cascadeReady = !!(config.engine?.ready && config.mt?.ready);
+  if (saved.mode === "e2e" && state.e2eAvailable) {
+    state.mode = "e2e";
+  } else if (saved.mode === "simul" && state.simulAvailable) {
+    state.mode = "simul";
+  } else if (saved.mode === "cascade" && cascadeReady) {
+    state.mode = "cascade";
+  } else if (state.simulAvailable && !cascadeReady) {
+    // In the 24GB Simul profile MT is intentionally absent; land directly on
+    // the working Simul mode instead of showing a disabled cascade page.
+    state.mode = "simul";
+  } else if (state.e2eAvailable && !cascadeReady) {
+    state.mode = "e2e";
+  } else {
+    state.mode = "cascade";
+  }
 
   fillSelect(
     els.sourceSelect,
@@ -528,12 +619,20 @@ function populateConfig(config) {
     : config.source_languages[0].code;
   setSelectValue(
     els.targetSelect,
-    state.mode === "e2e" ? state.e2eTarget : state.cascadeTarget
+    state.mode === "e2e"
+      ? state.e2eTarget
+      : state.mode === "simul"
+        ? state.simulTarget
+        : state.cascadeTarget
   );
   const e2eOption = [...els.modeSelect.options].find(
     (option) => option.value === "e2e"
   );
   if (e2eOption) e2eOption.disabled = !state.e2eAvailable;
+  const simulOption = [...els.modeSelect.options].find(
+    (option) => option.value === "simul"
+  );
+  if (simulOption) simulOption.disabled = !state.simulAvailable;
   applyModeUi();
   syncVoiceToTarget();
   els.ttsToggle.checked = true;
@@ -550,8 +649,15 @@ function switchMode(mode) {
     showBanner("端到端 SeamlessStreaming 服务当前未启动。", "mode");
     return;
   }
+  if (mode === "simul" && !state.simulAvailable) {
+    els.modeSelect.value = state.mode;
+    showBanner("端到端 SimulS2ST-Omni 服务当前未启动。", "mode");
+    return;
+  }
   if (state.mode === "e2e") {
     state.e2eTarget = els.targetSelect.value;
+  } else if (state.mode === "simul") {
+    state.simulTarget = els.targetSelect.value;
   } else {
     state.cascadeTarget = els.targetSelect.value;
   }
@@ -565,6 +671,15 @@ function switchMode(mode) {
     }
     fillTargetsForMode("e2e");
     setSelectValue(els.targetSelect, state.e2eTarget);
+  } else if (mode === "simul") {
+    if (!state.simulTargetMap.has(state.simulTarget)) {
+      const mapped = state.simulTargets.find(
+        (lang) => lang.cascade_code === state.cascadeTarget
+      );
+      state.simulTarget = mapped?.code || "eng";
+    }
+    fillTargetsForMode("simul");
+    setSelectValue(els.targetSelect, state.simulTarget);
   } else {
     fillTargetsForMode("cascade");
     setSelectValue(els.targetSelect, state.cascadeTarget);
@@ -1172,7 +1287,7 @@ function stopAllPlayback() {
 async function playPreview() {
   if (
     state.phase !== "idle" ||
-    state.mode === "e2e" ||
+    streamingMode() ||
     !ttsEnabledForMode() ||
     state.previewBusy
   )
@@ -1262,7 +1377,7 @@ async function acquireMic() {
     // The official SeamlessStreaming demo enables browser noise suppression;
     // the streaming model is much more prone to repeating/hallucinating on
     // noisy input than the cascade ASR.  Keep the cascade path unchanged.
-    noiseSuppression: state.mode === "e2e",
+    noiseSuppression: streamingMode(),
     autoGainControl: true,
   };
   if (selected && selected !== "default") {
@@ -1772,8 +1887,10 @@ function bindEvents() {
     if (state.mode === "cascade") {
       state.cascadeTarget = els.targetSelect.value;
       syncVoiceToTarget();
-    } else {
+    } else if (state.mode === "e2e") {
       state.e2eTarget = els.targetSelect.value;
+    } else {
+      state.simulTarget = els.targetSelect.value;
     }
     saveSettings();
     refreshUi();

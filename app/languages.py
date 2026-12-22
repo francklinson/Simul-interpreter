@@ -207,6 +207,29 @@ E2E_TARGET_LANGUAGES = [
 
 E2E_TARGET_CODES = [item["code"] for item in E2E_TARGET_LANGUAGES]
 
+# SimulS2ST-Omni is a bilingual model: the target language determines the
+# direction (Chinese -> English or English -> Chinese).  Keep the three-letter
+# target codes used by the E2E UI and map them to the model protocol.
+_SIMUL_TARGETS = [
+    ("eng", "英语（中文→英语）", "English", "en", "zh2en"),
+    ("cmn", "中文（英语→中文）", "中文", "zh", "en2zh"),
+]
+
+SIMUL_TARGET_LANGUAGES = [
+    {
+        "code": code,
+        "label": label,
+        "native": native,
+        "cascade_code": cascade_code,
+    }
+    for code, label, native, cascade_code, _direction in _SIMUL_TARGETS
+]
+
+SIMUL_TARGET_CODES = [item["code"] for item in SIMUL_TARGET_LANGUAGES]
+SIMUL_DIRECTIONS = {
+    code: direction for code, _label, _native, _cascade, direction in _SIMUL_TARGETS
+}
+
 
 VOICES = [
     {"id": "Vivian", "label": "Vivian · 中文女声", "native": "中文"},

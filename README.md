@@ -19,15 +19,23 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 
 ## 当前状态
 
-- 已安装并启动以下服务：
+- 当前部署为 **SimulS2ST-Omni 端到端栈**：`simul-interpreter-simul.service`（模型，
+  8766）+ `simul-interpreter-simul-gateway.service`（网页/网关，8765）。
+  原有级联/Seamless 服务保留且开机自启配置未改，但当前停止；24GB 不能同时运行两套栈。
+  切换方式见 [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
+- 已安装以下服务：
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译 HTTP 适配器，后端为 Ollama，端口 `8002`
   - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 0.6B 流式服务，端口 `8093`
   - `simul-interpreter-seamless.service`：端到端 SeamlessStreaming 实时服务，端口 `8000`，只供 `8765` 的端到端模式调用
+  - `simul-interpreter-simul.service`：SimulS2ST-Omni 3B 模型服务，端口 `8766`
+  - `simul-interpreter-simul-gateway.service`：Simul profile 的 8765 网关，只 Want 上面的 Simul 服务
   - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
-- 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联或端到端
+- 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联、端到端 SeamlessStreaming
+  或端到端 SimulS2ST-Omni（中英）
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
-  三个进程合计约 13.6 GB 显存；同时运行端到端服务时总计约 21 GB
+  三个进程合计约 13.6 GB 显存；同时运行 Seamless 时总计约 21 GB；
+  Simul 栈（网关 + Simul）实测约 21.3 GB，两者不能同时常驻
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
@@ -48,6 +56,9 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   默认关闭，需显式配置
 - 端到端模式：SeamlessStreaming 自动识别源语言，支持 36 种目标语音；仅字幕为译文，
   不提供级联的源语言/音色选择。详见 [端到端模式](docs/e2e-mode.md)
+- 端到端 SimulS2ST-Omni：仅中英双向，目标语言决定方向，使用现有网页面板/耳机选择/
+  流式播放；3090 实测峰值约 21.3GB（网关+模型）。详见
+  [SimulS2ST-Omni 模式](docs/simuls2st-mode.md)
 
 ## 文档
 
@@ -57,6 +68,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
 - [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
+- [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、
+  systemd profile 切换和验证记录
 - [SeamlessStreaming 复现与测试记录](docs/e2e-reproduction-2026-12-22.md)：环境、推理结果、页面集成、日语失败与复核命令
 - [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
 
@@ -74,6 +87,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
    - **级联**：选择源语言、目标语言和合成音色。默认「自动识别」即可。
    - **端到端 SeamlessStreaming**：选择 36 个目标语言之一；源语言由模型自动识别，
      界面隐藏音色和源语言控件。
+   - **端到端 SimulS2ST-Omni（中英）**：选择目标「英语（中文→英语）」或
+     「中文（英语→中文）」；源语言由目标语言决定，界面同样隐藏音色和源语言控件。
 5. 点「开始同传」。说话时停顿约 0.55 秒，系统就会把这一段识别、翻译，并在翻译
    完成后立即开始流式播放译文。
 6. 点「停止同传」会先处理完排在队列里的语音。舞台下方的「停止播放」只停止播放，
@@ -150,6 +165,8 @@ simul-interpreter/
 │   ├── main.py            FastAPI 网关、WebSocket、静态页面
 │   ├── auth.py            可选访问令牌、登录页和会话 cookie
 │   ├── session.py         单个音频会话：VAD → ASR → MT → TTS（支持流式 audio.cpp）
+│   ├── e2e_session.py     SeamlessStreaming Socket.IO 适配器
+│   ├── simul_session.py   SimulS2ST-Omni WebSocket 适配器（中英 E2E）
 │   ├── engine.py          Qwen3-ASR / Python Qwen3-TTS 封装（回退使用）
 │   ├── mt_server.py       Hy-MT2 翻译服务（Ollama 7B 或 transformers 1.8B）
 │   ├── vad.py             Silero 流式 VAD 分段
@@ -178,6 +195,8 @@ simul-interpreter/
 │   ├── install_ollama_mt.sh 把 7B GGUF 导入 Ollama
 │   ├── acceptance_check.sh 一键检查服务/就绪/指标/测试
 │   ├── stop_services.sh   停止并禁用服务
+│   ├── use_simul_stack.sh 切换到 SimulS2ST-Omni 栈（24GB 单卡）
+│   ├── use_cascade_stack.sh 切回级联/Seamless 栈
 │   ├── install_eval_env.sh 安装评测依赖
 │   ├── install_comet_env.sh 安装独立 COMET 环境
 │   ├── fetch_eval_data.py 下载 FLEURS / FLORES / OPUS
@@ -217,7 +236,9 @@ systemctl --user status \
   simul-interpreter.service \
   simul-interpreter-mt.service \
   simul-interpreter-audiocpp.service \
-  simul-interpreter-seamless.service
+  simul-interpreter-seamless.service \
+  simul-interpreter-simul.service \
+  simul-interpreter-simul-gateway.service
 systemctl status ollama
 ollama ps
 
@@ -226,6 +247,8 @@ journalctl --user \
   -u simul-interpreter.service \
   -u simul-interpreter-mt.service \
   -u simul-interpreter-audiocpp.service -f
+# Simul 栈日志
+journalctl --user -u simul-interpreter-simul-gateway -u simul-interpreter-simul -f
 
 # 健康检查
 curl http://127.0.0.1:8765/api/health
@@ -238,6 +261,14 @@ curl http://127.0.0.1:8000/
 
 # 停止
 ./scripts/stop_services.sh
+
+# 在 24GB 单卡上切换运行栈（二选一；默认不改变开机自启）
+./scripts/use_simul_stack.sh
+./scripts/use_cascade_stack.sh
+# 或把其中一个设为开机默认
+./scripts/use_simul_stack.sh --enable
+./scripts/use_cascade_stack.sh --enable
+# 切到 Simul 栈时会执行 ollama stop 卸载 MT 7B，避免双占显存
 
 # 重新安装/重启
 ./scripts/install_ollama_mt.sh
@@ -368,6 +399,8 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
   粤语源语。端到端权重的 CC-BY-NC-4.0 许可仅适用于内部研究。
 - 端到端模式的**日语目标在当前权重上不可用**：会输出 `<unk>`、重复词或混合语言；
   中译日请使用级联模式（同句实测级联可正确得到日文，端到端不行）。
+- SimulS2ST-Omni 模式只支持中/英双向；不提供源语言自动识别、音色选择、仅字幕或源文字幕。
+  当前 24GB 单卡不能与完整级联/Seamless 栈同时常驻；两套栈通过脚本切换。
 - 方言识别不等于方言翻译和方言语音合成；非粤语方言通常先转成普通话文本再翻译。
 - TTS 的 9 个音色母语分别是中文、英语、日语和韩语；法语、德语、西班牙语、意大利语、
   葡萄牙语和俄语使用可跨语言音色，可能带口音。

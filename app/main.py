@@ -6,10 +6,12 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import subprocess
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 import numpy as np
@@ -29,6 +31,8 @@ from .languages import (
     E2E_TARGET_CODES,
     E2E_TARGET_LANGUAGES,
     LANGUAGES,
+    SIMUL_TARGET_CODES,
+    SIMUL_TARGET_LANGUAGES,
     SOURCE_CODES,
     SOURCE_LANGUAGES,
     TARGET_CODES,
@@ -36,6 +40,7 @@ from .languages import (
     VOICES,
 )
 from .session import LiveSession, StartConfig
+from .simul_session import SimulSession
 from .tts_text import TTSTextNormalizer
 
 logging.basicConfig(
@@ -48,6 +53,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MT_URL = os.environ.get("SIMUL_MT_URL", "http://127.0.0.1:8002").rstrip("/")
 E2E_URL = os.environ.get("SIMUL_E2E_URL", "http://127.0.0.1:8000").rstrip("/")
+SIMUL_URL = os.environ.get("SIMUL_SIMUL_URL", "ws://127.0.0.1:8766").strip()
 VOICE_IDS = {voice["id"] for voice in VOICES}
 TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
 AUDIOCPP_URL = os.environ.get(
@@ -100,6 +106,39 @@ async def e2e_available() -> bool:
         async with httpx.AsyncClient(timeout=httpx.Timeout(1.0, connect=0.5)) as client:
             response = await client.get(f"{E2E_URL}/")
             return response.status_code == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+async def simul_available() -> bool:
+    """Check whether the SimulS2ST-Omni WebSocket server is listening."""
+    parsed = urlparse(SIMUL_URL)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "wss" else 80)
+    # A plain TCP connect/close is logged as an invalid WebSocket handshake
+    # by the websockets server.  Check the listening socket with ss for the
+    # local default instead; fall back to a TCP probe for remote endpoints.
+    if host in {"127.0.0.1", "localhost", "::1"} and shutil.which("ss"):
+        try:
+            result = await asyncio.to_thread(
+                subprocess.run,
+                ["ss", "-H", "-ltn"],
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+            )
+            if result.returncode == 0:
+                return any(f":{port}" in line for line in result.stdout.splitlines())
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port), timeout=1.0
+        )
+        writer.close()
+        with suppress(Exception):
+            await writer.wait_closed()
+        return True
     except Exception:  # noqa: BLE001
         return False
 
@@ -386,9 +425,12 @@ async def logout() -> RedirectResponse:
 async def health() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
-    ready = bool(app.state.engine.ready and mt.get("ready"))
+    simul = await simul_available()
+    cascade_ready = bool(app.state.engine.ready and mt.get("ready"))
+    ready = bool(app.state.engine.ready and (mt.get("ready") or simul))
     degraded = bool(
         ready
+        and not simul
         and app.state.audiocpp_client is not None
         and not audiocpp.get("ready")
     )
@@ -396,6 +438,8 @@ async def health() -> dict[str, Any]:
         "ok": bool(app.state.engine.ready),
         "live": True,
         "ready": ready,
+        "cascade_ready": cascade_ready,
+        "simul": simul,
         "degraded": degraded,
         "asr": app.state.engine.info(),
         "mt": mt,
@@ -436,6 +480,11 @@ async def config() -> dict[str, Any]:
             "available": await e2e_available(),
             "label": "SeamlessStreaming",
             "target_languages": E2E_TARGET_LANGUAGES,
+        },
+        "simul": {
+            "available": await simul_available(),
+            "label": "SimulS2ST-Omni",
+            "target_languages": SIMUL_TARGET_LANGUAGES,
         },
         "sample_rate": 16000,
         "limits": {
@@ -543,7 +592,7 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         mode = str(hello.get("mode") or "cascade").strip().lower()
-        if mode not in {"cascade", "e2e"}:
+        if mode not in {"cascade", "e2e", "simul"}:
             await websocket.send_json(
                 {"type": "error", "message": f"不支持的翻译模式：{mode}"}
             )
@@ -569,6 +618,34 @@ async def stream(websocket: WebSocket) -> None:
             counted = True
             await session.run()
             log.info("session end mode=e2e")
+            return
+
+        if mode == "simul":
+            target_code = str(hello.get("target_lang") or "eng")
+            if target_code not in SIMUL_TARGET_CODES:
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": f"SimulS2ST-Omni 不支持的目标语言：{target_code}",
+                    }
+                )
+                await websocket.close(code=1002)
+                return
+            session = SimulSession(websocket, target_code, SIMUL_URL)
+            log.info(
+                "session start mode=simul target=%s direction=%s",
+                target_code,
+                session.direction,
+            )
+            metrics.SESSION_STATUS.labels(status="started").inc()
+            metrics.SESSIONS_ACTIVE.inc()
+            metrics.SESSION_TTS_MODE.labels(
+                tts_mode="simul",
+                tts_enabled="true",
+            ).inc()
+            counted = True
+            await session.run()
+            log.info("session end mode=simul")
             return
 
         source_code = str(hello.get("source_lang") or "auto")

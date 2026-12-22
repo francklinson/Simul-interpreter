@@ -1,0 +1,21 @@
+[Unit]
+Description=Local simultaneous interpreter - SimulS2ST-Omni realtime E2E research service
+After=network.target
+Conflicts=simul-interpreter.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/e2e-repro/simuls2st/repo
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+Environment=SIMULS2ST_MODEL_ROOT=%h/Audio/e2e-repro/simuls2st/cache/weights
+Environment=PYTHONPATH=%h/Audio/e2e-repro/simuls2st/repo
+ExecStart=%h/Audio/e2e-repro/simuls2st/envs/inference/bin/python -m demo.server --host 127.0.0.1 --port 8766 --device cuda:0 --default-direction zh2en --default-latency 2 --thinker-num-beams 4
+Restart=on-failure
+RestartSec=4
+TimeoutStartSec=180
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

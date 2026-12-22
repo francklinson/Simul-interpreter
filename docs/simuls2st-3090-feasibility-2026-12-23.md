@@ -88,3 +88,14 @@ DIRECTION=en2zh PORT=8767 BEAMS=4 \
 ```
 
 脚本只启动/停止测试用 demo 服务，不修改或启动生产服务。
+
+## 后续集成结果（2026-12-23）
+
+- 已新增 `app/simul_session.py`，复用现有 8765 网关、网页、麦克风/耳机选择和流式
+  播放器，增加「端到端 SimulS2ST-Omni（中英）」模式；详见
+  [SimulS2ST-Omni 模式](simuls2st-mode.md)。
+- 端到端链路实测通过：网关 + Simul 一起运行时峰值约 **21.3GB / 24GB**，剩余约
+  2.7GB；不能与完整级联/Seamless 栈同时常驻。
+- 真实 headless Chrome + 假麦克风验证：页面切到 Simul 模式、目标列表只剩中英、
+  开始/停止、字幕和模式状态均正常；en→zh 字幕得到
+  「今天天气不错，我们去公园散步吧。」。

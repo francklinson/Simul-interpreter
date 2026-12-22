@@ -23,6 +23,21 @@ else
   echo "未找到 SeamlessStreaming 工作区，跳过端到端服务；页面只提供级联模式。"
 fi
 
+SIMUL_S2ST_HOME="$HOME/Audio/e2e-repro/simuls2st"
+SIMUL_S2ST_UNITS=(
+  "$PROJECT/systemd/simul-interpreter-simul.service"
+  "$PROJECT/systemd/simul-interpreter-simul-gateway.service"
+)
+if [[ -x "$SIMUL_S2ST_HOME/envs/inference/bin/python" && -f "$SIMUL_S2ST_HOME/repo/demo/server.py" ]]; then
+  for unit in "${SIMUL_S2ST_UNITS[@]}"; do
+    ln -sfn "$unit" "$UNIT_DIR/$(basename "$unit")"
+  done
+  SIMUL_S2ST_AVAILABLE=1
+else
+  SIMUL_S2ST_AVAILABLE=0
+  echo "未找到 SimulS2ST-Omni 工作区，跳过多模式服务；页面只提供级联/Seamless 模式。"
+fi
+
 systemctl --user daemon-reload
 AUDIOCPP_BIN="$HOME/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server"
 if [[ -x "$AUDIOCPP_BIN" ]]; then
@@ -65,3 +80,10 @@ fi
 echo
 echo "Open: http://127.0.0.1:8765"
 echo "Logs: journalctl --user -u simul-interpreter -u simul-interpreter-mt -u simul-interpreter-audiocpp -u simul-interpreter-seamless -f"
+if [[ "$SIMUL_S2ST_AVAILABLE" == "1" ]]; then
+  echo
+  echo "SimulS2ST-Omni 模式已安装，但不会和当前级联/Seamless 栈自动同时启动。"
+  echo "切换到 Simul 栈（推荐 24GB 单卡使用）：./scripts/use_simul_stack.sh"
+  echo "切回级联/Seamless 栈：./scripts/use_cascade_stack.sh"
+  echo "希望开机默认 Simul 栈：./scripts/use_simul_stack.sh --enable"
+fi
