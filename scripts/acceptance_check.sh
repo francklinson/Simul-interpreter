@@ -10,23 +10,43 @@ if [[ -n "${SIMUL_ACCESS_TOKEN:-}" ]]; then
   AUTH=(-H "Authorization: Bearer ${SIMUL_ACCESS_TOKEN}")
 fi
 
+SIMUL_PROFILE=0
+if systemctl --user is-active --quiet simul-interpreter-simul-gateway.service; then
+  SIMUL_PROFILE=1
+fi
+
 echo "[1/4] systemd services"
-for unit in simul-interpreter.service simul-interpreter-mt.service simul-interpreter-audiocpp.service; do
-  systemctl --user is-active --quiet "$unit"
-  echo "  $unit active"
-done
-systemctl is-active --quiet ollama
-echo "  ollama.service active"
+if [[ "$SIMUL_PROFILE" == "1" ]]; then
+  echo "  profile: SimulS2ST-Omni (24GB)"
+  for unit in simul-interpreter-simul.service simul-interpreter-simul-gateway.service; do
+    systemctl --user is-active --quiet "$unit"
+    echo "  $unit active"
+  done
+else
+  echo "  profile: cascade + Seamless"
+  for unit in simul-interpreter.service simul-interpreter-mt.service simul-interpreter-audiocpp.service; do
+    systemctl --user is-active --quiet "$unit"
+    echo "  $unit active"
+  done
+  systemctl is-active --quiet ollama
+  echo "  ollama.service active"
+fi
 
 echo "[2/4] gateway readiness"
 curl -fsS --max-time 10 http://127.0.0.1:8765/api/ready > /tmp/simul-acceptance-ready.json
-python3 - "$PROJECT" <<'PY'
+python3 - "$PROJECT" "$SIMUL_PROFILE" <<'PY'
 import json, sys
 d=json.load(open('/tmp/simul-acceptance-ready.json'))
-print('  ready =', d.get('ready'), 'degraded =', d.get('degraded'))
+profile = sys.argv[2]
+print('  ready =', d.get('ready'), 'cascade_ready =', d.get('cascade_ready'),
+      'simul =', d.get('simul'), 'degraded =', d.get('degraded'))
 print('  ASR =', d.get('asr', {}).get('asr'))
 print('  TTS primary =', d.get('tts_backend'), 'Python fallback =', d.get('asr', {}).get('tts'))
-print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
+if profile == '1':
+    if not d.get('simul'):
+        raise SystemExit('SimulS2ST-Omni service is not ready')
+else:
+    print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
 if not d.get('ready'):
     raise SystemExit('gateway is not ready')
 PY
@@ -38,6 +58,9 @@ curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/metrics \
   | sort
 
 echo "[4/4] tests and Ollama residency"
+if [[ "$SIMUL_PROFILE" == "1" ]]; then
+  echo "  Simul profile: Ollama model is expected to be unloaded"
+fi
 ollama ps | sed -n '1,3p'
 .venv/bin/python -m unittest discover -s tests
 echo "acceptance check passed"
