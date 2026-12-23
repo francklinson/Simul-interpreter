@@ -103,7 +103,9 @@ ls ~/Audio/e2e-repro/simuls2st/repo/demo/server.py
 Simul profile 启动：
 
 - `simul-interpreter-simul.service`：8766，模型服务；
-- `simul-interpreter-simul-gateway.service`：8765，复用前端/鉴权/会话锁；
+- `simul-interpreter-simul-gateway.service`：8765，复用前端/鉴权/会话锁；设置
+  `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，整栈约 15GB 显存，页面中级联
+  模式禁用；
 - 原 `simul-interpreter.service` 与 MT/audio.cpp/Seamless 单元不变，但需要停止。
 
 切回：
@@ -113,8 +115,9 @@ Simul profile 启动：
 # 或 ./scripts/use_cascade_stack.sh --enable  # 改为开机默认级联/Seamless
 ```
 
-Simul profile 下 `/api/ready` 在 `simul=true` 且网关的 ASR/TTS 引擎已加载时返回
-200；`cascade_ready=false` 表示级联 MT 未启动。完整说明见
+Simul profile 下 `/api/ready` 在 `simul=true` 时返回 200；`cascade_ready=false`
+表示级联引擎/MT 未加载（`engine.ready=false`、`asr=disabled (Simul profile)`）。
+完整说明见
 [SimulS2ST-Omni 模式](simuls2st-mode.md)。
 
 ## 3. Caddy：HTTPS 与 WebSocket
@@ -290,6 +293,7 @@ WebSocket 基准。
 | `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
 | `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证 |
 | `SIMUL_SIMUL_URL` | WebSocket URL | SimulS2ST-Omni 服务地址，默认 `ws://127.0.0.1:8766` |
+| `SIMUL_SKIP_CASCADE` | `1`/`0` | Simul profile 置 `1`：不加载级联 ASR/TTS，释放约 6.4GB 显存；级联模式禁用 |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
 
 术语表示例：

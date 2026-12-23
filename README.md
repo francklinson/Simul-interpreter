@@ -35,7 +35,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   或端到端 SimulS2ST-Omni（中英）
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
   三个进程合计约 13.6 GB 显存；同时运行 Seamless 时总计约 21 GB；
-  Simul 栈（网关 + Simul）实测约 21–22 GB，两者不能同时常驻
+  Simul 栈（Simul profile 网关不加载级联 ASR/TTS + Simul）实测约 15 GB，两者不能同时常驻
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
@@ -57,7 +57,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 端到端模式：SeamlessStreaming 自动识别源语言，支持 36 种目标语音；仅字幕为译文，
   不提供级联的源语言/音色选择。详见 [端到端模式](docs/e2e-mode.md)
 - 端到端 SimulS2ST-Omni：仅中英双向，目标语言决定方向，使用现有网页面板/耳机选择/
-  流式播放；网关用 VAD 分段，长静音不会送入模型；3090 实测峰值约 21–22GB（网关+模型）。详见
+  流式播放；网关用 VAD 分段，长静音不会送入模型；Simul profile 不加载级联 ASR/TTS，
+  3090 实测约 15GB（网关+模型）。详见
   [SimulS2ST-Omni 模式](docs/simuls2st-mode.md)
 
 ## 文档
@@ -412,6 +413,10 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
   整段 WAV 播放。
 - 低延迟依赖外部 `audio.cpp` 服务的构建产物；如果它缺失或异常，会自动回退到较慢的
   Python Qwen3-TTS。
+- 页面已移除全屏模糊/`backdrop-filter` 等重渲染效果，但 Chrome 若退化为软件渲染
+  （GPU 进程带 `--use-gl=disabled`，占满一个 CPU 核），页面仍会卡顿；完全退出并
+  重开 Chrome 可恢复硬件加速，检查 `chrome://gpu`。详见
+  [SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
 - 为了保留回退路径，Python Qwen3-TTS 和 audio.cpp TTS 会同时加载同一组权重，
   显存占用高于只运行一条 TTS 路径。
 - 每段语音输入最多约 5.5 秒，超过会强制切段；这会影响长句的翻译完整性。

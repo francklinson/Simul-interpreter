@@ -85,8 +85,10 @@ Let's go!`；修复后只输出一句并在 5 秒内结束。完全静音 3 秒�
 - 独立 Python 3.12 环境：`~/Audio/e2e-repro/simuls2st/envs/inference`
   （torch 2.7.1+cu128、transformers 4.52.3、peft、simuleval 1.1.4 等）；
 - 演示服务默认 4 beams、L=2，监听 `127.0.0.1:8766`；模型加载约 8 秒；
-- 3090 实测：Simul 服务单独峰值约 14.9GB；与现有网关（Qwen3-ASR 1.7B +
-  Qwen3-TTS 0.6B）一起峰值约 **21–22GB / 24GB**，剩余约 2–3GB。
+- 3090 实测：Simul 服务单独峰值约 14.9GB；Simul profile 的网关设置
+  `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR 1.7B / Qwen3-TTS 0.6B，整栈约
+  **15GB / 24GB**，剩余约 9GB。若网关仍加载级联模型，整栈约 21–22GB，只剩 2–3GB，
+  会挤压浏览器/桌面显存，因此 Simul profile 默认关闭级联引擎。
 
 ## 部署与 24GB 约束
 
@@ -94,7 +96,7 @@ Let's go!`；修复后只输出一句并在 5 秒内结束。完全静音 3 秒�
 
 | 栈 | 组成 | 约显存 |
 |---|---|---:|
-| **Simul 栈** | `simul-interpreter-simul.service` + `simul-interpreter-simul-gateway.service` | ~21–22GB |
+| **Simul 栈** | `simul-interpreter-simul.service` + `simul-interpreter-simul-gateway.service`（不加载级联 ASR/TTS） | ~15GB |
 | **原有级联/Seamless 栈** | gateway + MT + audio.cpp + Seamless（按需） | ~21GB（含 Seamless） |
 
 RTX 3090 24GB **不能同时运行**两套栈中的完整服务。因此新增独立的
@@ -124,8 +126,9 @@ cd ~/Audio/simul-interpreter
   `keep_alive=-1` 会让 MT 模型继续占着约 6GB 显存；不卸载的话 Simul 栈会 OOM。
 - 当前部署状态以 `systemctl --user is-active` 和
   `curl http://127.0.0.1:8765/api/config` 的 `simul.available` 为准。
-- Simul 栈的网关仍加载 Qwen3-ASR 1.7B / Qwen3-TTS 0.6B 作为级联引擎（现有代码共享），
-  但 MT 与 Seamless 未启动，因此级联/Seamless 模式不可用；这是 24GB 单卡的取舍。
+- Simul 栈的网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，页面中
+  级联模式禁用；这释放约 6.4GB 显存给浏览器/桌面，也是页面流畅度的一部分。
+  需要级联/Seamless 时请用 `use_cascade_stack.sh` 切回完整栈。
 - 要让 Simul 与完整级联/Seamless 同时可用，需要更大显存或把网关改造成按模式懒加载；
   当前没有做这个改造。
 
@@ -165,6 +168,35 @@ journalctl --user -u simul-interpreter-simul -u simul-interpreter-simul-gateway 
 - 端到端延迟（模型侧、L=2）：zh→en first_audio 约 2.18s，en→zh 约 2.00s；
   通过网关 + 32ms 采集帧时 en→zh first_audio 约 2.78s。首音包含 2s 缓冲；
   比级联 0.87s 慢，属于质量/延迟权衡。
+
+## 页面卡顿 / Chrome 软件渲染（2026-12-23 排查）
+
+22:21 用户反馈运行页面很卡。排查结果：
+
+- 卡顿时段 `simul-interpreter-simul-gateway` 的 CPU 约 1%，Simul 服务约 0.3%；
+  真正吃满一个核的是 **Chrome 的 GPU 进程**（`--type=gpu-process`，约 85% CPU），
+  且它的启动参数是 `--use-gl=disabled`，页面 renderer 带 `--disable-gpu-compositing`
+  ——即当前 Chrome 实例在**软件渲染**。同一台机器上另起一个 Chrome 测试时，GPU 进程
+  正常使用硬件（NVIDIA）并能被 `nvidia-smi` 看到，说明驱动/显示环境本身可用。
+- 当时 Simul 栈仍加载了 Simul profile 用不到的级联 Qwen3-ASR 1.7B / Qwen3-TTS
+  0.6B，显存约 22.5GB/24GB，只剩约 1.5GB；Chrome 可能在 GPU 进程初始化/恢复时失败，
+  回退到软件渲染。
+- 旧页面有全屏 `filter: blur(90px)` 环境光、`backdrop-filter: blur(18px)` 面板，
+  在软件合成下持续动画会把 GPU 进程 CPU 拉到很高。
+
+已处理：
+
+1. Simul profile 网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 ASR/TTS；显存从
+   ~22.5GB 降到 **~14.9GB**，空闲约 **9GB**；级联模式在 Simul profile 下禁用。
+2. 页面移除 90px 全屏模糊和 18px backdrop-filter，改用径向渐变；软件渲染
+   Chrome 空载时 GPU 进程 CPU 从约 80% 降到约 **17%**（实测临时 Chrome）。
+3. 页面资源版本更新（`app.js?v=10`、`style.css?v=5`），刷新即可生效。
+
+**需要用户做一次**：刷新页面后，**完全退出并重开 Chrome**（或在地址栏打开
+`chrome://restart`）以重新启用硬件加速；打开 `chrome://gpu` 应看到
+`GL_RENDERER: ANGLE (NVIDIA GeForce RTX 3090 ...)` 而不是 SwiftShader/Software。
+Chrome 在回退到软件渲染后通常不会自动切回，必须重启浏览器。重启后 GPU 进程
+不再占用一个 CPU 核，页面应恢复流畅。
 
 ## 限制
 

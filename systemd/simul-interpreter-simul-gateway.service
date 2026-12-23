@@ -1,5 +1,5 @@
 [Unit]
-Description=Local simultaneous interpreter - SimulS2ST-Omni gateway profile
+Description=Local simultaneous interpreter - SimulS2ST-Omni gateway profile (cascade models disabled)
 Wants=network.target simul-interpreter-simul.service
 After=network.target simul-interpreter-simul.service
 Conflicts=simul-interpreter.service
@@ -12,6 +12,7 @@ Environment=HF_HUB_OFFLINE=1
 Environment=TRANSFORMERS_VERBOSITY=error
 Environment=SIMUL_HOST=127.0.0.1
 Environment=SIMUL_PORT=8765
+Environment=SIMUL_SKIP_CASCADE=1
 Environment=SIMUL_MT_URL=http://127.0.0.1:8002
 Environment=SIMUL_E2E_URL=http://127.0.0.1:8000
 Environment=SIMUL_SIMUL_URL=ws://127.0.0.1:8766

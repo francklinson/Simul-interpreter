@@ -56,6 +56,12 @@ E2E_URL = os.environ.get("SIMUL_E2E_URL", "http://127.0.0.1:8000").rstrip("/")
 SIMUL_URL = os.environ.get("SIMUL_SIMUL_URL", "ws://127.0.0.1:8766").strip()
 VOICE_IDS = {voice["id"] for voice in VOICES}
 TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
+CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 AUDIOCPP_URL = os.environ.get(
     "SIMUL_AUDIOCPP_URL", "http://127.0.0.1:8093"
 ).rstrip("/")
@@ -67,6 +73,30 @@ try:
     MT_CONTEXT_TURNS = int(os.environ.get("SIMUL_MT_CONTEXT_TURNS", "0") or 0)
 except ValueError:
     MT_CONTEXT_TURNS = 0
+
+
+class DisabledEngine:
+    """Stand-in for the Simul-only profile where cascade ASR/TTS are not loaded."""
+
+    ready = False
+    tts_sample_rate = 24000
+    device = "disabled"
+
+    def info(self) -> dict[str, Any]:
+        return {
+            "ready": False,
+            "device": "disabled",
+            "asr": "disabled (Simul profile)",
+            "tts": "disabled (Simul profile)",
+            "tts_sample_rate": self.tts_sample_rate,
+            "load_seconds": {},
+        }
+
+    def transcribe(self, *args: Any, **kwargs: Any) -> tuple[str, str | None, str | None]:
+        raise RuntimeError("cascade ASR is disabled in the Simul profile")
+
+    def synthesize(self, *args: Any, **kwargs: Any) -> bytes:
+        raise RuntimeError("cascade TTS is disabled in the Simul profile")
 
 VAD_PROFILES = {
     "fast": {"min_silence_ms": 400, "max_speech_ms": 5500, "min_speech_ms": 300},
@@ -301,12 +331,19 @@ def load_glossary(path: str) -> list[dict[str, str]]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info(
-        "starting local interpreter; backend=%s loading ASR and Python TTS...",
-        TTS_BACKEND,
-    )
-    engine = AppEngine()
-    await asyncio.to_thread(engine.load)
+    if CASCADE_ENABLED:
+        log.info(
+            "starting local interpreter; backend=%s loading ASR and Python TTS...",
+            TTS_BACKEND,
+        )
+        engine: Any = AppEngine()
+        await asyncio.to_thread(engine.load)
+    else:
+        log.info(
+            "starting SimulS2ST-only gateway; cascade ASR/TTS disabled "
+            "(SIMUL_SKIP_CASCADE=1)"
+        )
+        engine = DisabledEngine()
     app.state.engine = engine
     app.state.mt_client = httpx.AsyncClient(
         base_url=MT_URL,
@@ -317,11 +354,14 @@ async def lifespan(app: FastAPI):
             base_url=AUDIOCPP_URL,
             timeout=httpx.Timeout(120.0, connect=2.0),
         )
-        if AUDIOCPP_ENABLED
+        if CASCADE_ENABLED and AUDIOCPP_ENABLED
         else None
     )
     app.state.audiocpp_model = AUDIOCPP_MODEL
-    app.state.tts_backend = "audiocpp" if AUDIOCPP_ENABLED else "python"
+    if not CASCADE_ENABLED:
+        app.state.tts_backend = "disabled"
+    else:
+        app.state.tts_backend = "audiocpp" if AUDIOCPP_ENABLED else "python"
     app.state.mt_glossary = load_glossary(MT_GLOSSARY_FILE)
     app.state.mt_context_turns = max(0, MT_CONTEXT_TURNS)
     try:
@@ -336,11 +376,13 @@ async def lifespan(app: FastAPI):
     app.state.session_gate = asyncio.Lock()
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
-        if app.state.audiocpp_client is not None
+        if CASCADE_ENABLED and app.state.audiocpp_client is not None
         else None
     )
-    pipeline_warmup_task = asyncio.create_task(
-        warmup_pipeline(engine, app.state.mt_client)
+    pipeline_warmup_task = (
+        asyncio.create_task(warmup_pipeline(engine, app.state.mt_client))
+        if CASCADE_ENABLED
+        else None
     )
     gpu_metrics_task = asyncio.create_task(poll_gpu_metrics())
     log.info("gateway ready: %s", engine.info())
@@ -427,7 +469,7 @@ async def health() -> dict[str, Any]:
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
     simul = await simul_available()
     cascade_ready = bool(app.state.engine.ready and mt.get("ready"))
-    ready = bool(app.state.engine.ready and (mt.get("ready") or simul))
+    ready = bool(cascade_ready or simul)
     degraded = bool(
         ready
         and not simul
@@ -435,7 +477,7 @@ async def health() -> dict[str, Any]:
         and not audiocpp.get("ready")
     )
     return {
-        "ok": bool(app.state.engine.ready),
+        "ok": bool(app.state.engine.ready or simul),
         "live": True,
         "ready": ready,
         "cascade_ready": cascade_ready,
@@ -473,6 +515,7 @@ async def config() -> dict[str, Any]:
         "voices": VOICES,
         "dialects": DIALECT_NAMES,
         "engine": engine.info(),
+        "cascade": {"enabled": CASCADE_ENABLED},
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
@@ -501,6 +544,11 @@ async def preview(
     lang: str = Query(...),
     speaker: str | None = Query(default=None),
 ) -> Response:
+    if not app.state.engine.ready:
+        raise HTTPException(
+            status_code=503,
+            detail="当前为 SimulS2ST 专用网关，级联 ASR/TTS 模型未加载。",
+        )
     if lang not in TARGET_CODES:
         raise HTTPException(status_code=404, detail=f"不支持的目标语言：{lang}")
     info = LANGUAGES[lang]
@@ -651,6 +699,16 @@ async def stream(websocket: WebSocket) -> None:
             counted = True
             await session.run()
             log.info("session end mode=simul")
+            return
+
+        if not engine.ready:
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "message": "当前为 SimulS2ST 专用网关，级联 ASR/MT/TTS 模型未加载。",
+                }
+            )
+            await websocket.close(code=1002)
             return
 
         source_code = str(hello.get("source_lang") or "auto")

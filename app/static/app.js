@@ -371,6 +371,8 @@ function refreshUi() {
           ? "准备就绪（SimulS2ST-Omni）"
           : "准备就绪（端到端）"
       );
+    } else if (state.config.cascade?.enabled === false) {
+      setStageStatus("SimulS2ST-Omni 服务未启动");
     } else if (!state.config.engine.ready) {
       setStageStatus("正在加载本地模型…");
     } else if (!state.config.mt.ready) {
@@ -629,6 +631,10 @@ function populateConfig(config) {
     (option) => option.value === "e2e"
   );
   if (e2eOption) e2eOption.disabled = !state.e2eAvailable;
+  const cascadeOption = [...els.modeSelect.options].find(
+    (option) => option.value === "cascade"
+  );
+  if (cascadeOption) cascadeOption.disabled = config.cascade?.enabled === false;
   const simulOption = [...els.modeSelect.options].find(
     (option) => option.value === "simul"
   );
@@ -642,6 +648,11 @@ function switchMode(mode) {
   if (mode === state.mode) return;
   if (state.phase !== "idle") {
     els.modeSelect.value = state.mode;
+    return;
+  }
+  if (mode === "cascade" && state.config?.cascade?.enabled === false) {
+    els.modeSelect.value = state.mode;
+    showBanner("当前为 SimulS2ST 专用网关，级联模型未加载。", "mode");
     return;
   }
   if (mode === "e2e" && !state.e2eAvailable) {
