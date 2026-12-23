@@ -178,8 +178,13 @@ function targetShortLabel() {
 function updateE2eNote() {
   if (!streamingMode()) return;
   if (state.mode === "simul") {
-    els.e2eNote.textContent =
+    let note =
       "仅支持中文↔英语；选择目标语言后源语言自动确定为另一种（中文→英语 / 英语→中文）；SimulS2ST-Omni 直接生成译文语音，不提供级联的源语言、音色选择。建议使用耳机：外放扬声器时译文可能被麦克风再次拾取。";
+    if (state.config?.cascade?.enabled === false) {
+      note +=
+        " 当前为 Simul 专用栈，级联/Seamless 已停用；切回请运行 ./scripts/use_cascade_stack.sh 并刷新页面。";
+    }
+    els.e2eNote.textContent = note;
     return;
   }
   const target = els.targetSelect.value;
