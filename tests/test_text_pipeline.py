@@ -21,6 +21,38 @@ class TTSTextNormalizerTests(unittest.TestCase):
         normalizer = TTSTextNormalizer({"zh": {"API": "A P I"}})
         self.assertEqual(normalizer.normalize("这个 API 可用。", "zh"), "这个 A P I 可用。")
 
+    def test_chinese_dates_units_and_currency(self) -> None:
+        normalizer = TTSTextNormalizer()
+        self.assertEqual(
+            normalizer.normalize(
+                "会议定于2026-12-23 14:30开始，预算增加12.5%，距离5km，"
+                "重量3kg，气温30°C，费用$12.5。",
+                "zh",
+            ),
+            "会议定于2026年12月23日 14点30分开始,预算增加百分之12.5,"
+            "距离5公里,重量3公斤,气温30摄氏度,费用12.5美元。",
+        )
+
+    def test_english_dates_units_and_currency(self) -> None:
+        normalizer = TTSTextNormalizer()
+        self.assertEqual(
+            normalizer.normalize(
+                "The meeting on 2026-12-23 costs $1,250.50, is 12.5% over "
+                "budget, 5km away, 3kg, 30°C, e.g. this.",
+                "en",
+            ),
+            "The meeting on December 23, 2026 costs 1,250.50 dollars, is "
+            "12.5 percent over budget, 5 kilometers away, 3 kilograms, "
+            "30 degrees Celsius, for example this.",
+        )
+
+    def test_symbol_rules_leave_other_languages_alone(self) -> None:
+        normalizer = TTSTextNormalizer()
+        self.assertEqual(
+            normalizer.normalize("Le 2026-12-23 coûte 5km et 12.5%.", "fr"),
+            "Le 2026-12-23 coûte 5km et 12.5%.",
+        )
+
 
 class MTPromptTests(unittest.TestCase):
     def test_default_prompts(self) -> None:
