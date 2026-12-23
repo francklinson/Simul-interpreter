@@ -1,0 +1,458 @@
+{
+  "fast": {
+    "min_silence_ms": 400,
+    "clips": 16,
+    "over_segmented": 0,
+    "endpoint_after_clip_ms": -401.2,
+    "rows": [
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.74,
+        "segments": 1,
+        "seg_durs": [
+          3.39
+        ],
+        "end_after_clip": -0.452
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 3.9,
+        "segments": 1,
+        "seg_durs": [
+          2.94
+        ],
+        "end_after_clip": -0.252
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.8,
+        "segments": 1,
+        "seg_durs": [
+          3.55
+        ],
+        "end_after_clip": -0.448
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 5.1,
+        "segments": 1,
+        "seg_durs": [
+          3.87
+        ],
+        "end_after_clip": -0.332
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 3.66,
+        "segments": 1,
+        "seg_durs": [
+          2.53
+        ],
+        "end_after_clip": -0.396
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.62,
+        "segments": 1,
+        "seg_durs": [
+          3.52
+        ],
+        "end_after_clip": -0.428
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.38,
+        "segments": 1,
+        "seg_durs": [
+          3.17
+        ],
+        "end_after_clip": -0.316
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          3.65
+        ],
+        "end_after_clip": -0.376
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 5.1,
+        "segments": 1,
+        "seg_durs": [
+          3.42
+        ],
+        "end_after_clip": -0.684
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          4.54
+        ],
+        "end_after_clip": 0.136
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          3.23
+        ],
+        "end_after_clip": -0.888
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.96,
+        "segments": 1,
+        "seg_durs": [
+          2.85
+        ],
+        "end_after_clip": -0.632
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.96,
+        "segments": 1,
+        "seg_durs": [
+          3.39
+        ],
+        "end_after_clip": -0.312
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.68,
+        "segments": 1,
+        "seg_durs": [
+          3.33
+        ],
+        "end_after_clip": -0.744
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.6,
+        "segments": 1,
+        "seg_durs": [
+          2.88
+        ],
+        "end_after_clip": -0.048
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.44,
+        "segments": 1,
+        "seg_durs": [
+          3.49
+        ],
+        "end_after_clip": -0.248
+      }
+    ]
+  },
+  "balanced": {
+    "min_silence_ms": 550,
+    "clips": 16,
+    "over_segmented": 0,
+    "endpoint_after_clip_ms": -241.2,
+    "rows": [
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.74,
+        "segments": 1,
+        "seg_durs": [
+          3.39
+        ],
+        "end_after_clip": -0.292
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 3.9,
+        "segments": 1,
+        "seg_durs": [
+          2.94
+        ],
+        "end_after_clip": -0.092
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.8,
+        "segments": 1,
+        "seg_durs": [
+          3.55
+        ],
+        "end_after_clip": -0.288
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 5.1,
+        "segments": 1,
+        "seg_durs": [
+          3.87
+        ],
+        "end_after_clip": -0.172
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 3.66,
+        "segments": 1,
+        "seg_durs": [
+          2.53
+        ],
+        "end_after_clip": -0.236
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.62,
+        "segments": 1,
+        "seg_durs": [
+          3.52
+        ],
+        "end_after_clip": -0.268
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.38,
+        "segments": 1,
+        "seg_durs": [
+          3.17
+        ],
+        "end_after_clip": -0.156
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          3.65
+        ],
+        "end_after_clip": -0.216
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 5.1,
+        "segments": 1,
+        "seg_durs": [
+          3.42
+        ],
+        "end_after_clip": -0.524
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          4.54
+        ],
+        "end_after_clip": 0.296
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          3.23
+        ],
+        "end_after_clip": -0.728
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.96,
+        "segments": 1,
+        "seg_durs": [
+          2.85
+        ],
+        "end_after_clip": -0.472
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.96,
+        "segments": 1,
+        "seg_durs": [
+          3.39
+        ],
+        "end_after_clip": -0.152
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.68,
+        "segments": 1,
+        "seg_durs": [
+          3.33
+        ],
+        "end_after_clip": -0.584
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.6,
+        "segments": 1,
+        "seg_durs": [
+          2.88
+        ],
+        "end_after_clip": 0.112
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.44,
+        "segments": 1,
+        "seg_durs": [
+          3.49
+        ],
+        "end_after_clip": -0.088
+      }
+    ]
+  },
+  "accurate": {
+    "min_silence_ms": 700,
+    "clips": 16,
+    "over_segmented": 0,
+    "endpoint_after_clip_ms": -81.2,
+    "rows": [
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.74,
+        "segments": 1,
+        "seg_durs": [
+          3.39
+        ],
+        "end_after_clip": -0.132
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 3.9,
+        "segments": 1,
+        "seg_durs": [
+          2.94
+        ],
+        "end_after_clip": 0.068
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.8,
+        "segments": 1,
+        "seg_durs": [
+          3.55
+        ],
+        "end_after_clip": -0.128
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 5.1,
+        "segments": 1,
+        "seg_durs": [
+          3.87
+        ],
+        "end_after_clip": -0.012
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 3.66,
+        "segments": 1,
+        "seg_durs": [
+          2.53
+        ],
+        "end_after_clip": -0.076
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.62,
+        "segments": 1,
+        "seg_durs": [
+          3.52
+        ],
+        "end_after_clip": -0.108
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.38,
+        "segments": 1,
+        "seg_durs": [
+          3.17
+        ],
+        "end_after_clip": 0.004
+      },
+      {
+        "lang": "cmn_hans_cn",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          3.65
+        ],
+        "end_after_clip": -0.056
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 5.1,
+        "segments": 1,
+        "seg_durs": [
+          3.42
+        ],
+        "end_after_clip": -0.364
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          4.54
+        ],
+        "end_after_clip": 0.456
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.92,
+        "segments": 1,
+        "seg_durs": [
+          3.23
+        ],
+        "end_after_clip": -0.568
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.96,
+        "segments": 1,
+        "seg_durs": [
+          2.85
+        ],
+        "end_after_clip": -0.312
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.96,
+        "segments": 1,
+        "seg_durs": [
+          3.39
+        ],
+        "end_after_clip": 0.008
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.68,
+        "segments": 1,
+        "seg_durs": [
+          3.33
+        ],
+        "end_after_clip": -0.424
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 3.6,
+        "segments": 1,
+        "seg_durs": [
+          2.88
+        ],
+        "end_after_clip": 0.272
+      },
+      {
+        "lang": "en_us",
+        "clip_dur": 4.44,
+        "segments": 1,
+        "seg_durs": [
+          3.49
+        ],
+        "end_after_clip": 0.072
+      }
+    ]
+  }
+}

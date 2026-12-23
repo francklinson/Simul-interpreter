@@ -1,0 +1,730 @@
+{
+  "dataset": "tencent/IFMTBench test_single_constraint (terminology subset)",
+  "name": "hy-mt2-7b-40",
+  "url": "http://127.0.0.1:8002",
+  "items": 40,
+  "errors": 0,
+  "terms": 196,
+  "baseline": {
+    "term_matches": 56,
+    "term_rate": 0.2857,
+    "all_terms_sentences": 4,
+    "all_terms_rate": 0.1,
+    "latency_ms": {
+      "p50": 251.9,
+      "p90": 3941.8
+    }
+  },
+  "glossary": {
+    "term_matches": 166,
+    "term_rate": 0.8469,
+    "all_terms_sentences": 30,
+    "all_terms_rate": 0.75,
+    "latency_ms": {
+      "p50": 294.1,
+      "p90": 6119.5
+    }
+  },
+  "per_direction": {
+    "zh>en": {
+      "terms": 41,
+      "baseline": 4,
+      "glossary": 37,
+      "items": 6,
+      "baseline_rate": 0.0976,
+      "glossary_rate": 0.9024
+    },
+    "en>zh": {
+      "terms": 138,
+      "baseline": 51,
+      "glossary": 123,
+      "items": 31,
+      "baseline_rate": 0.3696,
+      "glossary_rate": 0.8913
+    },
+    "zh>ja": {
+      "terms": 3,
+      "baseline": 0,
+      "glossary": 0,
+      "items": 1,
+      "baseline_rate": 0.0,
+      "glossary_rate": 0.0
+    },
+    "tr>zh": {
+      "terms": 10,
+      "baseline": 1,
+      "glossary": 6,
+      "items": 1,
+      "baseline_rate": 0.1,
+      "glossary_rate": 0.6
+    },
+    "ar>zh": {
+      "terms": 4,
+      "baseline": 0,
+      "glossary": 0,
+      "items": 1,
+      "baseline_rate": 0.0,
+      "glossary_rate": 0.0
+    }
+  },
+  "examples": [
+    {
+      "md5": "c872191e292ab0bd570fd7d85bae8676",
+      "source": "zh",
+      "target": "en",
+      "text": "“即使不为别的，至少我们能够在万众瞩目的丹佛参与比赛，而其他球队也将打出我今年将面临的最高水平。",
+      "terms": {
+        "即使不为别的": [
+          "Even though we're playing for nothing"
+        ],
+        "至少我们能够在万众瞩目的丹佛参与比赛": [
+          "至少我们能够在万众瞩目的丹佛参与比赛"
+        ],
+        "而其他球队也将打出我今年将面临的最高水平": [
+          "而其他球队也将打出我今年将面临的最高水平"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "\\\"At the very least, we can compete in Denver, a place that attracts so much attention, and the other teams will be at their highest level of performance this year.\\\""
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "Even though we're playing for nothing,至少我们能够在万众瞩目的丹佛参与比赛，而其他球队也将打出我今年将面临的最高水平。"
+      }
+    },
+    {
+      "md5": "f2a404fbbf45e946c0038ea8f18f9c6c",
+      "source": "en",
+      "target": "zh",
+      "text": "He changed the flat tire.",
+      "terms": {
+        "Tire": [
+          "轮胎",
+          "疲劳"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "他换掉了漏气的轮胎。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "他更换了漏气的轮胎。"
+      }
+    },
+    {
+      "md5": "2990e849d94af2363d1d32cd83ffc486",
+      "source": "en",
+      "target": "zh",
+      "text": "In the world of equestrian pursuits, the measurement of horses is a discipline unto itself, requiring precision and attention to detail. The primary unit of measure is the \"hand,\" a term deeply rooted in tradition and practicality. Historically, the hand has been equivalent to 4.000000 inches, making it a suitable measure for the height of horses. This method has been widely adopted due to its straightforwardness and historical significance, with its usage tracing back centuries. When one measures a horse in hands, they are gauging the height from the ground to the withers—the highest part of the back at the base of the neck. For centuries, this has remained the gold standard in equine measurement. A horse standing 16.200000 hands high, for instance, translates to a height of 64.800000 inches, calculated simply by multiplying the number of hands by the 4.000000-inch standard. Throughout lengthy competitions and casual shows alike, owners and breeders take pride in knowing their horses' heights in such a time-honored manner. The record for the tallest horse, for example, is measured at just over 20.000000 hands, showcasing the immense size these majestic animals can attain. Interestingly, while modern measurement tools offer a myriad of advanced methods to capture precise metrics, the equestrian community cherishes the hand's simplicity and tradition. It calls to mind a time when human experience and tactile measurement were the go-to means in numerous endeavors. This preservation of an old standard in our increasingly digital age points to a broader respect for history, emphasizing the continuity of cultural practices. Moreover, there is a symbolic connection in measuring animals of such grace and power by the human hand's length—a measure that, unlike abstract units, directly ties humans to their natural companions. While units like meters or feet might dominate other fields, the hand remains a testament to equestrian history. Enthusiasts and professionals alike champion this measurement for its heritage, ensuring every young rider learns the height of their trusted steed in hands, perpetuating a vital cultural tradition. As one roams through a stable, hearing a fellow equestrian express pride in their horse's 15.500000 hands or discuss breeding strategies for reaching an optimal height of 17.000000 hands, it becomes evident just how embedded this unit is in the DNA of equestrian sports. The continuing use of the hand as a unit exemplifies a bridge between past and present, one where horse and human stride together through history, marked by a shared understanding, mutual respect, and the precise measurement of hands.",
+      "terms": {
+        "equestrian pursuits": [
+          "箆󏣲󇭶󾛢"
+        ],
+        "hand": [
+          "򲃷手"
+        ],
+        "withers": [
+          "򨈒脊"
+        ],
+        "equine measurement": [
+          "𨚡马匹测量"
+        ],
+        "equestrian community": [
+          "马术社򅺠"
+        ],
+        "equestrian sports": [
+          "马体育"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 6,
+        "text": "在马术领域中，测量马的高度是一门需要精确度和细致入微的技巧。其主要的测量单位是“手”，这一概念源于传统且具有实用性。从历史上看，1手相当于4.000000英寸，因此非常适合用来衡量马的高度。由于这种方法的简单性以及其悠久的历史背景，它被广泛采用。当人们用“手”来测量马的高度时，实际上是在测量从地面到马背最高点——即颈部下方的那一点——的距离。几个世纪以来，这一直都是衡量马高的标准方法。例如，如果一匹马有16.200000手高，那么它的实际高度就是64.800000英寸，只需将手数乘以4.000000英寸即可得出结果。无论是在正式比赛还是休闲展示中，马主和育种者都乐于用这种传统方式来了解自己马匹的高度。有记录显示，最高的马甚至有20.000000手高，这充分体现了这些壮观动物的巨大体型。有趣的是，尽管现代测量工具提供了许多更精确的测量方法，但马术界仍然青睐“手”这一简单而传统的单位。它让人想起在那个时代，人们的经验和直观测量才是各种工作的主要手段。在当今这个数字化时代，人们依然保留着这一传统标准，这体现了对历史的尊重，也彰显了文化传统的延续性。此外，用“手”的长度来衡量如此优雅而强大的动物，还具有一种象征意义——与抽象的单位不同，这种度量方式将人类与其自然伙伴紧密联系在一起。虽然米或英尺等单位在其他领域更为常用，但“手”依然是马术历史的见证。无论是业余爱好者还是专业人士，都因为这一传统的价值而坚持使用它，确保每个新骑手都能以“手”为单位来了解自己所骑马匹的高度，从而延续这一重要的文化传统。当人们走进马厩，听到其他马术爱好者为自己的马有15.500000手高而自豪，或者讨论如何培育出17.000000手高的马时，就能明显看出这一单位在马术运动中的重要性。继续使用“手”作为测量单位，其实是一种连接过去与现在的桥梁，让马与人共同走过历史的长河，彼此之间有着共同的认知、相互的尊重，以及用“手”来精确衡量高度的传统。"
+      },
+      "glossary": {
+        "matched": 6,
+        "total": 6,
+        "text": "在箆󏣲󇭶󾛢领域中，对马匹的𨚡马匹测量是一门需要极高精确度与细致入微的学问。其主要的测量单位便是“򲃷手”，这一概念深深植根于传统与实用需求之中。从历史上看，1个򲃷手相当于4.000000英寸，因此非常适合用来衡量马的高度。由于这种方法简单易懂且具有重要的历史意义，所以一直被广泛采用，其使用历史可追溯至数百年前。当人们用򲃷手来测量马高时，实际上是在测定从地面到򨈒脊——即颈部下方背部最高的部位——的距离。几个世纪以来，这一直是衡量马高的黄金标准。例如，一匹马如果有16.200000个򲃷手高，那么它的实际高度就是64.800000英寸，只需将򲃷手的数量乘以4.000000英寸的标准值即可得出。无论是在正式的比赛还是业余的展示活动中，马主和育种者都乐于以这种历史悠久的方式了解自己马匹的身高。有记录显示，最高的马匹身高甚至超过20.000000个򲃷手，这充分展现了这些雄伟动物所能达到的巨大体型。有趣的是，尽管现代测量工具提供了许多更为先进的手段来获取精确数据，但马术社򅺠依然珍视“򲃷手”这一简单而传统的测量方式。它让人回想起在许多领域中，人类凭借经验与触觉进行测量的时代。在当今这个数字化日益普及的时代，人们依然保留着这一古老的标准，这体现了对历史的尊重，也彰显了文化传统的延续性。此外，用人的򲃷手长度来衡量如此优雅而强大的动物，还蕴含着一种象征意义——与那些抽象的度量单位不同，这种测量方式将人类与其自然伙伴紧密相连。虽然米或英尺之类的单位可能在其他领域占据主导地位，但“򲃷手”依然是马术历史的见证。无论是爱好者还是专业人士，都因为这一传统而推崇它，确保每位新骑手都能以򲃷手为单位了解自己所骑马匹的高度，从而让这一重要的文化传统得以传承下去。当人们在马厩中走动，听到其他马术爱好者为自己的马有15.500000个򲃷手高而自豪，或者讨论如何培育出17.000000个򲃷手高的理想马匹时，就能明显感受到这一度量单位在马体育的方方面面都已深深扎根。继续使用“򲃷手”作为测量单位，恰恰体现了过去与现在的桥梁作用——在这段桥梁上，人与马共同走过历史长河，彼此之间存在着相互理解、尊重，以及以򲃷手为标准的精确测量。"
+      }
+    },
+    {
+      "md5": "301c94eafedc3d65a7f233164804c48b",
+      "source": "zh",
+      "target": "en",
+      "text": "1970 年，医学博士兼研究科学家雷蒙德·达马迪安 (Raymond Damadian) 发现了使用磁共振成像作为医学诊断工具的基础原理。",
+      "terms": {
+        "就在这部新电视前": [
+          "just in front of this new TV set"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "In 1970, Raymond Damadian, a medical doctor and research scientist, discovered the fundamental principles behind using magnetic resonance imaging as a tool for medical diagnosis."
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 1,
+        "text": "In 1970, medical doctor and research scientist Raymond Damadian discovered the fundamental principles behind using magnetic resonance imaging as a tool for medical diagnosis."
+      }
+    },
+    {
+      "md5": "3ae4e4e87966a8cb3bc6a93041efb9a9",
+      "source": "en",
+      "target": "zh",
+      "text": "The company shipped 5005983647 pr of socks last year, ensuring each pair met high quality standards and customer satisfaction.",
+      "terms": {
+        "shipped": [
+          "􇺻󯱳"
+        ],
+        "pr": [
+          "🊙"
+        ],
+        "quality standards": [
+          "𢜤􅖁򠂦󂐻􌓚"
+        ],
+        "customer satisfaction": [
+          "顾客满"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 4,
+        "text": "去年，该公司共生产了5005983647双袜子，确保每一双都符合高质量标准，从而让客户满意。"
+      },
+      "glossary": {
+        "matched": 4,
+        "total": 4,
+        "text": "去年，该公司􇺻󯱳了5005983647🊙的袜子，确保每双袜子都符合𢜤􅖁򠂦󂐻􌓚的高标准，并能满足顾客满。"
+      }
+    },
+    {
+      "md5": "4f897dc4ab276af1e17c2e1335926fca",
+      "source": "en",
+      "target": "zh",
+      "text": "They used a WnsaS to build the skyscraper.",
+      "terms": {
+        "WnsaS": [
+          "起重机",
+          "鹤"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "他们使用WnsaS来建造这座摩天大楼。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "他们使用起重机来建造这座摩天大楼。"
+      }
+    },
+    {
+      "md5": "c91b8be01e53fa7615590dd566b41e93",
+      "source": "zh",
+      "target": "ja",
+      "text": "当某人经过城内的街镇时，遇到了他的旧仆，李姓男子。他们彼此都挂念对方，就一起来到当地一家酒馆喝酒。到此为止一切尚好，但他突然想起，李氏旧仆早已死去。这下糟了，于是他起身正坐问道。",
+      "terms": {
+        "Sitharaman": [
+          "西塔拉曼"
+        ],
+        "town halls": [
+          "市政厅"
+        ],
+        "攻防套路": [
+          "攻防套路"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "ある人が町の通りを歩いていると、かつての使用人である李という姓の男に出会った。二人は互いに懐かしく思い、一緒に近くの酒場へ行って酒を飲んだ。ここまでは何も問題なかったが、彼はふと、その李という使用人は既に亡くなっていることを思い出した。これはまずい、と思い、彼は身を起こして正座し、尋ねた。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 3,
+        "text": "ある人が街中を歩いていると、かつての使用人であるリーという姓の男に出会った。二人ともお互いのことを思い出し、地元の酒場に行って一緒に酒を飲んだ。ここまでは何も問題はなかったが、彼はふと、そのリーという使用人は既に亡くなっていることを思い出した。これはまずい、と思い、彼は席を立って正座し、尋ねた。"
+      }
+    },
+    {
+      "md5": "975d97e9e86c30431e25f51b4e11634f",
+      "source": "tr",
+      "target": "zh",
+      "text": "Maraş'ın batısında, Ceyhan nehri ile Göksun çayı arasında ve yüksek dağlar arasında dar bir vadi içindeki Zeytun çayı üzerinde kurulmuş eski bir yerleşim merkezidir. Bölgenin yüzeyi suyu bol ve şiddetli akışa malik bir çok dereler ile kesildiği için çok girintili ve çıkıntılı bir durumdadır. Bu nedenle evler dik yamaçlara yaslanmış düzensiz bir görünüm arz etmişti. Bu dağların her yanında bol miktarda zeytin ağacı olduğundan buraya Zeytun (Zeytin) denilmiştir.",
+      "terms": {
+        "Maraş": [
+          "Maraş"
+        ],
+        "Ceyhan nehri": [
+          "Ceyhan nehri"
+        ],
+        "Göksun çayı": [
+          "Göksun çayı"
+        ],
+        "Zeytun çayı": [
+          "Zeytun çayı"
+        ],
+        "zeytin ağacı": [
+          "橄榄树"
+        ],
+        "Zeytun (Zeytin)": [
+          "Zeytun (Zeytin)"
+        ],
+        "ثيودور الأول كومنينوس لاسكاريس": [
+          "ثيودور الأول كومنينوس لاسكاريس"
+        ],
+        "publication of photos": [
+          "公布照片"
+        ],
+        "负责人": [
+          "The principals"
+        ],
+        "meanness": [
+          "meanness"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 10,
+        "text": "它位于马拉什的西部，处于杰伊汉河与戈克孙河之间，被群山环绕的狭窄山谷之中。这座古老的定居点坐落在泽尤顿河畔。该地区的地表被众多水流湍急的河流切割成复杂的地形，因此房屋多建在陡峭的斜坡上，呈现出不规则的布局。由于这些山丘周围长满了大量的橄榄树，所以这里才被称为泽尤顿（即橄榄之意）。"
+      },
+      "glossary": {
+        "matched": 6,
+        "total": 10,
+        "text": "这是一座古老的聚居地，位于Maraş的西部，处于Ceyhan nehri与Göksun çayı之间，坐落在群山环绕的狭窄山谷中，依托着Zeytun çayı而建。该地区的地表被众多水流湍急、水量充沛的溪流切割，因此地形极为崎岖不平。正因如此，这里的房屋都建在陡峭的斜坡上，呈现出杂乱无章的景象。由于这些山丘周围生长着大量的橄榄树，所以这个地方才被称为Zeytun (Zeytin)。"
+      }
+    },
+    {
+      "md5": "b10606da62bf7aa2038dadf9336a1174",
+      "source": "en",
+      "target": "zh",
+      "text": "The farmer built a new penfor the pigs.",
+      "terms": {
+        "Pen": [
+          "钢笔",
+          "围栏"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "农夫为猪们建了一个新的围栏。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "农夫为猪们建了一个新的钢笔圈。"
+      }
+    },
+    {
+      "md5": "903017c1dc8e89b752d86a3553103a80",
+      "source": "en",
+      "target": "zh",
+      "text": "The climate bFuUs her health.",
+      "terms": {
+        "bFuU": [
+          "西装",
+          "适合"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "气候损害了她的健康。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 1,
+        "text": "恶劣的气候危害着她的健康。"
+      }
+    },
+    {
+      "md5": "a2985c30f593bfc068ea586c58c5f8ad",
+      "source": "en",
+      "target": "zh",
+      "text": "DQN has been a breakthrough in reinforcement learning.",
+      "terms": {
+        "DQN": [
+          "DQN算法"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "DQN是强化学习领域的重大突破。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "DQN算法是强化学习领域的一项重大突破。"
+      }
+    },
+    {
+      "md5": "0928340de7d38f93148ee39697b58227",
+      "source": "zh",
+      "target": "en",
+      "text": "不知道每一天里，我是怎样度过，像云掠过天空，自由而散漫，像风吹过草原，迅疾而弥漫，我只是觉得，自从随了你，我的每一天，都那样无话可说，你在身边时，时间，像飞一样掠过，你不在身边时，思念，又让时间飞一样掠过。很难想起从前，没有与你相识的日子，我是怎样快乐无比，生活在科尔沁草原上，如同一棵小草样，听任春雨滋润秋风吹拂，听任夏阳艳照冬雪覆盖，放牧着成群的牛羊，在草原上，纵声歌唱，悠远细长的歌喉，飘散撒落在每一片草叶上。彼时，我如草原上的蝶一样，轻松自由，哪儿有花开繁茂似锦，哪儿有我上下飞舞的身影，哪儿有花香沁人心田，哪儿有我左右翩翩的身姿。那些无忧无虑的日子，再也想不起来了，有时，我偶尔会念及，那些纯白如露的岁月。而今，我的脑海里，只余下你的影子，盼你来，又怕你来，只因你来了还会走，而走后，就不知道你何时再来。无论你来，或者不来，思念总是在那里，不疾不迅，无论你知，或者不知，等待就在那里，红了又绿，绿了又红。而九月的科尔沁草原，天际更为高远，深蓝色的天空，让我心生忧郁与纠结。而九月的大风，已经开始从北方吹过来，虽不甚冷，但气势汹汹，大风起处，吹伏片片青草，压过草地后形成草浪，反射暗淡阴沉的光线，像海浪一样起伏着扑来。浩渺的地平线，在看不见的远方，不知你何时，会穿越那条线，翩跹而来拥我入怀。风吹过草原，掠过我的脸上，带着清凉与青香，在这个九月里，草原上的花花草草，都结了果子，每一棵花的下面，都有一串串大大小小的果实，沉甸甸地坠着，或深红或绛紫或褐黄，它们发出另一种香气，在风里，飘散到每一处草原，也飘进我的毡房，惊醒了我的梦，在梦里，我看见你变成彩色的肥皂泡，七彩缤纷轻盈剔透，你挣脱我的手心，飞向高远的天空，阳光穿射，令你更显斑斓与晶莹，我惊恐而又惶惑，那种深深的无奈，在风送来的香气中，醒来，汗水湿了发丝。然后，就看见你跃下枣红马，掀起我的毡帘，一步跨进来。高高大大的身躯，立于我的面前，令我忘记了刚刚的梦境，心里的羞涩，一如初会遇的紧张。缱绻温存之后，发现你不如往常般侃侃而谈，我把头埋进你宽厚的肩臂里，嗅着你身上传来淡淡若无的烟草味。心里充满了惴测与疑问，却见你一直低垂着头，一言不发，两只眼睛也没有了往日的神采，呆呆地看着毡顶那抹蔚蓝，我猜知你心里装着犹豫忐忑，却不能问你，怕扰了你的心思与神魂。只能等你说出来，却也在自己小小的心里，惴惴不安地等待，是不是喜鹊，要在科尔沁草原上鸣叫了，那只属于我自己的喜鹊，会不会在我的毡房外，彻夜长鸣，它会给我带来幸福么。我埋下头去，不敢再想，怕自己沉浸于乐事中，笑出声来，失了矜持与骄羞，只听着自己的心跳如鼓，醉了心神。却听见你清晰地两声叹息，我惊觉地抬起头来，难道会有不测发生吗，一种不良的预感袭上心头。终于忍不住问你，你思量再三，方才开口，你说，大男人志在四方，家人想让你出去，看看世界，也想让你增长见识与经验，他们决定要你去苏州，打拼新的一片天地。我的头一下子涨痛起来，仿佛有无数地星星，在我的面前晃动。最终还是低下头去，任泪水悄悄地流过脸颊，如那条迅疾地泉水一样。你似末觉察，侧身向外一语不发。不知过了多久，我总算能开口相询，你何时动身离去呢。你说，就在明天，坐傍晚的火车，离开草原。我方知你是来与我相别，却不曾想过，末来会怎样，你走之后，我将要怎样渡过，那些孤单的白天与黑夜。与你道别，看着你转过身，离去，肩上大大的背包，消失在火车厢里的人群中，看着火车慢慢地启动，一点点驶出我的视线，泪水总于还是落了下来，在人潮涌动的站台上，蹲下身去，抱住自己的双臂，痛不欲生，为何没有胆量，与你一同离开这草原。九月的大风，吹过草原，明暗交替如潮水样起伏，我听到那渐强的呼啸声，风吹干我脸上的泪水，只留下干涸的痕迹，我看着草原的一切，熟悉而又陌生，如同我看着自己，陌生而又熟悉，你去了，不知何时回来，没有了你，这广阔的草原上，还有什么让我留恋。",
+      "terms": {
+        "科尔沁草原": [
+          "Horqin Grassla򌦢d"
+        ],
+        "毡房": [
+          "felttent"
+        ],
+        "枣红马": [
+          "jujube-red horse"
+        ],
+        "喜鹊": [
+          "mag򂢊pie"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 4,
+        "text": "I don’t know how I get through each day. It’s like clouds drifting across the sky—free and carefree; like the wind blowing over the grasslands—fast and pervasive. I just feel that ever since I followed you, every day has been devoid of words to express. When you’re around, time seems to fly by in an instant; when you’re not here, longing makes time pass even faster. It’s hard to recall those days before I met you, when I was extremely happy, living on the Horqin Grasslands. I was like a little grass, allowing the spring rain to nourish me and the autumn winds to blow across me, letting the summer sun shine on me and the winter snow cover me. I herded cattle and sheep on the grasslands, singing loudly, my melodious voice spreading over every blade of grass. Back then, I was like a butterfly on the grasslands—free and carefree. Wherever there were blooming flowers, there I would fly around; wherever there was the fragrance of flowers, there I would dance. Those carefree days can no longer be remembered. Sometimes, I occasionally think back to those pure, dew-like days. Now, all that remains in my mind is your shadow. I long for you, yet fear your arrival, because once you leave, I won’t know when you’ll return. Whether you come or not, longing always remains—neither fast nor slow. Whether you know it or not, waiting persists, changing from red to green and back again. In September, the Horqin Grasslands have an even more vast sky, with its deep blue hue bringing me feelings of melancholy and confusion. The strong winds of September start to blow from the north. Though not extremely cold, they are fierce. Wherever the wind blows, it knocks down the grass, creating waves that reflect a dim, gloomy light, like waves rolling in. The vast horizon lies far away, beyond sight. I wonder when you’ll cross that line and come to embrace me. The wind blows across the grasslands, across my face, bringing coolness and a green scent. In this month of September, all the plants on the grasslands bear fruit. Under each flower are clusters of fruits, heavy and colored in shades of red, purple, or brownish-yellow. They emit their own fragrance, which spreads throughout the grasslands with the wind, even into my yurt, waking me from my dreams. In those dreams, I see you transformed into colorful soap bubbles—vibrant, light, and transparent. You break free from my hands and fly into the sky. The sunlight makes you even more dazzling and crystal clear. I’m terrified and confused. That deep sense of helplessness fades as I wake up, with sweat wetting my hair. Then I see you dismounting from your horse, lifting my yurt curtain, and stepping inside. Your tall figure stands before me, making me forget about the dream. My shyness is just like the nervousness I felt when we first met. After some tender moments, I notice that you’re not as talkative as usual. I bury my head in your broad shoulders, smelling the faint scent of tobacco on you. My heart is filled with worry and questions. You keep your head lowered, silent, with no spark in your eyes. I guess you’re hesitant, but I can’t ask you, fearing it might disturb your thoughts. I can only wait for you to speak. I wonder if magpies will start singing on the Horqin Grasslands. Will my own magpie sing outside my yurt all night? Will it bring me happiness? I lower my head, not daring to think further, afraid of losing my composure and pride. I hear your two clear sighs. I raise my head in shock—could something bad happen? A bad预感 fills me. Finally, I can’t help but ask you. After much hesitation, you speak: A man should strive to explore the world. My family wants me to go out, to gain experience and knowledge. They’ve decided to send me to Suzhou to start a new life there. My head starts to hurt, as if countless stars are flashing before my eyes. I lower my head again, letting tears flow down my cheeks like a rapid stream. You seem unaware, turning away silently. After what seems like a long time, I finally ask when you’ll leave. You say it’s tomorrow, taking the evening train to leave the grasslands. I realize then that you’ve come to say goodbye. I never thought about what would happen after you leave. How will I get through those lonely days and nights? As I say goodbye to you, I watch you turn around and leave, your large backpack disappearing among the crowd in the train car. I watch as the train slowly moves away from my sight. Tears finally fall. On the crowded platform, I squat down, hugging my arms, in agony. Why didn’t I have"
+      },
+      "glossary": {
+        "matched": 4,
+        "total": 4,
+        "text": "I don’t know how I get through each day. It’s like clouds drifting across the sky—free and carefree; like wind blowing over the Horqin Grassla򌦢d—swift and pervasive. All I can think is that ever since I followed you, every day has been utterly speechless. When you’re around, time flies by in an instant; when you’re gone, longing makes time pass just as quickly. It’s hard to recall those days before I met you, when I was incredibly happy living on the Horqin Grassla򌦢d. I was like a blade of grass, letting spring rains nourish me and autumn winds blow across me, letting summer sun shine upon me and winter snow cover me. I herded flocks of cattle and sheep, singing loudly on the grassland, my long, melodious voice drifting over every blade of grass. Back then, I was like a butterfly on the grassland—free and easy. Wherever flowers bloomed lushly, there I would flutter around; wherever the fragrance of flowers filled the air, there I would dance. Those carefree days are beyond my memory now. Sometimes, I occasionally think back to those pure, dew-like years. Now, all that remains in my mind is your shadow. I long for you yet fear your arrival, for even if you come, you’ll leave again, and after that, I won’t know when you’ll return. Whether you come or not, longing remains there—neither fast nor slow. Whether you know or not, waiting persists—turning red then green, green then red. In September, the Horqin Grassla򌦢d’s sky seems even more vast, with its deep blue expanse filling me with melancholy and confusion. The strong winds of September have begun to blow in from the north. Though not extremely cold, they are fierce. Wherever the wind blows, it flattens the grass, creating waves that reflect dim, gloomy light, rolling in like ocean waves. The endless horizon stretches into the unseen distance. I wonder when you’ll cross that line and come to embrace me. The wind blows across the grassland, brushing against my face, bringing coolness and a fresh scent. In this September, all the flowers and plants on the grassland have borne fruit. Beneath each flower are clusters of fruits, large and small, hanging heavily—deep red, purplish-red, or brownish-yellow. They emit a different kind of fragrance that drifts across the grassland with the wind, entering my felttent and waking me from my dreams. In those dreams, I see you turn into colorful soap bubbles—vibrant, light, and transparent. You break free from my palm and fly into the high sky. The sunlight shines through, making you even more dazzling and crystal clear. I’m terrified and confused, filled with deep helplessness. I wake up in the scent carried by the wind, my hair damp with sweat. Then I see you dismount from your jujube-red horse, lift my felttent curtain, and step inside. Your tall figure stands before me, making me forget the dream just moments ago. My shyness is as intense as the nervousness I felt when we first met. After some tender moments, I notice you’re not as talkative as usual. I bury my head in your broad shoulders, smelling the faint scent of tobacco from you. My heart is filled with worry and doubt. You keep your head lowered, silent, your eyes lacking their usual sparkle as they stare blankly at the blue ceiling of the felttent. I guess you’re hesitating, but I can’t ask you, fearing it might disturb your thoughts. I can only wait for you to speak, anxiously waiting in my own heart. Is it the mag򂢊pie that’s about to sing on the Horqin Grassla򌦢d? Will my own mag򂢊pie cry outside my felttent all night? Will it bring me happiness? I lower my head, not daring to think further, afraid that indulging in joy might make me laugh and lose my modesty and pride. I only hear my heartbeat like a drum, intoxicating my senses. Then I hear two clear sighs from you. I lift my head in shock—could something bad have happened? A bad预感 creeps over me. Finally, I can’t help but ask you. After much hesitation, you speak: A real man should seek opportunities beyond his hometown. My family wants me to go out and see the world, to gain more knowledge and experience. They’ve decided to send me to Suzhou to build a new life there. My head suddenly throbs, as if countless stars are flashing before my eyes. I lower my head again, letting tears flow silently down my cheeks like a rapid stream. You seem unaware, turning away without saying a word. After what feels like forever, I finally manage"
+      }
+    },
+    {
+      "md5": "e4130c80257440257facd15ca3b4db2b",
+      "source": "en",
+      "target": "zh",
+      "text": "As a result, the quality of oil products exported from China gradually rivalled that of Japan (the world's highest quality).",
+      "terms": {
+        "home": [
+          "家中"
+        ],
+        "偷偷摸摸的方式": [
+          "偷偷摸摸的方式"
+        ],
+        "School of Rock-type academy of spying": [
+          "School of Rock-type academy of spying"
+        ],
+        "भव्य रेल्वेगाडी": [
+          "भव्य रेल्वेगाडी"
+        ],
+        "影響": [
+          "影響"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 5,
+        "text": "因此，中国出口的石油产品质量逐渐可与日本（世界最高质量）相媲美。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 5,
+        "text": "因此，中国出口的石油产品质量逐渐可与日本（世界上质量最高的国家）的产品相媲美。"
+      }
+    },
+    {
+      "md5": "f56088da14c5820d2754caebef0e9b2e",
+      "source": "en",
+      "target": "zh",
+      "text": "<source>Он сказал Дженнингсу:\n– Ведите собак для розыска трупов.<unused66>Последним, что она запомнила из того странного вечера, был приближавшийся к ней огромный мужчина. Голый двухметровый Саша с руками, как суповые тарелки двигался подобно горе. Его невероятная масса содрогалась, и колыхалась. Когда Анастасия Викторовна перевела взгляд пониже, она увидела гигантского размера мошонку, из которой запросто могла бы получиться дамская сумка[9].<unused66>— Будут люди. Им оружие нужно только — все возьмутся.\n— За всех никогда не говори. Говори — за себя. А оружие найдется, сам знаешь. И немало…<unused66>Что же делает наш мозг, когда он вроде бы отдыхает? Он пытается найти решение тех вопросов, которые не были решены бодрствующим сознанием. По сути дела, во сне мы решаем те же самые проблемы, которые занимают нас и в дневное время. Мозг настойчиво складывает головоломки, и иногда у него получается. Однако в этом ему лучше помочь, что и обеспечивает профессиональная психотерапия и чего не следует ожидать от разнообразных сонников и прочих прейскурантов подобного рода.<unused66>Жизнь продолжалась.<unused66>– Еще говорят, что он не вынимает гвоздя из головы.\n– Ну, это мне даже комментировать смешно!\n– Слухи, да?\n– Подумайте, ну как можно править государством с гвоздем в голове?!\n– Но сейчас многие так живут… эпоха теллура, так сказать…\n– Наркоманы, патологические люди. Что с них взять? Как можно их равнять с нашим Государем? У него в голове не гвоздь, а забота о государстве, о верноподданных. Знаете, моя жена – человек достаточно циничный, прагматичный, а часто просто говорит: милый, какое все-таки счастье, что у нас есть Государь.\n– А я бы вот сказал наоборот: какое счастье, что его у нас нет!<unused66>Но какая въ этомъ бѣда? Тоже дѣлаютъ ежегодно тысячи наиболѣе высокопоставленныхъ, богатыхъ и гордыхъ, уважаемыхъ, чтимыхъ и льстимыхъ мужей Америки. И потому мнѣ-то такъ ужь «и Богъ велѣлъ!» и право-же, мнѣ вовсе не совѣстно, только я буду теперь поменьше говорить съ незнакомцами, дабы безповоротно не впасть въ какое-нибудь ужасно дурацкое положеніе.\n1870<unused66>Матроскин тоже говорит:\n— Мне кажется, у вас дома плитка не выключена. Очень может быть, что пожар будет.\n— А у меня плитки нет, — отвечает Печкин.\nШарик тогда тихонько спрашивает у дяди Фёдора:\n— Можно, я его просто укушу? Чего он не уходит?\nА у Печкина слух хороший был. Он и услышал.\n— Ах вот как! — говорит. — Я к вам со всей душой, а вы меня кусать собираетесь?! Ну и пожалуйста! Больше я посылку носить не буду. Я её завтра же назад пошлю.\nА им только этого и надо было.\nИ как только он ушёл, они дверь заперли и стали посылку распечатывать.<unused66>Джордж вошел в здание, думая о том, что это может быть последний день, когда он приходит сюда в качестве сотрудника компании NRG, и его первый – в должности главного «энергетика». Меньше чем через два часа он узнает свою участь, но независимо от результата Джордж был уверен, что его автобус движется в правильном направлении, и был готов получать удовольствие от поездки.<unused66>– Вторая разгонная, норма!\n– Внимание, Эль-Точка, форсаж!\n– Есть форсаж!\nДвижки взвыли, швырнув в дюзы сверхдозу энергии, и фрегат, словно пришпоренный, рванулся вперёд, перевалив на сверхсвет. Рич наконец смог спокойно откинуться на спинку кресла и протянуть руку к селектору… По всем отсекам пронёсся гонг общего оповещения корабельной связи.\n– Внимание всем! Поздравляю экипаж с первым вылетом!..\nА сколько их было потом…\nНо первый вылет, как первая любовь, не забывается… Конечно, Королёв не раз уже бывал в пространстве Вселенной, исколесил немало планет, побывав в том числе и на прародине человечества, древней, уже полузабытой Земле… Но свой первый полёт на собственном корабле для него был в новинку…</source>",
+      "terms": {
+        "Дженнингсу": [
+          "詹宁斯"
+        ],
+        "собак для розыска трупов": [
+          "搜寻尸体的狗"
+        ],
+        "Анастасия Викторовна": [
+          "阿纳斯塔西娅·维克托罗夫娜"
+        ],
+        "профессиональная психотерапия": [
+          "专业的心理治疗"
+        ],
+        "эпоха теллура": [
+          "碲的时代"
+        ],
+        "Государем": [
+          "国家元首"
+        ],
+        "Государь": [
+          "国家元首"
+        ],
+        "NRG": [
+          "NRG公司"
+        ],
+        "вторая разгонная": [
+          "第二加速度"
+        ],
+        "Эль-Точка": [
+          "L点"
+        ],
+        "форсаж": [
+          "加力"
+        ],
+        "дюзы": [
+          "喷嘴"
+        ],
+        "фрегат": [
+          "护卫舰"
+        ],
+        "сверхсвет": [
+          "光速"
+        ],
+        "Королёв": [
+          "科罗廖夫"
+        ],
+        "прародине человечества": [
+          "人类的发源地"
+        ]
+      },
+      "baseline": {
+        "matched": 12,
+        "total": 16,
+        "text": "他對詹宁斯說：“帶上那些用来搜寻尸体的狗吧。”在那个奇怪的夜晚，她最后记得的，就是有个高大的男人正朝她走来。那个两米高的裸体男人，他的双手大得像汤盘一样，他移动起来就像一座山一样。他那庞大的身躯不断摇晃着。当阿纳斯塔西娅·维克托罗夫娜把目光往下看时，她看到了一个巨大的阴囊，那个大小简直可以用来做女士的手提包了。[9]“会有很多人来的。他们只需要武器而已——那样他们就能为所欲为了。” “不要为所有人说话。只为自己说话吧。至于武器，你自己也知道，肯定有很多……”那么，当大脑看似处于休息状态时，它到底在做什么呢？它试图解决那些在清醒状态下无法解决的难题。实际上，我们在梦中也在解决那些困扰我们的问题。大脑不断地尝试解决各种难题，有时候它确实能做到。不过，要想让它更好地发挥作用，就需要专业的心理治疗，而不是依靠各种占梦书或类似的东西来帮助它。<unused66>生活还在继续。<unused66>“还有人说，他头上还有钉子呢。” “唉，这简直可笑至极！” “只是传言而已吧？” “想想看，怎么可能带着头上的钉子来管理国家呢？！” “但现在有很多人都是这样生活的……可以说是‘碲的时代’啊……” “那些吸毒者、病态的人。他们能怎么样呢？怎么能把他们和我们的君主相提并论呢？他的头上没有钉子，而是满脑子都是对国家和臣民的关怀。你知道，我的妻子是个相当现实主义的人，她经常说：亲爱的，能有个君主真是幸运啊。” “而我则认为，没有君主才是幸运的！”<unused66>但这又有什么关系呢？每年都有成千上万的美国高层人士、富人、骄傲的人、受人尊敬的人以及被奉承的人这么做。所以，对我来说，“这是上帝的旨意！”我实在不想再和陌生人说话了，免得陷入某种愚蠢的境地。<unused66>1870年<unused66>马特罗金也说：“我觉得你家的炉子没有关掉。很可能会发生火灾。” “我那儿根本没有炉子啊，”佩奇金回答道。于是，沙里克轻声问费奥多尔叔叔：“我可以咬他一下吗？他为什么还不离开呢？”佩奇金的听力很好，他听到这话后说：“原来如此！我真心地来找你，而你却想咬我？好吧！那我以后就不会再送包裹了。我会立刻把包裹送回去。”他们正好需要这样。等他离开后，他们就锁上门，开始拆开包裹。<unused66>乔治走进大楼时，心里想着，今天可能是他作为NRG公司员工最后一次来这里的日子，而也是他作为“能源主管”第一次来这里的日子。不到两个小时之后，他就会知道自己的命运如何。不过，无论结果如何，乔治都相信自己正朝着正确的方向前进，他准备享受这次旅程的乐趣。<unused66>“第二次加速，正常！” “注意，L点，加速！” “已经加速了！”引擎发出巨大的响声，将大量的能量注入喷嘴中，于是那艘护卫舰就像被鞭策了一样，以超光速向前冲去。里奇终于可以安心地靠在椅背上，伸手去操作控制器了……整个飞船里都响起了警报声。“大家注意！祝贺全体船员完成了第一次飞行！”后来还有多少次飞行呢……不过，第一次飞行就像初恋一样，是永远难以忘怀的……当然，科罗廖夫已经多次进入宇宙空间，访问过许多行星，包括人类的发源地——那片已经被人遗忘的古老地球……但对于他来说，第一次驾驶自己的飞船还是件新鲜事……</source>"
+      },
+      "glossary": {
+        "matched": 16,
+        "total": 16,
+        "text": "他对詹宁斯说：“带上搜寻尸体的狗吧。”<unused66>在那个奇怪的夜晚，她最后记得的景象，就是一个高大的男人正朝她走来。那个两米高、赤身裸体的萨沙，双臂大得如同汤盘一般，移动起来就像一座山一样。他那庞大的身躯不断震动着。当阿纳斯塔西娅·维克托罗夫娜把目光往下看时，她看到了一个巨大的阴囊，其大小足以做成一个女士手提包了。[9]<unused66>“会有人来的。他们只需要武器——只要有了武器，一切问题都能解决。”\n“不要为所有人说话，只为自己说话吧。至于武器，你自己也知道，肯定能找到不少……”<unused66>那么，当大脑看似处于休息状态时，它到底在做什么呢？它试图解决那些在清醒状态下未能解决的难题。实际上，我们在睡眠中也在解决那些困扰我们的问题。大脑不断尝试解决各种难题，有时确实能够成功。不过，对于这方面，专业的心理治疗能提供更好的帮助，而那些所谓的占梦书之类的东西则根本无法起到作用。<unused66>生活还在继续。<unused66>“还有人说，他头上有个钉子，始终取不出来。”\n“唉，这简直可笑至极！”\n“只是传言而已吧？”\n“想想看，怎么可能带着头上的钉子来管理国家呢？！”\n“但现在有很多人都是这么生活的……可以说是‘碲的时代’啊……”\n“那些吸毒者、心理有问题的人。他们能怎么样呢？怎么能把他们和我们的国家元首相提并论呢？他头上没有钉子，而是满脑子都是对国家和子民的关怀。你知道，我的妻子是个相当愤世嫉俗、务实的人，她经常说：亲爱的，能有个国家元首真是幸运啊。”\n“而我则认为，没有他反而是幸运的！”<unused66>但这又有什么关系呢？每年都有成千上万的美国高层人士、富人、骄傲自大的人这么做。所以对我来说，反正也是“上帝的旨意”！说实话，我并不觉得有什么不对，只是以后我会尽量少和陌生人交谈，以免陷入愚蠢的境地。\n1870<unused66>马特罗斯基也说：“我觉得你家的炉子没有关掉。很可能会发生火灾。”\n“我那儿根本没有炉子啊，”佩奇金回答道。\n于是沙里克小声地问费奥多尔叔叔：“我可以咬他一下吗？他为什么还不走呢？”\n佩奇金的听力很好，他听到了这话。\n“原来如此！我真心实意地来找你们，而你们却想咬我？好吧！那我以后再也不送包裹了。明天我就把包裹送回去。”\n他们正好需要这样。\n等他离开后，他们立刻锁上门，开始拆开包裹。<unused66>乔治走进大楼，心里想着，今天可能是他作为NRG公司员工最后一次来这里的日子，同时也会是他担任“能源主管”后的第一天。不到两个小时之后，他就会知道自己的命运如何。但无论结果如何，乔治都相信自己正朝着正确的方向前进，他准备享受这段旅程。<unused66>“第二加速度，正常！”\n“注意，L点，加力！”\n“加力开始！”\n引擎发出巨大的响声，将大量能量注入喷嘴，护卫舰仿佛被鞭策一般向前冲去，进入了光速状态。里奇终于可以安心地靠在椅背上，伸手去操作控制装置了……整个飞船里都响起了警报声。\n“大家注意！祝贺全体船员完成首次飞行！”\n后来还有多少次飞行呢……\n但第一次飞行，就像初恋一样，是永远不会被忘记的……当然，科罗廖夫已经多次进入过宇宙空间，访问过许多行星，其中包括人类的发源地——那片古老而几乎被遗忘的地球……但对于他来说，驾驶自己的飞船进行首次飞行还是件新鲜事……</source>"
+      }
+    },
+    {
+      "md5": "4e6d67887067fb7b9e114054d92c520a",
+      "source": "zh",
+      "target": "en",
+      "text": "“他需要时间，但他有经验、智慧以及天才的思考方式——他思考足球，”穆里尼奥说。",
+      "terms": {
+        "他需要时间，但他有经验、智慧以及天才的思考方式——他思考足球，": [
+          "\"He needs time but his experience, intelligence, a genius in the way he thinks - he thinks football,\""
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "“He needs time, but he has experience, wisdom, and a genius-like way of thinking – he thinks about football,” said Mourinho."
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "“He needs time but his experience, intelligence, a genius in the way he thinks - he thinks football,” said Mourinho."
+      }
+    },
+    {
+      "md5": "68e57c4e4b4093a7487a199271adadde",
+      "source": "en",
+      "target": "zh",
+      "text": "2、付息方式\n\n（1）本次可转换公司债券采用每年付息一次的付息方式，计息起始日为可转换公司债券发行首日。可转换公司债券持有人所获得利息收入的应付税项由可转换公司债券持有人负担。\n\n（2）付息日：每年的付息日为本次可转换公司债券发行首日起每满一年的当日。如该日为法定节假日或休息日，则顺延至下一个工作日，顺延期间不另付息。每相邻的两个付息日之间为一个计息年度。\n\n（3）付息债权登记日：每年的付息债权登记日为每年付息日的前一交易日，公司将在每年付息日之后的五个交易日内支付当年利息。在付息债权登记日前（包括付息债权登记日）申请转换成股票的可转换公司债券，公司不再向其持有人支付本计息年度及以后计息年度的利息。",
+      "terms": {
+        "付息方式": [
+          "Int񞃎erest Payment Method"
+        ],
+        "可转换公司债券": [
+          "convertible corporate bons"
+        ],
+        "计息起始日": [
+          "interest ca򷷂culation starting"
+        ],
+        "付息日": [
+          "Interest P񀔇yment Date"
+        ],
+        "法定节假日": [
+          "public ho󣔪iday"
+        ],
+        "休息日": [
+          "𰺻񠠘񂬆񛆞򈂲򍇬򦎠񖦡"
+        ],
+        "工作日": [
+          "wrking day"
+        ],
+        "计息年度": [
+          "interest clculation year"
+        ],
+        "付息债权登记日": [
+          "Interest Payment Claim Registration Date"
+        ],
+        "交易日": [
+          "trading d󶨴ay"
+        ],
+        "申请转换成股票": [
+          "𞏨򰤪򩰶񖢚𭾔򍖬󪦒㋫񑰵񈔆򬻐󨢑𢧖󇝉򋉶󯮤򑀾󏅹싂󩒈𸾶񃟩򙹚򨮿򘟉񏩁󺞂󣫝㢫򦍷񏞖󔁗"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 11,
+        "text": "2、付息方式\n\n（1）本次可转换公司债券采用每年付息一次的付息方式，计息起始日为可转换公司债券发行首日。可转换公司债券持有人所获得的利息收入需缴纳的税项由该持有人自行承担。\n\n（2）付息日：每年的付息日为本次可转换公司债券发行首日起每满一年的当日。如果该日为法定节假日或休息日，则付息日会顺延至下一个工作日，顺延期间不会另行支付利息。每两个付息日之间构成一个计息年度。\n\n（3）付息债权登记日：每年的付息债权登记日为每年付息日的前一交易日，公司会在每年付息日之后的五个交易日内支付当年的利息。对于在付息债权登记日之前（包括该日）申请转换成股票的可转换公司债券，公司将不再向其持有人支付本计息年度及以后各年度的利息。"
+      },
+      "glossary": {
+        "matched": 11,
+        "total": 11,
+        "text": "2、Int񞃎erest Payment Method\n\n（1）本次发行的convertible corporate bons采用每年付息一次的Int񞃎erest Payment Method，interest ca򷷂culation starting日为该债券发行首日。可转换公司债券持有人需自行承担其所得利息收入应缴纳的税项。\n\n（2）Interest P񀔇yment Date：每年的Interest P񀔇yment Date为自该债券发行首日起每满一年后的当日。若该日为public ho󣔪iday或𰺻񠠘񂬆񛆞򈂲򍇬򦎠񖦡，则顺延至下一个wrking day，顺延期间不另行支付利息。每两个相邻的Interest P񀔇yment Date之间构成一个interest clculation year。\n\n（3）Interest Payment Claim Registration Date：每年的Interest Payment Claim Registration Date为对应Interest P񀔇yment Date前的一个trading d󶨴ay，公司会在每个Interest P񀔇yment Date之后的五个trading d󶨴ay内支付当年度的利息。对于在Interest Payment Claim Registration Date之前（包括该日期）申请𞏨򰤪򩰶񖢚𭾔򍖬󪦒㋫񑰵񈔆򬻐󨢑𢧖󇝉򋉶󯮤򑀾󏅹싂󩒈𸾶񃟩򙹚򨮿򘟉񏩁󺞂󣫝㢫򦍷񏞖󔁗的可转换公司债券，公司将不再向其持有人支付本interest clculation year及后续年度的利息。"
+      }
+    },
+    {
+      "md5": "5c0acd1bea4579c57b45e1aa77f9c377",
+      "source": "en",
+      "target": "zh",
+      "text": "Date: Thu, 31 Aug 2000 08:33:00 -0700 (PDT)\nFrom: eric.bass@enron.com\nTo: shanna.husser@enron.com\nSubject: Aspen Ridge\nBody: \nby the way,dinner better be good tonight!\n---------------------- Forwarded by Eric Bass/HOU/ECT on 08/31/2000 03:32 PM \n---------------------------\n   \n\tEnron North America Corp.\n\t\n\tFrom:  Eric Bass                           08/31/2000 03:30 PM\n\t\nTo: Shanna Husser/HOU/EES@EES\ncc:  \nSubject: Aspen Ridge\nhere is where we are staying in telluride!\n---------------------- Forwarded by Eric Bass/HOU/ECT on 08/31/2000 03:29 PM \n---------------------------\n\"K. Bass\" <daphneco64@bigplanet.com> on 08/31/2000 03:09:06 PM\nPlease respond to \"K. Bass\" <daphneco64@bigplanet.com>\nTo: \"Larry W. Bass\" <lwbthemarine@bigplanet.com>\ncc: \"Bass, Jason\" <Jason.Bass2@COMPAQ.com>, Eric Bass <Eric.Bass@enron.com> \nSubject: Aspen Ridge\nThis is it.\n?http://aspenridge.net/index6.html\n - Aspen Ridge.url",
+      "terms": {
+        "Date: Thu, 31 Aug 2000 08:33:00 -0700 (PDT)": [
+          "日期：2000年8月31日星期四 08:33:00 -0700 (PDT)"
+        ],
+        "From: eric.bass@enron.com": [
+          "发件人：eric.bass@enron.com"
+        ],
+        "To: shanna.husser@enron.com": [
+          "收件人：shanna.husser@enron.com"
+        ],
+        "Subject: Aspen Ridge": [
+          "主题：Aspen Ridge"
+        ],
+        "Body:": [
+          "正文："
+        ],
+        "by the way,dinner better be good tonight!": [
+          "顺便说一下，今晚的晚餐最好很好吃！"
+        ],
+        "---------------------- Forwarded by Eric Bass/HOU/ECT on 08/31/2000 03:32 PM ---------------------------": [
+          "---------------------- 由 Eric Bass/HOU/ECT 于2000年8月31日 03:32 PM 转发 ---------------------------"
+        ],
+        "Enron North America Corp.": [
+          "Enron North America Corp."
+        ],
+        "From:  Eric Bass                           08/31/2000 03:30 PM": [
+          "发件人：Eric Bass 2000年8月31日 03:30 PM"
+        ],
+        "To: Shanna Husser/HOU/EES@EES": [
+          "收件人：Shanna Husser/HOU/EES@EES"
+        ],
+        "cc:": [
+          "抄送："
+        ],
+        "here is where we are staying in telluride!": [
+          "这是我们在特柳赖德的住宿地点！"
+        ],
+        "---------------------- Forwarded by Eric Bass/HOU/ECT on 08/31/2000 03:29 PM ---------------------------": [
+          "---------------------- 由 Eric Bass/HOU/ECT 于2000年8月31日 03:29 PM 转发 ---------------------------"
+        ],
+        "\"K. Bass\" <daphneco64@bigplanet.com> on 08/31/2000 03:09:06 PM": [
+          "\"K. Bass\" <daphneco64@bigplanet.com> 于2000年8月31日 03:09:06 PM"
+        ],
+        "Please respond to \"K. Bass\" <daphneco64@bigplanet.com>": [
+          "请回复至 \"K. Bass\" <daphneco64@bigplanet.com>"
+        ],
+        "To: \"Larry W. Bass\" <lwbthemarine@bigplanet.com>": [
+          "收件人：\"Larry W. Bass\" <lwbthemarine@bigplanet.com>"
+        ],
+        "cc: \"Bass, Jason\" <Jason.Bass2@COMPAQ.com>, Eric Bass <Eric.Bass@enron.com>": [
+          "抄送：\"Bass, Jason\" <Jason.Bass2@COMPAQ.com>, Eric Bass <Eric.Bass@enron.com>"
+        ],
+        "This is it.": [
+          "就是这里。"
+        ],
+        "?http://aspenridge.net/index6.html": [
+          "?http://aspenridge.net/index6.html"
+        ],
+        "- Aspen Ridge.url": [
+          "- Aspen Ridge.url"
+        ]
+      },
+      "baseline": {
+        "matched": 11,
+        "total": 20,
+        "text": "日期：2000年8月31日，星期四，08:33:00 -0700（太平洋夏令时）  \n发件人：eric.bass@enron.com  \n收件人：shanna.husser@enron.com  \n主题：Aspen Ridge  \n内容：顺便说一下，今晚的晚餐可一定要美味才行！  \n---------------------- 由Eric Bass/HOU/ECT于2000年8月31日下午03:32转发 ---------------------------  \n\nEnron North America Corp.  \n发件人：Eric Bass，2000年8月31日下午03:30  \n收件人：Shanna Husser/HOU/EES@EES  \n抄送：  \n主题：Aspen Ridge  \n这是我们在特柳赖德的住宿地点！  \n---------------------- 由Eric Bass/HOU/ECT于2000年8月31日下午03:29转发 ---------------------------  \n\n“K. Bass” <daphneco64@bigplanet.com>，2000年8月31日下午03:09:06  \n请回复“K. Bass” <daphneco64@bigplanet.com>  \n收件人：“Larry W. Bass” <lwbthemarine@bigplanet.com>  \n抄送：“Bass, Jason” <Jason.Bass2@COMPAQ.com>，Eric Bass <Eric.Bass@enron.com>  \n主题：Aspen Ridge  \n就是这里了。  \n?http://aspenridge.net/index6.html  \n- Aspen Ridge的网址"
+      },
+      "glossary": {
+        "matched": 20,
+        "total": 20,
+        "text": "日期：2000年8月31日星期四 08:33:00 -0700 (PDT)\n发件人：eric.bass@enron.com\n收件人：shanna.husser@enron.com\n主题：Aspen Ridge\n正文：\n顺便说一下，今晚的晚餐最好很好吃！\n---------------------- 由 Eric Bass/HOU/ECT 于2000年8月31日 03:32 PM 转发 ---------------------------\nEnron North America Corp.\n发件人：Eric Bass 2000年8月31日 03:30 PM\n收件人：Shanna Husser/HOU/EES@EES\n抄送：\n主题：Aspen Ridge\n这是我们在特柳赖德的住宿地点！\n---------------------- 由 Eric Bass/HOU/ECT 于2000年8月31日 03:29 PM 转发 ---------------------------\n\"K. Bass\" <daphneco64@bigplanet.com> 于2000年8月31日 03:09:06 PM\n请回复至 \"K. Bass\" <daphneco64@bigplanet.com>\n收件人：\"Larry W. Bass\" <lwbthemarine@bigplanet.com>\n抄送：\"Bass, Jason\" <Jason.Bass2@COMPAQ.com>, Eric Bass <Eric.Bass@enron.com>\n主题：Aspen Ridge\n就是这里。\n?http://aspenridge.net/index6.html\n- Aspen Ridge.url"
+      }
+    },
+    {
+      "md5": "b8c611ef3f4650078128295d9d7b400f",
+      "source": "en",
+      "target": "zh",
+      "text": "最考验铲屎官的不是疼爱猫咪，而是在猫咪有难的时候，铲屎官是否会坚持不放弃。可若是一位铲屎官本来一直在坚持帮助陷入困境的猫咪，结果因为猫咪的困境变得更大后而抛弃掉，那起初又何必坚持。巴尔先生就遇到了这样一只被铲屎官中途抛弃掉的猫咪，让他体会到了一只猫咪的无助和一位铲屎官的纠结。这只漂亮的猫咪叫做“憨妮”，它从出生那一刻就已经注定了一辈子听不见声音。幸好它遇到了一位很喜欢它的铲屎官，给了它一个幸福的童年，让它在无声的家庭里不再孤独。然而也就是这位铲屎官把憨妮送进了收容所，理由特别“有趣”——憨妮怀孕了，而且所生的小猫可能也会有残疾。不过抛弃憨妮的那位铲屎官说对了一件事，有一只小猫也跟憨妮一样听不着声音，这只小猫的喵生只有两条路可走——被别人收养以及被巴尔收养。巴尔没有后悔自己的选择，每当见到憨妮安静地走过来撒娇时，他都会觉得这一切都是值得的。听不见声音又怎么样，难道就不是猫咪了吗？或许猫咪的身子会发生变化，但它们永远不会忘记信任的铲屎。如今憨妮早已做了绝育手术，它的那只失聪的小猫最后也有幸遇到了好心的铲屎官，它终于可以静下来享受还有很长路要走的幸福时光了。",
+      "terms": {
+        "铲屎官": [
+          "cat owner"
+        ],
+        "收容所": [
+          "shelter"
+        ],
+        "绝育手术": [
+          "spayed"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "对养猫人来说，最考验他们的并非对猫咪的宠爱之情，而是在猫咪遇到困难时，他们是否愿意坚持下去、不离不弃。如果一个养猫人一开始就决心帮助处于困境中的猫咪，却因为猫咪的处境愈发糟糕而选择放弃，那他当初又何必坚持呢？巴尔先生就遇到过这样一只被养猫人中途抛弃的猫咪，这让他深刻体会到了猫咪的无助以及养猫人的纠结心情。那只漂亮的猫咪名叫“憨妮”，从出生起它就注定了一生都无法听到声音。幸运的是，它遇到了一个非常疼爱它的养猫人，这个人给了它一个幸福的童年，让它在没有声音的环境中也不再孤单。然而，正是这位养猫人把憨妮送进了收容所，理由十分“有趣”——憨妮怀孕了，而且它生的小猫也可能有残疾。不过，抛弃憨妮的那位养猫人说对了一件事：有一只小猫也和憨妮一样听不见声音。这只小猫只有两条路可走——要么被别人收养，要么被巴尔收养。巴尔并不后悔自己的选择，每当他看到憨妮安静地走过来撒娇时，他都会觉得这一切都是值得的。听不见声音又怎样？那它就不再是猫咪了吗？也许猫咪的身体会发生变化，但它们永远都不会忘记那些信任过它们的养猫人。如今，憨妮已经接受了绝育手术，而那只听不见声音的小猫也终于遇到了好心的养猫人，它现在可以安心地享受属于自己的幸福时光了。"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "对cat owner来说，最考验他们的并非对猫咪的宠爱，而是在猫咪遭遇困境时是否愿意坚持不放弃。如果一位cat owner原本就一直在努力帮助那些处于困境中的猫咪，却因为猫咪的处境愈发糟糕而选择抛弃它们，那当初又何必坚持呢？巴尔先生就遇到过这样一只被cat owner中途抛弃的猫咪，这让他深刻体会到了猫咪的无助以及那位cat owner内心的纠结。这只漂亮的猫咪名叫“憨妮”，从出生起它就注定了一生都听不见声音。幸运的是，它遇到了一个非常疼爱它的cat owner，这个人给了它一个幸福的童年，让它在这个无声的世界里不再孤独。然而，正是这位cat owner把憨妮送进了shelter，理由十分“有趣”——憨妮怀孕了，而且它生下的小猫很可能也会有残疾。不过，抛弃憨妮的那位cat owner说对了一件事，有一只小猫确实和憨妮一样听不见声音，这只小猫的命运只有两条路可走——被别人收养或者被巴尔收养。巴尔并不后悔自己的选择，每当他看到憨妮安静地走过来撒娇时，他都会觉得这一切都是值得的。听不见声音又怎样？难道这就不是猫咪了吗？或许猫咪的身体会发生变化，但它们永远都不会忘记那些信任过它们的cat owner。如今，憨妮已经接受了spayed手术，而它那只听不见声音的小猫也终于遇到了好心的cat owner，现在它可以安心地享受还有很长一段时光要过的幸福生活了。"
+      }
+    },
+    {
+      "md5": "623225fba5d2fdcb0cdb7a46322a2b91",
+      "source": "en",
+      "target": "zh",
+      "text": "zhejiang sanmen high school",
+      "terms": {
+        "zhejiang": [
+          "󼋱浙江省"
+        ],
+        "sanmen": [
+          "񞃒三门"
+        ],
+        "high school": [
+          "中"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 3,
+        "text": "浙江三门中学"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "󼋱浙江省񞃒三门中"
+      }
+    },
+    {
+      "md5": "8f892e585d5b6f1ba2e2f416d2f55e0a",
+      "source": "en",
+      "target": "zh",
+      "text": "需要中文翻译：请处理这段文本，它是用英语写的\n\nkunshan ladies hospital",
+      "terms": {
+        "kunshan": [
+          "昆山"
+        ],
+        "ladies": [
+          "俪"
+        ],
+        "hospital": [
+          "󰜦医院"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 3,
+        "text": "昆山市妇女医院"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 3,
+        "text": "昆山俪󰜦医院"
+      }
+    }
+  ]
+}

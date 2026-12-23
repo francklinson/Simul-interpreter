@@ -1,0 +1,300 @@
+{
+  "cosyvoice": {
+    "lang_zh": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "first_ms": 949.9,
+      "rtf": 0.498,
+      "spk_sim": 0.7244985699653625,
+      "asr": "委员会在长时间讨论后，批准了新预算。"
+    },
+    "lang_en": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1295.2,
+      "rtf": 0.395,
+      "spk_sim": 0.7012084722518921,
+      "asr": "The committee approved the new budget after a long discussion."
+    },
+    "lang_ja": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0833,
+        "mean": 0.0833
+      },
+      "first_ms": 1541.7,
+      "rtf": 0.361,
+      "spk_sim": 0.7923823595046997,
+      "asr": "委員会発表時間の議論の末、新しい予算を承認しました。"
+    },
+    "lang_ko": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "first_ms": 1313.8,
+      "rtf": 0.374,
+      "spk_sim": 0.7158316373825073,
+      "asr": "위원회는 오랜 논의 끝에 새 예산을 승인했습니다."
+    },
+    "lang_de": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1510.5,
+      "rtf": 0.376,
+      "spk_sim": 0.7470034956932068,
+      "asr": "Der Ausschuss genehmigte den neuen Haushalt nach einer langen Diskussion."
+    },
+    "lang_es": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1313.9,
+      "rtf": 0.358,
+      "spk_sim": 0.7313592433929443,
+      "asr": "El comité aprobó el nuevo presupuesto tras una larga discusión."
+    },
+    "lang_fr": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1125.5,
+      "rtf": 0.402,
+      "spk_sim": 0.7191650867462158,
+      "asr": "Le comité a approuvé le nouveau budget après une longue discussion."
+    },
+    "lang_it": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1389.1,
+      "rtf": 0.348,
+      "spk_sim": 0.73741614818573,
+      "asr": "Il comitato ha approvato il nuovo bilancio dopo una lunga discussione."
+    },
+    "lang_ru": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1379.7,
+      "rtf": 0.349,
+      "spk_sim": 0.7431633472442627,
+      "asr": "Комитет утвердил новый бюджет после долгого обсуждения."
+    },
+    "dialect_sichuan": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "first_ms": 1494.4,
+      "rtf": 0.394,
+      "spk_sim": 0.7355993986129761,
+      "asr": "我们今天下午去公园散步，顺便买点水果。"
+    },
+    "dialect_canton": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "first_ms": 1524.9,
+      "rtf": 0.375,
+      "spk_sim": 0.7029812335968018,
+      "asr": "我们今天下午去公园散步，顺便买点水果。"
+    },
+    "dialect_shanghai": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.2353,
+        "mean": 0.2353
+      },
+      "first_ms": 1490.5,
+      "rtf": 0.392,
+      "spk_sim": 0.7356098294258118,
+      "asr": "我们今天下午去公园散步，大妈身边买点水果。"
+    },
+    "dialect_dongbei": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "first_ms": 1493.9,
+      "rtf": 0.406,
+      "spk_sim": 0.6784067153930664,
+      "asr": "我们今天下午去公园散步，顺便买点水果。"
+    },
+    "dialect_minnan": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.2353,
+        "mean": 0.2353
+      },
+      "first_ms": 1529.2,
+      "rtf": 0.348,
+      "spk_sim": 0.7710676193237305,
+      "asr": "我用前日下晡去公园散步，顺便买点水果。"
+    },
+    "clone_en": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "first_ms": 1509.5,
+      "rtf": 0.354,
+      "spk_sim": 0.789971113204956,
+      "asr": "The committee approved the new budget after a long discussion."
+    }
+  },
+  "qwen3tts": {
+    "lang_zh": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "wall_ms": 2312.9,
+      "rtf": 0.526,
+      "asr": "委员会在长时间讨论后，批准了新预算。"
+    },
+    "lang_en": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "wall_ms": 1971.7,
+      "rtf": 0.524,
+      "asr": "The committee approved the new budget after a long discussion."
+    },
+    "lang_ja": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "wall_ms": 3173.2,
+      "rtf": 0.522,
+      "asr": "委員会は長時間の議論の末、新しい予算を承認しました。"
+    },
+    "lang_ko": {
+      "score": {
+        "metric": "cer",
+        "corpus": 0.0,
+        "mean": 0.0
+      },
+      "wall_ms": 2740.4,
+      "rtf": 0.519,
+      "asr": "위원회는 오랜 논의 끝에 새 예산을 승인했습니다."
+    },
+    "lang_de": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "wall_ms": 2690.3,
+      "rtf": 0.517,
+      "asr": "Der Ausschuss genehmigte den neuen Haushalt nach einer langen Diskussion."
+    },
+    "lang_es": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "wall_ms": 2882.6,
+      "rtf": 0.53,
+      "asr": "El comité aprobó el nuevo presupuesto tras una larga discusión."
+    },
+    "lang_fr": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "wall_ms": 2537.7,
+      "rtf": 0.52,
+      "asr": "Le comité a approuvé le nouveau budget après une longue discussion."
+    },
+    "lang_it": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "wall_ms": 3714.2,
+      "rtf": 0.522,
+      "asr": "Il comitato ha approvato il nuovo bilancio dopo una lunga discussione."
+    },
+    "lang_ru": {
+      "score": {
+        "metric": "wer",
+        "corpus": 0.0,
+        "mean": 0.0,
+        "wer": 0.0,
+        "wer_mean": 0.0,
+        "cer": 0.0
+      },
+      "wall_ms": 2127.9,
+      "rtf": 0.522,
+      "asr": "Комитет утвердил новый бюджет после долгого обсуждения."
+    }
+  }
+}

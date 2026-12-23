@@ -1,0 +1,141 @@
+{
+  "mode": "e2e",
+  "audio": "/tmp/stream_zh.wav",
+  "source": "auto",
+  "target": "eng",
+  "audio_dur_s": 7.44,
+  "ready_s": 0.589,
+  "first_audio_s": 3.658,
+  "first_audio_after_last_sent_s": -3.885,
+  "first_translation_s": 3.658,
+  "first_audio_before_end_s": 3.782,
+  "pcm_bytes": 167680,
+  "error": null,
+  "events": [
+    {
+      "t": null,
+      "type": "ready"
+    },
+    {
+      "t": null,
+      "type": "status",
+      "message": "正在聆听…"
+    },
+    {
+      "t": 3.658,
+      "type": "tts_start",
+      "id": 1
+    },
+    {
+      "t": 3.658,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.658,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.658,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.658,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.658,
+      "type": "translation",
+      "text": "Because because far from the mainland, mammals",
+      "id": 1
+    },
+    {
+      "t": 3.837,
+      "type": "translation",
+      "text": "Because because far from the mainland, mammals can't",
+      "id": 1
+    },
+    {
+      "t": 4.28,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 4.28,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 4.28,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 4.28,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 4.28,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 4.281,
+      "type": "translation",
+      "text": "Because because far from the mainland, mammals can't travel long distances",
+      "id": 1
+    },
+    {
+      "t": 5.072,
+      "type": "translation",
+      "text": "Because because far from the mainland, mammals can't travel long distances ,",
+      "id": 1
+    },
+    {
+      "t": 5.268,
+      "type": "translation",
+      "text": "Because because far from the mainland, mammals can't travel long distances , so",
+      "id": 1
+    },
+    {
+      "t": 7.523,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.523,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.523,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.523,
+      "type": "translation",
+      "text": "Because because far from the mainland, mammals can't travel long distances , so the giant squirrel has become",
+      "id": 1
+    },
+    {
+      "t": 7.576,
+      "type": "status",
+      "message": "正在处理剩余语音…"
+    },
+    {
+      "t": 9.577,
+      "type": "tts_end",
+      "id": 1
+    },
+    {
+      "t": 9.578,
+      "type": "done"
+    }
+  ],
+  "wav": "/home/zhouchenghao/Audio/cascade-research/outputs/mode_compare/e2e_stream_zh_eng.wav"
+}

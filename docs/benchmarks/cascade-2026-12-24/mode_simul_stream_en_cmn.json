@@ -1,0 +1,120 @@
+{
+  "mode": "simul",
+  "audio": "/tmp/stream_en.wav",
+  "source": "auto",
+  "target": "cmn",
+  "audio_dur_s": 4.14,
+  "ready_s": 0.029,
+  "first_audio_s": 2.961,
+  "first_audio_after_last_sent_s": -1.227,
+  "first_translation_s": 2.956,
+  "first_audio_before_end_s": 1.179,
+  "pcm_bytes": 168960,
+  "error": null,
+  "events": [
+    {
+      "t": null,
+      "type": "ready"
+    },
+    {
+      "t": null,
+      "type": "status",
+      "message": "正在聆听…"
+    },
+    {
+      "t": 0.487,
+      "type": "vad"
+    },
+    {
+      "t": 2.956,
+      "type": "translation",
+      "text": "然后拉卡·辛格",
+      "id": 1
+    },
+    {
+      "t": 2.961,
+      "type": "tts_start",
+      "id": 1
+    },
+    {
+      "t": 2.961,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 2.961,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 2.961,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 2.961,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 4.221,
+      "type": "status",
+      "message": "正在处理剩余语音…"
+    },
+    {
+      "t": 4.221,
+      "type": "vad"
+    },
+    {
+      "t": 5.265,
+      "type": "translation",
+      "text": "然后拉卡·辛格在演唱巴沙姆中占主导地位。",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "tts_end",
+      "id": 1
+    },
+    {
+      "t": 5.275,
+      "type": "done"
+    }
+  ],
+  "wav": "/home/zhouchenghao/Audio/cascade-research/outputs/mode_compare/simul_stream_en_cmn.wav"
+}

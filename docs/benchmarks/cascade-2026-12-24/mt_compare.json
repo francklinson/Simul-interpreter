@@ -1,0 +1,102 @@
+{
+  "index": {
+    "en>zh": {
+      "chrf": 38.85,
+      "bleu": 44.4,
+      "p50_ms": 341.1,
+      "p90_ms": 534.7,
+      "count": 50,
+      "errors": 0
+    },
+    "zh>en": {
+      "chrf": 59.03,
+      "bleu": 27.497,
+      "p50_ms": 406.2,
+      "p90_ms": 532.8,
+      "count": 50,
+      "errors": 0
+    },
+    "en>ja": {
+      "chrf": 42.67,
+      "bleu": 33.398,
+      "p50_ms": 460.8,
+      "p90_ms": 665.6,
+      "count": 50,
+      "errors": 0
+    },
+    "ja>en": {
+      "chrf": 57.8,
+      "bleu": 25.705,
+      "p50_ms": 397.3,
+      "p90_ms": 567.0,
+      "count": 50,
+      "errors": 0
+    },
+    "en>fr": {
+      "chrf": 69.93,
+      "bleu": 44.068,
+      "p50_ms": 510.6,
+      "p90_ms": 703.0,
+      "count": 50,
+      "errors": 0
+    },
+    "fr>en": {
+      "chrf": 66.52,
+      "bleu": 38.612,
+      "p50_ms": 414.5,
+      "p90_ms": 579.7,
+      "count": 50,
+      "errors": 0
+    },
+    "zh>fr": {
+      "chrf": 56.26,
+      "bleu": 26.636,
+      "p50_ms": 532.2,
+      "p90_ms": 717.3,
+      "count": 50,
+      "errors": 0
+    },
+    "fr>zh": {
+      "chrf": 34.11,
+      "bleu": 38.676,
+      "p50_ms": 356.2,
+      "p90_ms": 544.9,
+      "count": 50,
+      "errors": 0
+    },
+    "zh>ja": {
+      "chrf": 36.33,
+      "bleu": 28.111,
+      "p50_ms": 457.6,
+      "p90_ms": 674.5,
+      "count": 50,
+      "errors": 0
+    },
+    "ja>zh": {
+      "chrf": 32.17,
+      "bleu": 37.459,
+      "p50_ms": 344.1,
+      "p90_ms": 541.8,
+      "count": 50,
+      "errors": 0
+    },
+    "fr>ja": {
+      "chrf": 36.42,
+      "bleu": 26.784,
+      "p50_ms": 483.6,
+      "p90_ms": 688.4,
+      "count": 50,
+      "errors": 0
+    },
+    "ja>fr": {
+      "chrf": 54.11,
+      "bleu": 25.025,
+      "p50_ms": 521.3,
+      "p90_ms": 723.7,
+      "count": 50,
+      "errors": 0
+    }
+  },
+  "index_macro_chrf": 48.68,
+  "hy_macro_chrf": 48.81
+}

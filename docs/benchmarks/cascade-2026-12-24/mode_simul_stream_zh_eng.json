@@ -1,0 +1,200 @@
+{
+  "mode": "simul",
+  "audio": "/tmp/stream_zh.wav",
+  "source": "auto",
+  "target": "eng",
+  "audio_dur_s": 7.44,
+  "ready_s": 0.041,
+  "first_audio_s": 3.931,
+  "first_audio_after_last_sent_s": -3.61,
+  "first_translation_s": 3.924,
+  "first_audio_before_end_s": 3.509,
+  "pcm_bytes": 319490,
+  "error": null,
+  "events": [
+    {
+      "t": null,
+      "type": "ready"
+    },
+    {
+      "t": null,
+      "type": "status",
+      "message": "正在聆听…"
+    },
+    {
+      "t": 0.746,
+      "type": "vad"
+    },
+    {
+      "t": 3.924,
+      "type": "translation",
+      "text": "For being far from the continent, the mammals could not",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "tts_start",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 3.931,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.627,
+      "type": "translation",
+      "text": "For being far from the continent, the mammals could not travel long distances, making giant tortoises",
+      "id": 1
+    },
+    {
+      "t": 5.633,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.633,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.633,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.633,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.633,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 5.633,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 6.044,
+      "type": "vad"
+    },
+    {
+      "t": 6.109,
+      "type": "vad"
+    },
+    {
+      "t": 7.311,
+      "type": "translation",
+      "text": "For being far from the continent, the mammals could not travel long distances, making giant tortoises the main inhabitants of the kerguelen islands.",
+      "id": 1
+    },
+    {
+      "t": 7.317,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.317,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.317,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.317,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.317,
+      "type": "pcm",
+      "id": 1
+    },
+    {
+      "t": 7.317,
+      "type": "tts_end",
+      "id": 1
+    },
+    {
+      "t": 7.379,
+      "type": "vad"
+    },
+    {
+      "t": 7.574,
+      "type": "status",
+      "message": "正在处理剩余语音…"
+    },
+    {
+      "t": 8.042,
+      "type": "translation",
+      "text": "Herbivores",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "tts_start",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "pcm",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "pcm",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "pcm",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "pcm",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "tts_end",
+      "id": 2
+    },
+    {
+      "t": 8.047,
+      "type": "done"
+    }
+  ],
+  "wav": "/home/zhouchenghao/Audio/cascade-research/outputs/mode_compare/simul_stream_zh_eng.wav"
+}

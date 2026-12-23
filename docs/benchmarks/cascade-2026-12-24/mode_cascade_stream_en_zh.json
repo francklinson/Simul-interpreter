@@ -1,0 +1,72 @@
+{
+  "mode": "cascade",
+  "audio": "/tmp/stream_en.wav",
+  "source": "en",
+  "target": "zh",
+  "audio_dur_s": 4.14,
+  "ready_s": 0.007,
+  "first_audio_s": 5.345,
+  "first_audio_after_last_sent_s": 1.158,
+  "first_translation_s": 4.542,
+  "first_audio_before_end_s": -1.205,
+  "pcm_bytes": 195884,
+  "error": null,
+  "events": [
+    {
+      "t": null,
+      "type": "ready"
+    },
+    {
+      "t": null,
+      "type": "status",
+      "message": "正在聆听…"
+    },
+    {
+      "t": 0.486,
+      "type": "vad"
+    },
+    {
+      "t": 4.22,
+      "type": "status",
+      "message": "正在处理剩余语音…"
+    },
+    {
+      "t": 4.22,
+      "type": "status",
+      "message": "正在识别…"
+    },
+    {
+      "t": 4.379,
+      "type": "source",
+      "text": "Then Lakasang took the lead in singing the passions.",
+      "id": 1,
+      "language": "英语"
+    },
+    {
+      "t": 4.379,
+      "type": "status",
+      "message": "正在翻译…"
+    },
+    {
+      "t": 4.542,
+      "type": "translation",
+      "text": "接着，拉卡桑带头唱起了情歌。",
+      "id": 1
+    },
+    {
+      "t": 4.542,
+      "type": "status",
+      "message": "正在合成语音…"
+    },
+    {
+      "t": 5.345,
+      "type": "audio",
+      "id": 1
+    },
+    {
+      "t": 5.345,
+      "type": "done"
+    }
+  ],
+  "wav": "/home/zhouchenghao/Audio/cascade-research/outputs/mode_compare/cascade_stream_en_zh.wav"
+}

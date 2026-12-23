@@ -1,0 +1,144 @@
+{
+  "input_wav": "/tmp/stream_zh.wav",
+  "audio_dur_s": 7.44,
+  "reference": "因 为 远 离 大 陆 哺 乳 动 物 无 法 长 途 跋 涉 而 来 使 得 巨 龟 成 为 科 隆 群 岛 主 要 的 食 草 动 物",
+  "final_asr": "因为远离大陆，哺乳动物无法长途跋涉而来，使得巨龟成为克隆群岛主主要的食草动物。",
+  "t_first_partial": 2.084,
+  "t_first_commit": 2.724,
+  "t_first_audio": 2.875,
+  "t_final_asr": 8.106,
+  "first_audio_before_speech_end_s": 4.565,
+  "commits": [
+    {
+      "text": "因为远离大陆，",
+      "translation": "Because it is far from the continent,",
+      "reason": "punct",
+      "t_commit": 2.724,
+      "audio_bytes": 165120
+    },
+    {
+      "text": "哺乳动物无法长途跋涉而来，",
+      "translation": "Mammals are unable to travel long distances.",
+      "reason": "punct",
+      "t_commit": 4.644,
+      "audio_bytes": 192000
+    },
+    {
+      "text": "使得巨龟成为克隆群岛主主要",
+      "translation": "This makes the giant turtle the main inhabitant of the Cloning Islands.",
+      "reason": "stable",
+      "t_commit": 6.859,
+      "audio_bytes": 261120
+    },
+    {
+      "text": "的食草动物。",
+      "translation": "herbivores.",
+      "reason": "final",
+      "t_commit": 8.106,
+      "audio_bytes": 99840
+    }
+  ],
+  "events": [
+    {
+      "t": 0.0,
+      "kind": "start",
+      "audio_dur": 7.44,
+      "baseline_vad_ms": 550
+    },
+    {
+      "t": 2.084,
+      "kind": "first_partial",
+      "text": "因为"
+    },
+    {
+      "t": 2.724,
+      "kind": "commit",
+      "text": "因为远离大陆，",
+      "reason": "punct"
+    },
+    {
+      "t": 2.853,
+      "kind": "mt",
+      "text": "因为远离大陆，",
+      "translation": "Because it is far from the continent,",
+      "ms": 129.0
+    },
+    {
+      "t": 3.761,
+      "kind": "tts",
+      "text": "Because it is far from the continent,",
+      "first_ms": 21.8,
+      "total_ms": 907.8
+    },
+    {
+      "t": 2.875,
+      "kind": "first_audio",
+      "first_tts_ms": 21.8
+    },
+    {
+      "t": 4.644,
+      "kind": "commit",
+      "text": "哺乳动物无法长途跋涉而来，",
+      "reason": "punct"
+    },
+    {
+      "t": 4.795,
+      "kind": "mt",
+      "text": "哺乳动物无法长途跋涉而来，",
+      "translation": "Mammals are unable to travel long distances.",
+      "ms": 150.6
+    },
+    {
+      "t": 5.777,
+      "kind": "tts",
+      "text": "Mammals are unable to travel long distances.",
+      "first_ms": 21.2,
+      "total_ms": 982.3
+    },
+    {
+      "t": 6.859,
+      "kind": "commit",
+      "text": "使得巨龟成为克隆群岛主主要",
+      "reason": "stable"
+    },
+    {
+      "t": 7.116,
+      "kind": "mt",
+      "text": "使得巨龟成为克隆群岛主主要",
+      "translation": "This makes the giant turtle the main inhabitant of the Cloning Islands.",
+      "ms": 256.9
+    },
+    {
+      "t": 8.106,
+      "kind": "tts",
+      "text": "This makes the giant turtle the main inhabitant of the Cloning Islands.",
+      "first_ms": 17.1,
+      "total_ms": 990.1
+    },
+    {
+      "t": 8.106,
+      "kind": "asr_done",
+      "text": "因为远离大陆，哺乳动物无法长途跋涉而来，使得巨龟成为克隆群岛主主要的食草动物。"
+    },
+    {
+      "t": 8.106,
+      "kind": "commit",
+      "text": "的食草动物。",
+      "reason": "final"
+    },
+    {
+      "t": 8.209,
+      "kind": "mt",
+      "text": "的食草动物。",
+      "translation": "herbivores.",
+      "ms": 103.0
+    },
+    {
+      "t": 8.623,
+      "kind": "tts",
+      "text": "herbivores.",
+      "first_ms": 21.8,
+      "total_ms": 413.4
+    }
+  ]
+}

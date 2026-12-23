@@ -1,0 +1,50 @@
+{
+  "cmn_hans_cn": {
+    "fire_red": {
+      "metric": "cer",
+      "corpus": 0.0821,
+      "mean": 0.0729
+    },
+    "qwen": {
+      "metric": "cer",
+      "corpus": 0.0611,
+      "mean": 0.0565
+    },
+    "fire_red_rtf": 0.022,
+    "qwen_latency_p50": 311.5
+  },
+  "en_us": {
+    "fire_red": {
+      "metric": "wer",
+      "corpus": 0.0594,
+      "mean": 0.0605,
+      "wer": 0.0594,
+      "wer_mean": 0.0605,
+      "cer": 0.0339
+    },
+    "qwen": {
+      "metric": "wer",
+      "corpus": 0.0255,
+      "mean": 0.0231,
+      "wer": 0.0255,
+      "wer_mean": 0.0231,
+      "cer": 0.0133
+    },
+    "fire_red_rtf": 0.026,
+    "qwen_latency_p50": 323.9
+  },
+  "yue_hant_hk": {
+    "fire_red": {
+      "metric": "cer",
+      "corpus": 0.3593,
+      "mean": 0.3615
+    },
+    "qwen": {
+      "metric": "cer",
+      "corpus": 0.0426,
+      "mean": 0.0448
+    },
+    "fire_red_rtf": 0.023,
+    "qwen_latency_p50": 340.6
+  }
+}

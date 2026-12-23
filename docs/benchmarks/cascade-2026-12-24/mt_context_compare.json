@@ -1,0 +1,25 @@
+{
+  "items": 15,
+  "configs": {
+    "base": {
+      "chrf": 48.49,
+      "term_adherence": 0.1277,
+      "p50_ms": 1023.8
+    },
+    "glossary": {
+      "chrf": 62.93,
+      "term_adherence": 0.9787,
+      "p50_ms": 1136.9
+    },
+    "context": {
+      "chrf": 55.08,
+      "term_adherence": 0.3723,
+      "p50_ms": 1296.0
+    },
+    "context+glossary": {
+      "chrf": 65.1,
+      "term_adherence": 0.9787,
+      "p50_ms": 1299.4
+    }
+  }
+}

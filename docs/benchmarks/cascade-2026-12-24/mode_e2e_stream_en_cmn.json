@@ -1,0 +1,33 @@
+{
+  "mode": "e2e",
+  "audio": "/tmp/stream_en.wav",
+  "source": "auto",
+  "target": "cmn",
+  "audio_dur_s": 4.14,
+  "ready_s": 4.218,
+  "first_audio_s": null,
+  "first_audio_after_last_sent_s": null,
+  "first_translation_s": null,
+  "first_audio_before_end_s": null,
+  "pcm_bytes": 0,
+  "events": [
+    {
+      "t": 4.218,
+      "type": "ready"
+    },
+    {
+      "t": 4.218,
+      "type": "status",
+      "message": "正在聆听…"
+    },
+    {
+      "t": 4.218,
+      "type": "status",
+      "message": "正在处理剩余语音…"
+    },
+    {
+      "t": 6.22,
+      "type": "done"
+    }
+  ]
+}

@@ -76,6 +76,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   systemd profile 切换和验证记录
 - [级联方案升级调研](docs/cascade-upgrade-research-2026-12-23.md)：CosyVoice3、
   Index-Translate、FireRedASR2 与流式化路径
+- [级联方案升级结果（P0/P1）](docs/cascade-upgrade-results-2026-12-24.md)：
+  组件 A/B、流式原型、VAD/上下文/TTS 规范化和同集模式对比
 - [SeamlessStreaming 复现与测试记录](docs/e2e-reproduction-2026-12-22.md)：环境、推理结果、页面集成、日语失败与复核命令
 - [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
 
@@ -395,6 +397,14 @@ VAD → ASR → MT → TTS 链路。
 
 Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言变体，均来自
 对应模型卡的覆盖说明；实际准确率会随口音、噪声和领域术语变化。
+
+补充说明（2026-12-24 级联研究）：
+- TTS 输入会做保守的中英文日期、时间、百分比、单位、货币和常见缩写展开；数字
+  保留阿拉伯数字，其他语言不改写，详见
+  [级联方案升级结果](docs/cascade-upgrade-results-2026-12-24.md)。
+- VAD 默认仍为 `balanced`；`SIMUL_VAD_PROFILE=fast` 在 16 条短音频上未见过度切分，
+  约再省 0.16s，可在更大回归集验证后启用。MT 上下文默认关闭
+  （`SIMUL_MT_CONTEXT_TURNS=0`），长对话可按需设为 2。
 
 ## 已知限制
 

@@ -1,0 +1,117 @@
+{
+  "mode": "cascade",
+  "audio": "/tmp/stream_zh.wav",
+  "source": "zh",
+  "target": "en",
+  "audio_dur_s": 7.44,
+  "ready_s": 0.008,
+  "first_audio_s": 8.836,
+  "first_audio_after_last_sent_s": 1.3,
+  "first_translation_s": 6.689,
+  "first_audio_before_end_s": -1.396,
+  "pcm_bytes": 660568,
+  "error": null,
+  "events": [
+    {
+      "t": null,
+      "type": "ready"
+    },
+    {
+      "t": null,
+      "type": "status",
+      "message": "正在聆听…"
+    },
+    {
+      "t": 0.747,
+      "type": "vad"
+    },
+    {
+      "t": 6.041,
+      "type": "vad"
+    },
+    {
+      "t": 6.041,
+      "type": "status",
+      "message": "正在识别…"
+    },
+    {
+      "t": 6.106,
+      "type": "vad"
+    },
+    {
+      "t": 6.324,
+      "type": "source",
+      "text": "因为远离大陆，哺乳动物无法长途跋涉而来，使得巨龟成为科隆群岛主主要的。",
+      "id": 1,
+      "language": "中文（普通话 / 方言）"
+    },
+    {
+      "t": 6.324,
+      "type": "status",
+      "message": "正在翻译…"
+    },
+    {
+      "t": 6.689,
+      "type": "translation",
+      "text": "Due to their distance from the mainland, mammals are unable to travel long distances to reach these areas, which makes giant turtles the main inhabitants of the Colón Islands.",
+      "id": 1
+    },
+    {
+      "t": 6.689,
+      "type": "status",
+      "message": "正在合成语音…"
+    },
+    {
+      "t": 7.376,
+      "type": "vad"
+    },
+    {
+      "t": 7.57,
+      "type": "status",
+      "message": "正在处理剩余语音…"
+    },
+    {
+      "t": 8.836,
+      "type": "audio",
+      "id": 1
+    },
+    {
+      "t": 8.837,
+      "type": "status",
+      "message": "正在识别…"
+    },
+    {
+      "t": 8.894,
+      "type": "source",
+      "text": "食草动物。",
+      "id": 2,
+      "language": "中文（普通话 / 方言）"
+    },
+    {
+      "t": 8.894,
+      "type": "status",
+      "message": "正在翻译…"
+    },
+    {
+      "t": 8.997,
+      "type": "translation",
+      "text": "Herbivores.",
+      "id": 2
+    },
+    {
+      "t": 8.997,
+      "type": "status",
+      "message": "正在合成语音…"
+    },
+    {
+      "t": 9.503,
+      "type": "audio",
+      "id": 2
+    },
+    {
+      "t": 9.503,
+      "type": "done"
+    }
+  ],
+  "wav": "/home/zhouchenghao/Audio/cascade-research/outputs/mode_compare/cascade_stream_zh_en.wav"
+}

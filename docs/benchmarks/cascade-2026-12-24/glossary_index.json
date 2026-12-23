@@ -1,0 +1,296 @@
+{
+  "dataset": "IFMTBench test_single_constraint terminology subset",
+  "name": "index-translate-2b",
+  "items": 40,
+  "errors": 0,
+  "terms": 196,
+  "baseline": {
+    "term_matches": 52,
+    "term_rate": 0.2653,
+    "all_terms_sentences": 5,
+    "all_terms_rate": 0.125,
+    "latency_ms": {
+      "p50": 307.8,
+      "p90": 3469.0
+    }
+  },
+  "glossary": {
+    "term_matches": 101,
+    "term_rate": 0.5153,
+    "all_terms_sentences": 19,
+    "all_terms_rate": 0.475,
+    "latency_ms": {
+      "p50": 302.0,
+      "p90": 3513.3
+    }
+  },
+  "examples": [
+    {
+      "source_lang": "zh",
+      "target_lang": "en",
+      "text": "“即使不为别的，至少我们能够在万众瞩目的丹佛参与比赛，而其他球队也将打出我今年将面临的最高水平。",
+      "terms": {
+        "即使不为别的": [
+          "Even though we're playing for nothing"
+        ],
+        "至少我们能够在万众瞩目的丹佛参与比赛": [
+          "至少我们能够在万众瞩目的丹佛参与比赛"
+        ],
+        "而其他球队也将打出我今年将面临的最高水平": [
+          "而其他球队也将打出我今年将面临的最高水平"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "\"At least, even if not for anything else, we can participate in the highly anticipated Denver event, while the other teams will be at the highest level I'll face this year.\""
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 3,
+        "text": "\"Even though we're playing for nothing, at least we can participate in the highly anticipated Denver event, while other teams will also play at the highest level I've faced this year.\""
+      }
+    },
+    {
+      "source_lang": "en",
+      "target_lang": "zh",
+      "text": "He changed the flat tire.",
+      "terms": {
+        "Tire": [
+          "轮胎",
+          "疲劳"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "他修好了爆胎的轮胎。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "他修好了爆胎的轮胎。"
+      }
+    },
+    {
+      "source_lang": "en",
+      "target_lang": "zh",
+      "text": "In the world of equestrian pursuits, the measurement of horses is a discipline unto itself, requiring precision and attention to detail. The primary unit of measure is the \"hand,\" a term deeply rooted in tradition and practicality. Historically, the hand has been equivalent to 4.000000 inches, makin",
+      "terms": {
+        "equestrian pursuits": [
+          "箆󏣲󇭶󾛢"
+        ],
+        "hand": [
+          "򲃷手"
+        ],
+        "withers": [
+          "򨈒脊"
+        ],
+        "equine measurement": [
+          "𨚡马匹测量"
+        ],
+        "equestrian community": [
+          "马术社򅺠"
+        ],
+        "equestrian sports": [
+          "马体育"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 6,
+        "text": "在马术领域，衡量马匹是一项需要精准与细致操作的独立学科。其主要的测量单位是“手”，这一术语深深植根于传统与实用之中。历史上，“手”相当于4.000000英寸，因此非常适合衡量马匹的高度。这种方法因其简单性和历史意义而广泛采用，其使用可以追溯到几个世纪前。当人们用“手”来测量马匹时，所测的是从地面到马颈根处背部最高点的——即马的肩高。几个世纪以来，这一直是马匹测量的黄金标准。例如，一匹马的肩高为16.200000手，换算为64.800000英寸，只需将手数乘以4.000000英寸的标准即可得出。无论是长期的比赛还是普通的展示活动，马主和繁育者都自豪地以这种传承已久的方式了解他们马匹的高度。例如，最高马匹的记录为超过20.000000手，展示了这些雄伟动物可以达到的巨大体型。有趣的是，尽管现代测量工具提供了众多先进的精确测量方法，马术界依然珍视“手”的简单性与传统。它唤起了"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 6,
+        "text": "在箆󏣲󇭶󾛢的世界里，马匹的测量是一门独立的学科，需要精确度和对细节的关注。主要的测量单位是“򲃷手”，这个术语深深植根于传统和实用性中。历史上，1 򲃷手等于 4.000000 英寸，因此它非常适合测量马匹的高度。这种方法因其简单性和历史意义而得到广泛采用，其使用历史可追溯至几个世纪前。当人们用򲃷手来测量马匹时，他们测量的是从地面到򨈒脊的高度——即颈部底部背部最高的部分。几个世纪以来，这一直是马匹测量的黄金标准。例如，一匹马高 16.200000 򲃷手，即 64.800000 英寸，只需将򲃷手数量乘以 4.000000 英寸的标准即可简单计算。无论是长期的比赛还是普通的展示活动，马主和繁育者都以这种传承已久的方式了解他们马匹的高度。例如，最高马匹的记录为 20.000000 �"
+      }
+    },
+    {
+      "source_lang": "zh",
+      "target_lang": "en",
+      "text": "1970 年，医学博士兼研究科学家雷蒙德·达马迪安 (Raymond Damadian) 发现了使用磁共振成像作为医学诊断工具的基础原理。",
+      "terms": {
+        "就在这部新电视前": [
+          "just in front of this new TV set"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "In 1970, Dr. Raymond Damadian, a medical doctor and research scientist, discovered the fundamental principle of using magnetic resonance imaging as a medical diagnostic tool."
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 1,
+        "text": "In 1970, Dr. Raymond Damadian, a medical doctor and research scientist, discovered the fundamental principle of using magnetic resonance imaging as a medical diagnostic tool."
+      }
+    },
+    {
+      "source_lang": "en",
+      "target_lang": "zh",
+      "text": "The company shipped 5005983647 pr of socks last year, ensuring each pair met high quality standards and customer satisfaction.",
+      "terms": {
+        "shipped": [
+          "􇺻󯱳"
+        ],
+        "pr": [
+          "🊙"
+        ],
+        "quality standards": [
+          "𢜤􅖁򠂦󂐻􌓚"
+        ],
+        "customer satisfaction": [
+          "顾客满"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 4,
+        "text": "去年，该公司发货了5005983647双袜子，确保每双都符合高质量标准并满足顾客需求。"
+      },
+      "glossary": {
+        "matched": 3,
+        "total": 4,
+        "text": "去年，该公司􇺻󯱳了5005983647双袜子，确保每双都符合高𢜤􅖁򠂦󂐻􌓚标准，并满足顾客满要求。"
+      }
+    },
+    {
+      "source_lang": "en",
+      "target_lang": "zh",
+      "text": "They used a WnsaS to build the skyscraper.",
+      "terms": {
+        "WnsaS": [
+          "起重机",
+          "鹤"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "他们使用 WnsaS 建造了这座摩天大楼。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "他们使用起重机来建造这座摩天大楼。"
+      }
+    },
+    {
+      "source_lang": "zh",
+      "target_lang": "ja",
+      "text": "当某人经过城内的街镇时，遇到了他的旧仆，李姓男子。他们彼此都挂念对方，就一起来到当地一家酒馆喝酒。到此为止一切尚好，但他突然想起，李氏旧仆早已死去。这下糟了，于是他起身正坐问道。",
+      "terms": {
+        "Sitharaman": [
+          "西塔拉曼"
+        ],
+        "town halls": [
+          "市政厅"
+        ],
+        "攻防套路": [
+          "攻防套路"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 3,
+        "text": "ある男が城内の通りを通過する際、李姓の男である旧いた下僕と出くわした。二人は互いに思いを寄せており、一緒に地元の酒場へ酒を飲みに来た。ここまではすべて順調だったが、彼は突然、李の旧いた下僕がとっくに亡くなっていることを思い出した。これはまずい、と彼は立ち上がって正座し、尋ねた。"
+      },
+      "glossary": {
+        "matched": 0,
+        "total": 3,
+        "text": "ある人物が市内の通りを通過する際、昔の従者である李姓の男に出会った。二人は互いに思いを寄せており、一緒に地元の酒場へ酒を飲みに来た。ここまではすべて順調だったが、彼は突然、李の昔の従者はとっくに亡くなっていることを思い出した。これはまずい。そこで彼は立ち上がって、真顔で尋ねた。"
+      }
+    },
+    {
+      "source_lang": "tr",
+      "target_lang": "zh",
+      "text": "Maraş'ın batısında, Ceyhan nehri ile Göksun çayı arasında ve yüksek dağlar arasında dar bir vadi içindeki Zeytun çayı üzerinde kurulmuş eski bir yerleşim merkezidir. Bölgenin yüzeyi suyu bol ve şiddetli akışa malik bir çok dereler ile kesildiği için çok girintili ve çıkıntılı bir durumdadır. Bu nede",
+      "terms": {
+        "Maraş": [
+          "Maraş"
+        ],
+        "Ceyhan nehri": [
+          "Ceyhan nehri"
+        ],
+        "Göksun çayı": [
+          "Göksun çayı"
+        ],
+        "Zeytun çayı": [
+          "Zeytun çayı"
+        ],
+        "zeytin ağacı": [
+          "橄榄树"
+        ],
+        "Zeytun (Zeytin)": [
+          "Zeytun (Zeytin)"
+        ],
+        "ثيودور الأول كومنينوس لاسكاريس": [
+          "ثيودور الأول كومنينوس لاسكاريس"
+        ],
+        "publication of photos": [
+          "公布照片"
+        ],
+        "负责人": [
+          "The principals"
+        ],
+        "meanness": [
+          "meanness"
+        ]
+      },
+      "baseline": {
+        "matched": 5,
+        "total": 10,
+        "text": "这是一个古老的定居中心，位于马拉什（Maraş）以西，塞扬河（Ceyhan nehri）与戈克松河（Göksun çayı）之间，坐落在高山之间的狭窄山谷中，沿着橄榄溪（Zeytun çayı）而建。该地区地表被众多水流湍急的河流切割，地形起伏变化极大。因此，房屋都依着陡峭的山坡而建，呈现出不规则的形态。由于这些山脉周围遍布大量橄榄树，这里便被称为“橄榄”（Zeytun）。"
+      },
+      "glossary": {
+        "matched": 6,
+        "total": 10,
+        "text": "Zeytun çayı 位于 Maraş 西部，Ceyhan nehri 与 Göksun çayı 之间，坐落在高山之间的狭窄山谷中。该地区地表被众多水流湍急的河流切割，地形起伏变化很大。因此，房屋都依着陡峭的山坡而建，呈现出不规则的形态。由于这些山脉周围遍布大量橄榄树，这里因此被称为 Zeytun (Zeytin)。"
+      }
+    },
+    {
+      "source_lang": "en",
+      "target_lang": "zh",
+      "text": "The farmer built a new penfor the pigs.",
+      "terms": {
+        "Pen": [
+          "钢笔",
+          "围栏"
+        ]
+      },
+      "baseline": {
+        "matched": 1,
+        "total": 1,
+        "text": "农民为猪圈建了一个新围栏。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "农民为猪们建了一个新的钢笔。"
+      }
+    },
+    {
+      "source_lang": "en",
+      "target_lang": "zh",
+      "text": "The climate bFuUs her health.",
+      "terms": {
+        "bFuU": [
+          "西装",
+          "适合"
+        ]
+      },
+      "baseline": {
+        "matched": 0,
+        "total": 1,
+        "text": "气候损害了她的健康。"
+      },
+      "glossary": {
+        "matched": 1,
+        "total": 1,
+        "text": "这身西装损害了她的健康。"
+      }
+    }
+  ]
+}
