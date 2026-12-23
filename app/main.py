@@ -631,7 +631,12 @@ async def stream(websocket: WebSocket) -> None:
                 )
                 await websocket.close(code=1002)
                 return
-            session = SimulSession(websocket, target_code, SIMUL_URL)
+            session = SimulSession(
+                websocket,
+                target_code,
+                SIMUL_URL,
+                vad_settings=VAD_SETTINGS,
+            )
             log.info(
                 "session start mode=simul target=%s direction=%s",
                 target_code,

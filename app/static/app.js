@@ -179,7 +179,7 @@ function updateE2eNote() {
   if (!streamingMode()) return;
   if (state.mode === "simul") {
     els.e2eNote.textContent =
-      "仅支持中文↔英语；选择目标语言后源语言自动确定为另一种（中文→英语 / 英语→中文）；SimulS2ST-Omni 直接生成译文语音，不提供级联的源语言、音色选择。";
+      "仅支持中文↔英语；选择目标语言后源语言自动确定为另一种（中文→英语 / 英语→中文）；SimulS2ST-Omni 直接生成译文语音，不提供级联的源语言、音色选择。建议使用耳机：外放扬声器时译文可能被麦克风再次拾取。";
     return;
   }
   const target = els.targetSelect.value;
@@ -1373,7 +1373,10 @@ async function acquireMic() {
   const audioConstraints = {
     channelCount: { ideal: 1 },
     sampleRate: { ideal: 16000 },
-    echoCancellation: false,
+    // SimulS2ST plays translated speech while the mic is open.  Browser echo
+    // cancellation is important here: a speaker-to-mic loop can be re-ingested
+    // as a new utterance and recursively grow the transcript.
+    echoCancellation: state.mode === "simul",
     // The official SeamlessStreaming demo enables browser noise suppression;
     // the streaming model is much more prone to repeating/hallucinating on
     // noisy input than the cascade ASR.  Keep the cascade path unchanged.
