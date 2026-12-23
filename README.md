@@ -19,28 +19,31 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 
 ## 当前状态
 
-- 当前部署为 **SimulS2ST-Omni 端到端栈**：`simul-interpreter-simul.service`（模型，
-  8766）+ `simul-interpreter-simul-gateway.service`（网页/网关，8765）。
-  原有级联/Seamless 服务保留且开机自启配置未改，但当前停止；24GB 不能同时运行两套栈。
-  切换方式见 [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
+- **三种模式都保留**：级联、端到端 SeamlessStreaming、端到端 SimulS2ST-Omni（中英）。
+  页面可直接选任意模式；24GB 单卡无法同时加载所有模型，所以选择模式时网关会自动
+  切换服务栈、释放旧模型。级联 ↔ Seamless 在同一栈内即时切换；Simul 与它们互切时
+  会切换 profile 并自动重新加载页面（约 10–30 秒）。
+- 当前运行 SimulS2ST-Omni 栈（约 15GB）；最后一次选择的服务栈会作为开机默认。
+  详细链路和实测见 [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
 - 已安装以下服务：
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译 HTTP 适配器，后端为 Ollama，端口 `8002`
   - `simul-interpreter-audiocpp.service`：audio.cpp Qwen3-TTS 0.6B 流式服务，端口 `8093`
   - `simul-interpreter-seamless.service`：端到端 SeamlessStreaming 实时服务，端口 `8000`，只供 `8765` 的端到端模式调用
   - `simul-interpreter-simul.service`：SimulS2ST-Omni 3B 模型服务，端口 `8766`
-  - `simul-interpreter-simul-gateway.service`：Simul profile 的 8765 网关，只 Want 上面的 Simul 服务
+  - `simul-interpreter-simul-gateway.service`：Simul profile 的 8765 网关（不加载级联 ASR/TTS）
   - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
 - 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联、端到端 SeamlessStreaming
-  或端到端 SimulS2ST-Omni（中英）
+  或端到端 SimulS2ST-Omni（中英）；切换模式会自动切换服务栈
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
   三个进程合计约 13.6 GB 显存；同时运行 Seamless 时总计约 21 GB；
-  Simul 栈（Simul profile 网关不加载级联 ASR/TTS + Simul）实测约 15 GB，两者不能同时常驻
+  级联 + Seamless 实测约 19 GB；Simul 栈（Simul profile 网关不加载级联 ASR/TTS +
+  Simul）实测约 15 GB。两者不会同时常驻，切换模式时自动释放
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
-  时的冷启动等待
+  时的冷启动等待（级联 profile）
 - 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
   （Prometheus）。已接入会话、阶段延迟、首音、回退、错误和 GPU 显存/利用率指标
 - 远程部署默认通过 **Caddy HTTPS + 应用内访问令牌** 暴露：登录页使用 HttpOnly
@@ -263,10 +266,10 @@ curl http://127.0.0.1:8000/
 # 停止
 ./scripts/stop_services.sh
 
-# 在 24GB 单卡上切换运行栈（二选一；默认不改变开机自启）
+# 页面会自动切换模式；以下脚本用于手动切换运行栈
 ./scripts/use_simul_stack.sh
 ./scripts/use_cascade_stack.sh
-# 或把其中一个设为开机默认
+# 手动切换并设为开机默认（页面切换时也会自动持久化所选 profile）
 ./scripts/use_simul_stack.sh --enable
 ./scripts/use_cascade_stack.sh --enable
 # 切到 Simul 栈时会执行 ollama stop 卸载 MT 7B，避免双占显存
@@ -403,8 +406,9 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 - SimulS2ST-Omni 模式只支持中/英双向；不提供源语言自动识别、音色选择、仅字幕或源文字幕。
   模型在长静音/自条件历史下会复读，因此网关按 VAD 分段、每段独立开模型会话并发送
   EOS；连续说话超过 5.5 s 会被切段，段间不共享上下文。外放扬声器的声学回声仍可能
-  被再次识别，建议使用耳机。当前 24GB 单卡不能与完整级联/Seamless 栈同时常驻；
-  两套栈通过脚本切换。
+  被再次识别，建议使用耳机。24GB 单卡不能同时加载完整级联/Seamless 与 Simul；
+  页面选择模式会自动切换并释放旧模型，但跨 profile 切换会重新加载页面（约 10–30 秒），
+  当前会话需先停止。
 - 方言识别不等于方言翻译和方言语音合成；非粤语方言通常先转成普通话文本再翻译。
 - TTS 的 9 个音色母语分别是中文、英语、日语和韩语；法语、德语、西班牙语、意大利语、
   葡萄牙语和俄语使用可跨语言音色，可能带口音。

@@ -92,6 +92,11 @@ curl http://127.0.0.1:8765/api/ready
 同时常驻（RTX 3090 24GB 放不下两者）。它复用同一网页和 8765 网关，但使用
 `simul-interpreter-simul-gateway.service` 作为网关 profile：
 
+三种模式都保留在页面中，选择模式时会自动切换 profile 并释放旧模型：
+级联/Seamless 在级联 profile 内即时切换；Simul 与它们互切时由
+`POST /api/mode` 调用对应脚本、停止旧栈并启动新栈，页面轮询到就绪后自动重载
+（约 10–30 秒）。最后一次选择会作为开机默认 profile。
+
 ```bash
 cd ~/Audio/simul-interpreter
 # 先确认 Simul 工作区、权重和模拟服务存在
@@ -104,8 +109,8 @@ Simul profile 启动：
 
 - `simul-interpreter-simul.service`：8766，模型服务；
 - `simul-interpreter-simul-gateway.service`：8765，复用前端/鉴权/会话锁；设置
-  `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，整栈约 15GB 显存，页面中级联
-  模式禁用；
+  `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，整栈约 15GB 显存；页面仍
+  保留级联/Seamless 选项，选择时自动切回级联 profile；
 - 原 `simul-interpreter.service` 与 MT/audio.cpp/Seamless 单元不变，但需要停止。
 
 切回：
@@ -256,6 +261,7 @@ JS/网络错误。验证后移除了临时令牌，生产本地访问恢复为�
 |---|---|
 | `GET /api/health` | 组件级健康信息，包含 `ready`/`cascade_ready`/`simul`/`degraded` |
 | `GET /api/ready` | 编排器/负载均衡就绪探针；未就绪返回 503 |
+| `POST /api/mode` | 切换模式/服务 profile；`{"mode":"cascade|e2e|simul"}`，自动释放旧模型 |
 | `GET /metrics` | Prometheus 指标 |
 
 `/metrics` 提供：
@@ -293,7 +299,7 @@ WebSocket 基准。
 | `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
 | `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证 |
 | `SIMUL_SIMUL_URL` | WebSocket URL | SimulS2ST-Omni 服务地址，默认 `ws://127.0.0.1:8766` |
-| `SIMUL_SKIP_CASCADE` | `1`/`0` | Simul profile 置 `1`：不加载级联 ASR/TTS，释放约 6.4GB 显存；级联模式禁用 |
+| `SIMUL_SKIP_CASCADE` | `1`/`0` | Simul profile 置 `1`：不加载级联 ASR/TTS，释放约 6.4GB 显存；模式选项保留，选择级联/Seamless 时自动切回级联 profile |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
 
 术语表示例：

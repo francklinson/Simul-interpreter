@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import subprocess
+import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
@@ -62,6 +63,29 @@ CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not 
     "yes",
     "on",
 }
+PROFILE = "cascade" if CASCADE_ENABLED else "simul"
+MODE_PROFILE = {"cascade": "cascade", "e2e": "cascade", "simul": "simul"}
+MODE_SWITCH_SCRIPTS = {
+    "cascade": "use_cascade_stack.sh",
+    "e2e": "use_cascade_stack.sh",
+    "simul": "use_simul_stack.sh",
+}
+SEAMLESS_HOME = Path.home() / "Audio" / "e2e-repro" / "seamless_streaming"
+SIMUL_S2ST_HOME = Path.home() / "Audio" / "e2e-repro" / "simuls2st"
+CASCADE_SUPPORTED = (ROOT / "models" / "Qwen3-ASR-1.7B").exists()
+E2E_SUPPORTED = (SEAMLESS_HOME / ".venv" / "bin" / "uvicorn").exists()
+SIMUL_SUPPORTED = (
+    SIMUL_S2ST_HOME / "envs" / "inference" / "bin" / "python"
+).exists() and (SIMUL_S2ST_HOME / "repo" / "demo" / "server.py").exists()
+SUPPORTED_MODES = [
+    mode
+    for mode, supported in (
+        ("cascade", CASCADE_SUPPORTED),
+        ("e2e", E2E_SUPPORTED),
+        ("simul", SIMUL_SUPPORTED),
+    )
+    if supported
+]
 AUDIOCPP_URL = os.environ.get(
     "SIMUL_AUDIOCPP_URL", "http://127.0.0.1:8093"
 ).rstrip("/")
@@ -171,6 +195,20 @@ async def simul_available() -> bool:
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+async def mode_available(mode: str) -> bool:
+    """Return whether the current service profile can start ``mode`` now."""
+    if mode == "cascade":
+        if not app.state.engine.ready:
+            return False
+        mt = await mt_health(app.state.mt_client)
+        return bool(mt.get("ready"))
+    if mode == "e2e":
+        return await e2e_available()
+    if mode == "simul":
+        return await simul_available()
+    return False
 
 
 async def warmup_audiocpp(client: httpx.AsyncClient, model: str) -> None:
@@ -374,6 +412,7 @@ async def lifespan(app: FastAPI):
     if TTS_LEXICON_FILE:
         log.info("loaded TTS lexicon for %s", ", ".join(app.state.tts_normalizer.lexicon) or "none")
     app.state.session_gate = asyncio.Lock()
+    app.state.mode_switch_lock = asyncio.Lock()
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
         if CASCADE_ENABLED and app.state.audiocpp_client is not None
@@ -509,23 +548,42 @@ async def config() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
     engine = app.state.engine
+    e2e_avail = await e2e_available()
+    simul_avail = await simul_available()
+    cascade_avail = bool(engine.ready and mt.get("ready"))
     return {
         "source_languages": SOURCE_LANGUAGES,
         "target_languages": TARGET_LANGUAGES,
         "voices": VOICES,
         "dialects": DIALECT_NAMES,
         "engine": engine.info(),
-        "cascade": {"enabled": CASCADE_ENABLED},
+        "profile": PROFILE,
+        "supported_modes": SUPPORTED_MODES,
+        "modes": {
+            "cascade": {
+                "supported": CASCADE_SUPPORTED,
+                "available": cascade_avail,
+            },
+            "e2e": {"supported": E2E_SUPPORTED, "available": e2e_avail},
+            "simul": {"supported": SIMUL_SUPPORTED, "available": simul_avail},
+        },
+        "cascade": {
+            "enabled": CASCADE_ENABLED,
+            "supported": CASCADE_SUPPORTED,
+            "available": cascade_avail,
+        },
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
         "e2e": {
-            "available": await e2e_available(),
+            "available": e2e_avail,
+            "supported": E2E_SUPPORTED,
             "label": "SeamlessStreaming",
             "target_languages": E2E_TARGET_LANGUAGES,
         },
         "simul": {
-            "available": await simul_available(),
+            "available": simul_avail,
+            "supported": SIMUL_SUPPORTED,
             "label": "SimulS2ST-Omni",
             "target_languages": SIMUL_TARGET_LANGUAGES,
         },
@@ -537,6 +595,95 @@ async def config() -> dict[str, Any]:
             "silence_ms": VAD_SETTINGS["min_silence_ms"],
         },
     }
+
+
+@app.post("/api/mode")
+async def switch_mode(request: Request) -> JSONResponse:
+    """Switch the active service profile and release the old stack's models.
+
+    Cascade and Seamless share the cascade profile; SimulS2ST has its own
+    profile on the same 8765 gateway.  A cross-profile switch is executed by
+    the existing ``use_*_stack.sh`` scripts in a transient systemd user unit so
+    that it survives the gateway process being stopped.  The browser polls
+    ``/api/config`` and reloads when the target profile is ready.
+    """
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="invalid mode request")
+    mode = str(payload.get("mode") or "").strip().lower() if isinstance(payload, dict) else ""
+    if mode not in MODE_PROFILE or mode not in SUPPORTED_MODES:
+        raise HTTPException(status_code=400, detail=f"不支持的翻译模式：{mode or 'empty'}")
+    if app.state.session_gate.locked():
+        return JSONResponse(
+            status_code=409,
+            content={
+                "ok": False,
+                "detail": "当前有同传会话在进行；请先停止会话再切换模式。",
+            },
+        )
+    lock: asyncio.Lock = app.state.mode_switch_lock
+    if lock.locked():
+        return JSONResponse(
+            status_code=409,
+            content={"ok": False, "detail": "模式正在切换中，请稍候。"},
+        )
+    await lock.acquire()
+    try:
+        if await mode_available(mode):
+            return JSONResponse(
+                {
+                    "ok": True,
+                    "switched": False,
+                    "profile": PROFILE,
+                    "mode": mode,
+                }
+            )
+        systemd_run = shutil.which("systemd-run")
+        script = ROOT / "scripts" / MODE_SWITCH_SCRIPTS[mode]
+        if not systemd_run or not script.exists():
+            return JSONResponse(
+                status_code=503,
+                content={"ok": False, "detail": f"无法启动模式切换脚本：{script}"},
+            )
+        unit = f"simul-mode-switch-{int(time.time() * 1000)}"
+        cmd = [
+            systemd_run,
+            "--user",
+            "--collect",
+            "--quiet",
+            "--unit",
+            unit,
+            f"--setenv=PATH={os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}",
+            f"--setenv=HOME={Path.home()}",
+            "/bin/bash",
+            str(script),
+            "--enable",
+        ]
+        log.info("mode switch requested: mode=%s profile=%s unit=%s", mode, PROFILE, unit)
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        returncode = await process.wait()
+        if returncode != 0:
+            log.error("systemd-run failed for mode switch (rc=%s)", returncode)
+            return JSONResponse(
+                status_code=503,
+                content={"ok": False, "detail": "无法启动模式切换任务。"},
+            )
+        return JSONResponse(
+            {
+                "ok": True,
+                "switched": True,
+                "profile": PROFILE,
+                "target_profile": MODE_PROFILE[mode],
+                "mode": mode,
+            }
+        )
+    finally:
+        lock.release()
 
 
 @app.get("/api/preview")
@@ -648,6 +795,15 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         if mode == "e2e":
+            if not await e2e_available():
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": "SeamlessStreaming 服务未就绪；请先切换到可用的服务栈。",
+                    }
+                )
+                await websocket.close(code=1002)
+                return
             target_code = str(hello.get("target_lang") or "eng")
             if target_code not in E2E_TARGET_CODES:
                 await websocket.send_json(
@@ -669,6 +825,15 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         if mode == "simul":
+            if not await simul_available():
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": "SimulS2ST-Omni 服务未就绪；请先切换到可用的服务栈。",
+                    }
+                )
+                await websocket.close(code=1002)
+                return
             target_code = str(hello.get("target_lang") or "eng")
             if target_code not in SIMUL_TARGET_CODES:
                 await websocket.send_json(

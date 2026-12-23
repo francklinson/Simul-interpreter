@@ -106,3 +106,9 @@ DIRECTION=en2zh PORT=8767 BEAMS=4 \
   发送 EOS；纯音频实测（3.84s 中文 + 30s 静音）不再增长，3s 纯静音不再出现
   `In 2008...` 幻觉，香蕉句 + 12s 静音只输出一遍。详见
   [SimulS2ST-Omni 模式](simuls2st-mode.md)。
+- **三种模式保留 + 自动切换**：页面保留级联、Seamless、Simul 三个选项；级联与
+  Seamless 共用级联 profile（约 19GB），Simul 使用独立 profile（约 15GB）。
+  选择当前 profile 不支持的模式时，`POST /api/mode` 自动停止旧栈、卸载 Ollama
+  MT 模型并启动目标 profile，页面轮询就绪后重载；实测 cascade→Seamless 即时、
+  cascade→Simul、Simul→Seamless、Simul→cascade 均自动完成，显存不叠加。
+  最后一次选择作为开机默认 profile。

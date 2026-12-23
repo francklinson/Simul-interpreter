@@ -86,6 +86,8 @@ const state = {
   streamAudioReady: false,
   ttsMode: "python",
   mode: "cascade",
+  profile: "cascade",
+  switching: { active: false, target: null },
   e2eAvailable: false,
   e2eTargets: [],
   e2eTargetMap: new Map(),
@@ -160,6 +162,7 @@ function streamingMode() {
 }
 
 function modeReady() {
+  if (state.switching?.active) return false;
   if (state.mode === "e2e") return e2eReady();
   if (state.mode === "simul") return simulReady();
   return modelReady();
@@ -180,9 +183,9 @@ function updateE2eNote() {
   if (state.mode === "simul") {
     let note =
       "仅支持中文↔英语；选择目标语言后源语言自动确定为另一种（中文→英语 / 英语→中文）；SimulS2ST-Omni 直接生成译文语音，不提供级联的源语言、音色选择。建议使用耳机：外放扬声器时译文可能被麦克风再次拾取。";
-    if (state.config?.cascade?.enabled === false) {
+    if (state.profile === "simul") {
       note +=
-        " 当前为 Simul 专用栈，级联/Seamless 已停用；切回请运行 ./scripts/use_cascade_stack.sh 并刷新页面。";
+        " 切换到级联或 Seamless 会自动切换服务栈并重新加载页面（约 10–30 秒）。";
     }
     els.e2eNote.textContent = note;
     return;
@@ -283,9 +286,10 @@ function updateSinkNote() {
 
 function refreshUi() {
   const phase = state.phase;
-  const ready = modeReady() && !state.bootFailed;
+  const switching = !!(state.switching && state.switching.active);
+  const ready = modeReady() && !state.bootFailed && !switching;
   const noConfig = !state.populated;
-  const locked = phase !== "idle" || noConfig;
+  const locked = phase !== "idle" || noConfig || switching;
   const streaming = streamingMode();
 
   // Header pill
@@ -295,6 +299,8 @@ function refreshUi() {
     setServerPill("busy", phase === "starting" ? "启动中" : "收尾中");
   } else if (state.bootFailed) {
     setServerPill("error", "连接中断");
+  } else if (switching) {
+    setServerPill("busy", "切换中");
   } else if (ready) {
     setServerPill("ready", "就绪");
   } else if (state.config) {
@@ -308,7 +314,7 @@ function refreshUi() {
   els.startBtn.classList.toggle("is-busy", phase === "starting" || phase === "stopping");
   if (phase === "idle") {
     els.startBtn.disabled = !ready;
-    els.startBtnText.textContent = "开始同传";
+    els.startBtnText.textContent = switching ? "正在切换…" : "开始同传";
     els.startIcon.innerHTML = MIC_ICON;
   } else if (phase === "active") {
     els.startBtn.disabled = false;
@@ -352,6 +358,8 @@ function refreshUi() {
     els.modeChip.textContent = `${prefix}启动中`;
   } else if (phase === "stopping") {
     els.modeChip.textContent = `${prefix}收尾中`;
+  } else if (switching) {
+    els.modeChip.textContent = `${prefix}切换服务栈…`;
   } else if (ready) {
     els.modeChip.textContent = `${prefix}等待开始`;
   } else if (state.bootFailed) {
@@ -362,7 +370,13 @@ function refreshUi() {
 
   // Idle stage message (active/stopping stages are driven by server events)
   if (phase === "idle") {
-    if (state.bootFailed) {
+    if (switching) {
+      setStageStatus(
+        state.switching.target === "simul"
+          ? "正在切换到 SimulS2ST-Omni 服务栈…"
+          : "正在切换到级联 / Seamless 服务栈…"
+      );
+    } else if (state.bootFailed) {
       setStageStatus("无法连接本地服务，正在重试…");
     } else if (!state.config) {
       setStageStatus("正在连接本地服务…");
@@ -376,8 +390,6 @@ function refreshUi() {
           ? "准备就绪（SimulS2ST-Omni）"
           : "准备就绪（端到端）"
       );
-    } else if (state.config.cascade?.enabled === false) {
-      setStageStatus("SimulS2ST-Omni 服务未启动");
     } else if (!state.config.engine.ready) {
       setStageStatus("正在加载本地模型…");
     } else if (!state.config.mt.ready) {
@@ -396,7 +408,9 @@ function refreshUi() {
 
   // Service notes
   els.mtNote.classList.remove("is-ready", "is-error");
-  if (state.bootFailed) {
+  if (switching) {
+    els.mtNote.textContent = "正在切换服务栈，释放旧模型并加载新模型…";
+  } else if (state.bootFailed) {
     els.mtNote.textContent = "无法连接本地服务，正在重试…";
     els.mtNote.classList.add("is-error");
   } else if (state.mode === "simul" && ready) {
@@ -524,7 +538,49 @@ function applySavedSelections() {
   els.ttsToggle.checked = saved.tts !== false;
 }
 
+function updateModeOptions(config) {
+  let supported;
+  if (Array.isArray(config.supported_modes)) {
+    supported = new Set(config.supported_modes);
+  } else if (config.modes && typeof config.modes === "object") {
+    supported = new Set(
+      Object.entries(config.modes)
+        .filter(([, info]) => info?.supported !== false)
+        .map(([code]) => code)
+    );
+  } else {
+    supported = new Set(["cascade", "e2e", "simul"]);
+  }
+  for (const option of els.modeSelect.options) {
+    option.disabled = !supported.has(option.value);
+  }
+}
+
+function modeAvailableInConfig(config, mode) {
+  const entry = config.modes?.[mode];
+  if (entry && typeof entry.available === "boolean") return entry.available;
+  if (mode === "e2e") return !!config.e2e?.available;
+  if (mode === "simul") return !!config.simul?.available;
+  return !!(config.engine?.ready && config.mt?.ready);
+}
+
+function applyRuntimeConfig(config) {
+  state.config = config;
+  state.profile = config.profile || state.profile;
+  state.e2eAvailable = !!(
+    config.e2e?.available &&
+    state.e2eTargets.length
+  );
+  state.simulAvailable = !!(
+    config.simul?.available &&
+    state.simulTargets.length
+  );
+  updateModeOptions(config);
+  refreshUi();
+}
+
 function populateConfig(config) {
+  state.profile = config.profile || "cascade";
   state.sourceMap = new Map(config.source_languages.map((l) => [l.code, l]));
   state.voiceIds = new Set(config.voices.map((v) => v.id));
   state.e2eTargets = config.e2e?.target_languages || [];
@@ -592,17 +648,20 @@ function populateConfig(config) {
   }
   state.simulTarget = simulTarget;
   const cascadeReady = !!(config.engine?.ready && config.mt?.ready);
-  if (saved.mode === "e2e" && state.e2eAvailable) {
-    state.mode = "e2e";
-  } else if (saved.mode === "simul" && state.simulAvailable) {
+  if (state.profile === "simul") {
     state.mode = "simul";
+  } else if (saved.mode === "e2e" && state.e2eAvailable) {
+    state.mode = "e2e";
   } else if (saved.mode === "cascade" && cascadeReady) {
     state.mode = "cascade";
-  } else if (state.simulAvailable && !cascadeReady) {
-    // In the 24GB Simul profile MT is intentionally absent; land directly on
-    // the working Simul mode instead of showing a disabled cascade page.
-    state.mode = "simul";
-  } else if (state.e2eAvailable && !cascadeReady) {
+  } else if (saved.mode === "e2e") {
+    // Seamless may still be starting after a profile switch; wait for it.
+    state.mode = "e2e";
+  } else if (saved.mode === "cascade") {
+    state.mode = "cascade";
+  } else if (cascadeReady) {
+    state.mode = "cascade";
+  } else if (state.e2eAvailable) {
     state.mode = "e2e";
   } else {
     state.mode = "cascade";
@@ -632,51 +691,13 @@ function populateConfig(config) {
         ? state.simulTarget
         : state.cascadeTarget
   );
-  const e2eOption = [...els.modeSelect.options].find(
-    (option) => option.value === "e2e"
-  );
-  if (e2eOption) e2eOption.disabled = !state.e2eAvailable;
-  const cascadeOption = [...els.modeSelect.options].find(
-    (option) => option.value === "cascade"
-  );
-  if (cascadeOption) cascadeOption.disabled = config.cascade?.enabled === false;
-  const simulOption = [...els.modeSelect.options].find(
-    (option) => option.value === "simul"
-  );
-  if (simulOption) simulOption.disabled = !state.simulAvailable;
+  updateModeOptions(config);
   applyModeUi();
   syncVoiceToTarget();
   els.ttsToggle.checked = true;
 }
 
-function switchMode(mode) {
-  if (mode === state.mode) return;
-  if (state.phase !== "idle") {
-    els.modeSelect.value = state.mode;
-    return;
-  }
-  if (mode === "cascade" && state.config?.cascade?.enabled === false) {
-    els.modeSelect.value = state.mode;
-    showBanner("当前为 SimulS2ST 专用网关，级联模型未加载。", "mode");
-    return;
-  }
-  if (mode === "e2e" && !state.e2eAvailable) {
-    els.modeSelect.value = state.mode;
-    showBanner("端到端 SeamlessStreaming 服务当前未启动。", "mode");
-    return;
-  }
-  if (mode === "simul" && !state.simulAvailable) {
-    els.modeSelect.value = state.mode;
-    showBanner("端到端 SimulS2ST-Omni 服务当前未启动。", "mode");
-    return;
-  }
-  if (state.mode === "e2e") {
-    state.e2eTarget = els.targetSelect.value;
-  } else if (state.mode === "simul") {
-    state.simulTarget = els.targetSelect.value;
-  } else {
-    state.cascadeTarget = els.targetSelect.value;
-  }
+function applyModeSelection(mode) {
   state.mode = mode;
   if (mode === "e2e") {
     if (!state.e2eTargetMap.has(state.e2eTarget)) {
@@ -706,7 +727,94 @@ function switchMode(mode) {
     syncVoiceToTarget();
   }
   saveSettings();
+}
+
+function restoreMode(previousMode) {
+  if (!previousMode) return;
+  applyModeSelection(previousMode);
   refreshUi();
+}
+
+async function activateMode(mode, previousMode) {
+  state.switching = { active: true, target: mode };
+  refreshUi();
+  hideBanner();
+  let data = null;
+  try {
+    const response = await fetch("/api/mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode }),
+    });
+    if (response.ok) {
+      data = await response.json();
+    } else {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const payload = await response.json();
+        if (payload && payload.detail) detail = payload.detail;
+      } catch {
+        /* ignore */
+      }
+      state.switching = { active: false, target: null };
+      restoreMode(previousMode);
+      showBanner(`切换模式失败：${detail}`, "mode");
+      return;
+    }
+  } catch (err) {
+    // The gateway may stop before sending a response during a profile switch.
+    console.warn("mode switch request interrupted", err);
+  }
+
+  if (data && data.switched === false) {
+    state.switching = { active: false, target: null };
+    try {
+      applyRuntimeConfig(await fetchConfig());
+    } catch (err) {
+      console.warn("config refresh after mode switch failed", err);
+    }
+    refreshUi();
+    return;
+  }
+
+  const targetProfile =
+    (data && data.target_profile) || (mode === "simul" ? "simul" : "cascade");
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    try {
+      const config = await fetchConfig();
+      if (
+        config.profile === targetProfile &&
+        modeAvailableInConfig(config, mode)
+      ) {
+        window.location.reload();
+        return;
+      }
+    } catch (err) {
+      // The old gateway is stopping / the new one is still starting.
+    }
+  }
+  state.switching = { active: false, target: null };
+  restoreMode(previousMode);
+  showBanner("切换服务栈超时；请检查服务状态后刷新页面。", "mode");
+}
+
+async function switchMode(mode) {
+  if (mode === state.mode) return;
+  if (state.phase !== "idle" || state.switching?.active) {
+    els.modeSelect.value = state.mode;
+    return;
+  }
+  const previousMode = state.mode;
+  if (state.mode === "e2e") {
+    state.e2eTarget = els.targetSelect.value;
+  } else if (state.mode === "simul") {
+    state.simulTarget = els.targetSelect.value;
+  } else {
+    state.cascadeTarget = els.targetSelect.value;
+  }
+  applyModeSelection(mode);
+  await activateMode(mode, previousMode);
 }
 
 function populateDeviceSelect(select, devices, preferred, fallbackPrefix) {
@@ -806,6 +914,7 @@ async function setupFromConfig(config) {
 
 async function boot() {
   if (state.bootInFlight) return;
+  if (state.switching?.active) return;
   state.bootInFlight = true;
   clearTimeout(state.bootTimer);
   state.bootTimer = null;
@@ -814,15 +923,17 @@ async function boot() {
     const recovered = state.bootFailed;
     state.bootFailed = false;
     state.bootErrorNotified = false;
-    state.config = config;
     if (!state.populated) {
+      state.config = config;
       await setupFromConfig(config);
+    } else {
+      applyRuntimeConfig(config);
     }
     if (recovered && state.bannerKind === "boot") {
       hideBanner();
     }
     refreshUi();
-    if (!modeReady()) {
+    if (!modeReady() && !state.switching?.active) {
       state.bootTimer = setTimeout(boot, 2000);
     }
   } catch (err) {

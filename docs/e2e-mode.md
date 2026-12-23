@@ -9,12 +9,13 @@
   选择目标语言即确定方向，不提供源语言/音色选择。详见
   [SimulS2ST-Omni 模式](simuls2st-mode.md)。
 
-默认优先保留上次选择；首次打开时优先级联，如果级联不可用而 Simul 可用则自动切到
-Simul。模式选择在刷新后会保留。
+三种模式都保留；页面优先使用上次选择。级联和 Seamless 属于同一个级联 profile，
+两者在页面内即时切换；选择 Simul 或从 Simul 选回级联/Seamless 时，网关会自动切换
+服务栈并释放旧模型，页面会在新栈就绪后自动重新加载（约 10–30 秒）。
 
-> 24GB 单卡不能同时运行完整的级联/Seamless 栈与 Simul 栈。本文档其余部分描述
-> SeamlessStreaming 模式；两套栈的切换与显存取舍见
-> [SimulS2ST-Omni 模式](simuls2st-mode.md)。
+> 24GB 单卡不能同时运行级联/Seamless 与 Simul 的完整模型；页面选择模式会自动
+> 切换并释放旧模型。本文档其余部分描述 SeamlessStreaming 模式；自动切换与显存
+> 取舍见 [SimulS2ST-Omni 模式](simuls2st-mode.md)。
 
 ## 链路
 
@@ -88,5 +89,6 @@ systemd/simul-interpreter-seamless.service
 - 不保留级联的源语言选择、目标音色和仅字幕模式；端到端模式始终生成译文语音。
 - 没有级联模式的双语源文字幕。
 - 未运行完整 FLEURS 质量评测；当前结论只覆盖链路和冒烟样例。
-- 若 8000 服务未启动，页面的端到端选项会被禁用；网关不会为它自动加载模型。
+- 若 8000 服务未启动，选择端到端会自动切换到级联 profile 并启动 Seamless；
+  若本机没有 Seamless 工作区，该选项才会在页面中禁用。
 - 端到端模式需要额外约 6 GB 显存；和级联同时使用时已接近 24 GB 显卡上限。

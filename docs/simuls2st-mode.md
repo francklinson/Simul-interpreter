@@ -18,9 +18,8 @@
 - 浏览器仍只连接 `http://127.0.0.1:8765`；页面「翻译模式」增加
   「端到端 SimulS2ST-Omni（中英）」。
 - 没有源语言选择、音色选择、仅字幕开关；端到端模式固定生成译文语音，字幕只有译文。
-- 模式选择会保存在浏览器本地设置中；服务不可用时该选项禁用。
-- 当级联模式不可用（例如当前 Simul profile 下 MT 未启动）且 Simul 可用时，页面首次
-  加载会自动切到 Simul 模式，避免停在「翻译模型加载中」；也可手动切回级联。
+- 模式选择会保存在浏览器本地设置中；只有本机缺少对应工作区时该选项才禁用，当前
+  profile 不支持的模式被选择时会自动切换服务栈并重载页面。
 
 ## 链路
 
@@ -96,41 +95,49 @@ Let's go!`；修复后只输出一句并在 5 秒内结束。完全静音 3 秒�
 
 | 栈 | 组成 | 约显存 |
 |---|---|---:|
-| **Simul 栈** | `simul-interpreter-simul.service` + `simul-interpreter-simul-gateway.service`（不加载级联 ASR/TTS） | ~15GB |
-| **原有级联/Seamless 栈** | gateway + MT + audio.cpp + Seamless（按需） | ~21GB（含 Seamless） |
+| **Simul profile** | `simul-interpreter-simul.service` + `simul-interpreter-simul-gateway.service`（不加载级联 ASR/TTS） | ~15GB |
+| **级联 profile** | `simul-interpreter.service` + MT + audio.cpp + Seamless | ~19GB（含 Seamless） |
 
-RTX 3090 24GB **不能同时运行**两套栈中的完整服务。因此新增独立的
-`simul-interpreter-simul-gateway.service`（只 Want Simul 服务，不 Want MT/Seamless），
-并保留原有 `simul-interpreter.service` 不动。两套网关都使用 8765 端口，设计为二选一。
+RTX 3090 24GB **不能同时运行**两套 profile 的完整模型。两种 profile 通过同一个
+8765 端口对外提供服务，页面保留全部三种模式；选择模式时自动切换并释放旧模型：
+
+- 级联 profile 同时提供「级联」和「端到端 SeamlessStreaming」，两者在页面内即时切换；
+- Simul profile 提供「端到端 SimulS2ST-Omni（中英）」；
+- 在级联 profile 选 Simul，或在 Simul profile 选级联/Seamless 时，`POST /api/mode`
+  会启动对应的 `use_*_stack.sh --enable`（通过 systemd 临时单元，避免网关被停止时
+  中断切换），旧网关停止、Ollama MT 模型卸载、新栈加载；页面轮询 `/api/config`，
+  目标 profile 就绪后自动重新加载，约 10–30 秒；
+- 最后一次选择会通过 `--enable` 持久化为开机默认 profile；跨 profile 切换前需先停止
+  当前会话。
 
 常用命令：
 
 ```bash
 cd ~/Audio/simul-interpreter
 
-# 切到 Simul 栈（只影响本次运行）
+# 手动切到 Simul 栈（只影响本次运行；页面切换模式会自动完成）
 ./scripts/use_simul_stack.sh
 
-# 切回级联 / Seamless 栈（只影响本次运行）
+# 手动切回级联 / Seamless 栈
 ./scripts/use_cascade_stack.sh
 
-# 把当前选择设为开机默认（会改变 enablement）
+# 手动切换并设为开机默认（页面自动切换也会持久化 profile）
 ./scripts/use_simul_stack.sh --enable
 ./scripts/use_cascade_stack.sh --enable
 ```
 
 说明：
 
-- 不带 `--enable` 时不会修改原有服务的开机自启；这次操作只停止/启动当前会话的服务。
+- 页面触发的自动切换使用 `--enable`，所以最后一次选择会作为开机默认；不带
+  `--enable` 的手动脚本只影响本次运行。
 - 切到 Simul 栈时脚本会同时执行 `ollama stop simul-hy-mt2-7b-q4`，因为 Ollama 的
   `keep_alive=-1` 会让 MT 模型继续占着约 6GB 显存；不卸载的话 Simul 栈会 OOM。
 - 当前部署状态以 `systemctl --user is-active` 和
-  `curl http://127.0.0.1:8765/api/config` 的 `simul.available` 为准。
-- Simul 栈的网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，页面中
-  级联模式禁用；这释放约 6.4GB 显存给浏览器/桌面，也是页面流畅度的一部分。
-  需要级联/Seamless 时请用 `use_cascade_stack.sh` 切回完整栈。
-- 要让 Simul 与完整级联/Seamless 同时可用，需要更大显存或把网关改造成按模式懒加载；
-  当前没有做这个改造。
+  `curl http://127.0.0.1:8765/api/config` 的 `profile` / `modes` 为准。
+- Simul profile 的网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，释放
+  约 6.4GB 显存给浏览器/桌面。此时页面仍显示三种模式，但级联/Seamless 需要先切回
+  级联 profile；选项不会被禁用，选择即触发自动切换。
+- 三种模式都保留，但不做「所有模型同时常驻」；显存不足时靠自动切换释放旧模型。
 
 服务单元：
 
@@ -165,6 +172,16 @@ journalctl --user -u simul-interpreter-simul -u simul-interpreter-simul-gateway 
   - 页面切到 Simul 模式后目标列表只有「英语（中文→英语）」「中文（英语→中文）」；
   - 连续两段语音生成 2 个条目，说话结束后字幕不再增长，页面保持「同传中」；
   - 点击停止后恢复 `开始同传`，无 banner 错误。
+- 三模式自动切换（headless Chrome + 真实 systemd）：
+  - 初始级联 profile：三个模式选项全部可选，级联就绪；
+  - 级联 → Seamless：同 profile 即时切换（无重载），`端到端` 就绪；
+  - 级联 → Simul：页面显示「正在切换服务栈…」，自动停止级联/MT/audio/Seamless 与
+    Ollama 模型、启动 Simul，轮询到 Simul 就绪后自动重载；Simul 模式可开始并得到
+    `My son bought a big bunch of bananas.`；
+  - Simul → Seamless、Simul → 级联：同样自动切回级联 profile 并重载，就绪后可开始；
+  - 切换后显存：Simul profile 约 **14.4GB**，级联 profile（含 Seamless）约 **18.8GB**；
+    旧栈模型被停止/卸载，不会叠加；
+  - 最后一次选择通过 `--enable` 持久化为开机默认 profile。
 - 端到端延迟（模型侧、L=2）：zh→en first_audio 约 2.18s，en→zh 约 2.00s；
   通过网关 + 32ms 采集帧时 en→zh first_audio 约 2.78s。首音包含 2s 缓冲；
   比级联 0.87s 慢，属于质量/延迟权衡。
@@ -187,7 +204,8 @@ journalctl --user -u simul-interpreter-simul -u simul-interpreter-simul-gateway 
 已处理：
 
 1. Simul profile 网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 ASR/TTS；显存从
-   ~22.5GB 降到 **~14.9GB**，空闲约 **9GB**；级联模式在 Simul profile 下禁用。
+   ~22.5GB 降到 **~14.9GB**，空闲约 **9GB**；级联/Seamless 选项保留，选择时由
+   `/api/mode` 自动切回级联 profile。
 2. 页面移除 90px 全屏模糊和 18px backdrop-filter，改用径向渐变；软件渲染
    Chrome 空载时 GPU 进程 CPU 从约 80% 降到约 **17%**（实测临时 Chrome）。
 3. 页面资源版本更新（`app.js?v=10`、`style.css?v=5`），刷新即可生效。
