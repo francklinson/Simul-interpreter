@@ -74,6 +74,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、
   systemd profile 切换和验证记录
+- [级联方案升级调研](docs/cascade-upgrade-research-2026-12-23.md)：CosyVoice3、
+  Index-Translate、FireRedASR2 与流式化路径
 - [SeamlessStreaming 复现与测试记录](docs/e2e-reproduction-2026-12-22.md)：环境、推理结果、页面集成、日语失败与复核命令
 - [技术博文：从 2.6 秒到 0.8 秒](docs/blog/2026-12-18-local-simultaneous-interpretation.md)：本次实验的完整复盘
 
