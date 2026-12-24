@@ -47,6 +47,7 @@ from .languages import (
 )
 from .session import LiveSession, StartConfig
 from .simul_session import SimulSession
+from .stream_session import CascadeStreamSession
 from .tts_text import TTSTextNormalizer
 
 logging.basicConfig(
@@ -66,6 +67,14 @@ COSYVOICE_URL = os.environ.get(
 COSYVOICE_HOME = Path(
     os.environ.get("SIMUL_COSYVOICE_HOME", str(Path.home() / "Audio" / "cascade-research"))
 )
+STREAM_ASR_URL = os.environ.get(
+    "SIMUL_STREAM_ASR_URL", "http://127.0.0.1:8094"
+).rstrip("/")
+STREAM_ASR_MODEL = os.environ.get("SIMUL_STREAM_ASR_MODEL", "confucius-r2t2")
+STREAM_ASR_HOME = Path(
+    os.environ.get("SIMUL_STREAM_ASR_HOME", str(Path.home() / "Audio" / "cascade-research"))
+)
+AUDIOCPP_BIN = Path.home() / "Audio" / "audio.cpp" / "build" / "cuda-rel" / "bin" / "audiocpp_server"
 VOICE_IDS = {voice["id"] for voice in VOICES}
 TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
 CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not in {
@@ -75,7 +84,7 @@ CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not 
     "on",
 }
 _PROFILE_ENV = os.environ.get("SIMUL_PROFILE", "").strip().lower()
-if _PROFILE_ENV in {"cascade", "simul", "cosyvoice"}:
+if _PROFILE_ENV in {"cascade", "simul", "cosyvoice", "cascade-stream"}:
     PROFILE = _PROFILE_ENV
 else:
     PROFILE = "cascade" if CASCADE_ENABLED else "simul"
@@ -84,12 +93,14 @@ MODE_PROFILE = {
     "e2e": "cascade",
     "simul": "simul",
     "cosyvoice": "cosyvoice",
+    "cascade-stream": "cascade-stream",
 }
 MODE_SWITCH_SCRIPTS = {
     "cascade": "use_cascade_stack.sh",
     "e2e": "use_cascade_stack.sh",
     "simul": "use_simul_stack.sh",
     "cosyvoice": "use_cosyvoice_stack.sh",
+    "cascade-stream": "use_stream_stack.sh",
 }
 SEAMLESS_HOME = Path.home() / "Audio" / "e2e-repro" / "seamless_streaming"
 SIMUL_S2ST_HOME = Path.home() / "Audio" / "e2e-repro" / "simuls2st"
@@ -104,6 +115,11 @@ COSYVOICE_SUPPORTED = (
     and (COSYVOICE_HOME / "repos" / "CosyVoice" / "cosyvoice" / "cli" / "cosyvoice.py").exists()
 )
 COSYVOICE_ENABLED = PROFILE == "cosyvoice" or TTS_BACKEND == "cosyvoice"
+STREAM_SUPPORTED = (
+    (STREAM_ASR_HOME / "weights" / "Confucius4-R2T2" / "model.safetensors").exists()
+    and (ROOT / "config" / "audiocpp-stream-asr.json").exists()
+    and AUDIOCPP_BIN.exists()
+)
 SUPPORTED_MODES = [
     mode
     for mode, supported in (
@@ -111,6 +127,7 @@ SUPPORTED_MODES = [
         ("e2e", E2E_SUPPORTED),
         ("simul", SIMUL_SUPPORTED),
         ("cosyvoice", COSYVOICE_SUPPORTED),
+        ("cascade-stream", STREAM_SUPPORTED),
     )
     if supported
 ]
@@ -119,6 +136,9 @@ AUDIOCPP_URL = os.environ.get(
 ).rstrip("/")
 AUDIOCPP_MODEL = os.environ.get("SIMUL_AUDIOCPP_MODEL", "qwen3-tts-stream")
 AUDIOCPP_ENABLED = TTS_BACKEND in {"audiocpp", "audio.cpp", "audio_cpp"}
+AUDIOCPP_CLIENT_ENABLED = (
+    PROFILE in {"cascade", "cascade-stream"} and AUDIOCPP_ENABLED
+)
 MT_GLOSSARY_FILE = os.environ.get("SIMUL_MT_GLOSSARY_FILE", "").strip()
 TTS_LEXICON_FILE = os.environ.get("SIMUL_TTS_LEXICON_FILE", "").strip()
 try:
@@ -180,6 +200,30 @@ async def audiocpp_health(client: httpx.AsyncClient | None) -> dict[str, Any]:
         return {"ready": data.get("status") == "ok", **data}
     except Exception as exc:  # noqa: BLE001
         return {"ready": False, "error": str(exc)}
+
+
+async def stream_asr_health() -> dict[str, Any]:
+    try:
+        async with httpx.AsyncClient(
+            base_url=STREAM_ASR_URL, timeout=httpx.Timeout(1.5, connect=0.5)
+        ) as client:
+            response = await client.get("/health")
+            response.raise_for_status()
+            data = response.json()
+            return {
+                **data,
+                "ready": data.get("status") == "ok" or bool(data.get("ready")),
+                "model": data.get("model") or STREAM_ASR_MODEL,
+            }
+    except Exception as exc:  # noqa: BLE001
+        return {"ready": False, "error": str(exc)}
+
+
+async def stream_available() -> bool:
+    """Return whether the streaming cascade services are ready."""
+    if PROFILE != "cascade-stream":
+        return False
+    return await mode_available("cascade-stream")
 
 
 async def cosyvoice_health(client: httpx.AsyncClient | None = None) -> dict[str, Any]:
@@ -268,6 +312,13 @@ async def mode_available(mode: str) -> bool:
             return False
         mt = await mt_health(app.state.mt_client)
         return bool(mt.get("ready") and await cosyvoice_available())
+    if mode == "cascade-stream":
+        if PROFILE != "cascade-stream":
+            return False
+        mt = await mt_health(app.state.mt_client)
+        tts = await audiocpp_health(app.state.audiocpp_client)
+        asr = await stream_asr_health()
+        return bool(mt.get("ready") and tts.get("ready") and asr.get("ready"))
     return False
 
 
@@ -452,7 +503,7 @@ async def lifespan(app: FastAPI):
             base_url=AUDIOCPP_URL,
             timeout=httpx.Timeout(120.0, connect=2.0),
         )
-        if CASCADE_ENABLED and AUDIOCPP_ENABLED
+        if AUDIOCPP_CLIENT_ENABLED
         else None
     )
     app.state.audiocpp_model = AUDIOCPP_MODEL
@@ -464,7 +515,9 @@ async def lifespan(app: FastAPI):
         if COSYVOICE_ENABLED
         else None
     )
-    if not CASCADE_ENABLED:
+    if PROFILE == "cascade-stream":
+        app.state.tts_backend = "audiocpp" if AUDIOCPP_ENABLED else "disabled"
+    elif not CASCADE_ENABLED:
         app.state.tts_backend = "disabled"
     elif PROFILE == "cosyvoice":
         app.state.tts_backend = "cosyvoice"
@@ -485,7 +538,7 @@ async def lifespan(app: FastAPI):
     app.state.mode_switch_lock = asyncio.Lock()
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
-        if CASCADE_ENABLED and app.state.audiocpp_client is not None
+        if app.state.audiocpp_client is not None
         else None
     )
     pipeline_warmup_task = (
@@ -579,6 +632,7 @@ async def health() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
     cosyvoice = await cosyvoice_health(app.state.cosyvoice_client)
+    stream_asr = await stream_asr_health()
     simul = await simul_available()
     cascade_ready = bool(
         PROFILE == "cascade" and app.state.engine.ready and mt.get("ready")
@@ -589,7 +643,13 @@ async def health() -> dict[str, Any]:
         and mt.get("ready")
         and cosyvoice.get("ready")
     )
-    ready = bool(cascade_ready or simul or cosyvoice_ready)
+    stream_ready = bool(
+        PROFILE == "cascade-stream"
+        and mt.get("ready")
+        and audiocpp.get("ready")
+        and stream_asr.get("ready")
+    )
+    ready = bool(cascade_ready or simul or cosyvoice_ready or stream_ready)
     degraded = bool(
         ready
         and PROFILE == "cascade"
@@ -597,11 +657,12 @@ async def health() -> dict[str, Any]:
         and not audiocpp.get("ready")
     )
     return {
-        "ok": bool(app.state.engine.ready or simul or cosyvoice_ready),
+        "ok": bool(app.state.engine.ready or simul or cosyvoice_ready or stream_ready),
         "live": True,
         "ready": ready,
         "cascade_ready": cascade_ready,
         "cosyvoice_ready": cosyvoice_ready,
+        "cascade_stream_ready": stream_ready,
         "simul": simul,
         "degraded": degraded,
         "asr": app.state.engine.info(),
@@ -609,6 +670,7 @@ async def health() -> dict[str, Any]:
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
         "cosyvoice": cosyvoice,
+        "stream_asr": stream_asr,
     }
 
 
@@ -631,6 +693,7 @@ async def config() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
     cosyvoice = await cosyvoice_health(app.state.cosyvoice_client)
+    stream_asr = await stream_asr_health()
     engine = app.state.engine
     e2e_avail = bool(PROFILE == "cascade" and await e2e_available())
     simul_avail = bool(PROFILE == "simul" and await simul_available())
@@ -642,6 +705,12 @@ async def config() -> dict[str, Any]:
         and engine.ready
         and mt.get("ready")
         and cosyvoice.get("ready")
+    )
+    stream_avail = bool(
+        PROFILE == "cascade-stream"
+        and mt.get("ready")
+        and audiocpp.get("ready")
+        and stream_asr.get("ready")
     )
     return {
         "source_languages": SOURCE_LANGUAGES,
@@ -662,6 +731,10 @@ async def config() -> dict[str, Any]:
                 "supported": COSYVOICE_SUPPORTED,
                 "available": cosyvoice_avail,
             },
+            "cascade-stream": {
+                "supported": STREAM_SUPPORTED,
+                "available": stream_avail,
+            },
         },
         "cascade": {
             "enabled": CASCADE_ENABLED,
@@ -671,6 +744,14 @@ async def config() -> dict[str, Any]:
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
+        "cascade_stream": {
+            "available": stream_avail,
+            "supported": STREAM_SUPPORTED,
+            "label": "Confucius4-R2T2 streaming cascade",
+            "target_languages": TARGET_LANGUAGES,
+            "source_languages": SOURCE_LANGUAGES,
+            "asr": stream_asr,
+        },
         "cosyvoice": {
             "available": cosyvoice_avail,
             "supported": COSYVOICE_SUPPORTED,
@@ -893,7 +974,7 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         mode = str(hello.get("mode") or "cascade").strip().lower()
-        if mode not in {"cascade", "e2e", "simul", "cosyvoice"}:
+        if mode not in {"cascade", "e2e", "simul", "cosyvoice", "cascade-stream"}:
             await websocket.send_json(
                 {"type": "error", "message": f"不支持的翻译模式：{mode}"}
             )
@@ -1052,6 +1133,75 @@ async def stream(websocket: WebSocket) -> None:
             counted = True
             await session.run()
             log.info("session end mode=cosyvoice")
+            return
+
+        if mode == "cascade-stream":
+            if PROFILE != "cascade-stream" or not await mode_available("cascade-stream"):
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": "流式级联服务未就绪；请先切换到该模式。",
+                    }
+                )
+                await websocket.close(code=1002)
+                return
+            source_code = str(hello.get("source_lang") or "auto")
+            target_code = str(hello.get("target_lang") or "en")
+            if source_code != "auto" and source_code not in SOURCE_CODES:
+                await websocket.send_json(
+                    {"type": "error", "message": f"不支持的源语言：{source_code}"}
+                )
+                await websocket.close(code=1002)
+                return
+            if target_code not in TARGET_CODES:
+                await websocket.send_json(
+                    {"type": "error", "message": f"流式级联不支持的目标语言：{target_code}"}
+                )
+                await websocket.close(code=1002)
+                return
+            speaker = hello.get("speaker") or LANGUAGES[target_code].default_voice
+            if speaker not in VOICE_IDS:
+                await websocket.send_json(
+                    {"type": "error", "message": f"未知音色：{speaker}"}
+                )
+                await websocket.close(code=1002)
+                return
+            tts_enabled = bool(hello.get("tts", True))
+            config = StartConfig(
+                source_code=source_code,
+                target_code=target_code,
+                speaker=speaker,
+                tts_enabled=tts_enabled,
+                tts_mode="stream" if tts_enabled else "python",
+            )
+            session = CascadeStreamSession(
+                websocket,
+                app.state.mt_client,
+                config,
+                asr_url=STREAM_ASR_URL,
+                asr_model=STREAM_ASR_MODEL,
+                tts_client=app.state.audiocpp_client if tts_enabled else None,
+                tts_model=AUDIOCPP_MODEL if tts_enabled else None,
+                mt_glossary=app.state.mt_glossary,
+                mt_context_turns=app.state.mt_context_turns,
+                tts_normalizer=app.state.tts_normalizer,
+            )
+            log.info(
+                "session start mode=cascade-stream source=%s target=%s voice=%s tts=%s",
+                source_code,
+                target_code,
+                speaker,
+                tts_enabled,
+            )
+            metrics.SESSION_STATUS.labels(status="started").inc()
+            metrics.SESSIONS_ACTIVE.inc()
+            metrics.SESSION_TTS_MODE.labels(
+                tts_mode="stream" if tts_enabled else "disabled",
+                tts_enabled=str(tts_enabled).lower(),
+            ).inc()
+            counted = True
+            await session.run()
+            log.info("session end mode=cascade-stream")
             return
 
         if not engine.ready:

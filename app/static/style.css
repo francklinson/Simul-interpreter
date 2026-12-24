@@ -1235,3 +1235,14 @@ select option {
   margin-top: 4px;
   line-height: 1.6;
 }
+
+/* Cascade-stream: streaming commit mode keeps cascade language/voice controls
+   but hides preview; TTS is always on. */
+.shell.is-cascade-stream #previewBtn {
+  display: none !important;
+}
+.shell.is-cascade-stream #e2eNote {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.6;
+}

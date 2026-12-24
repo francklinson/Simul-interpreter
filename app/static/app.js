@@ -103,6 +103,7 @@ const state = {
   cosyvoiceTargetMap: new Map(),
   cosyvoiceTarget: "zh",
   cloneVoice: true,
+  streamAvailable: false,
 };
 
 /* ------------------------------------------------------------------ */
@@ -130,7 +131,9 @@ function saveSettings() {
         source_lang: els.sourceSelect.value,
         target_lang: currentTarget,
         cascade_target_lang:
-          state.mode === "cascade" ? currentTarget : state.cascadeTarget,
+          state.mode === "cascade" || state.mode === "cascade-stream"
+            ? currentTarget
+            : state.cascadeTarget,
         e2e_target_lang: state.mode === "e2e" ? currentTarget : state.e2eTarget,
         simul_target_lang:
           state.mode === "simul" ? currentTarget : state.simulTarget,
@@ -176,16 +179,22 @@ function streamingMode() {
   return state.mode === "e2e" || state.mode === "simul";
 }
 
+function streamReady() {
+  return !!(state.config && state.streamAvailable);
+}
+
 function modeReady() {
   if (state.switching?.active) return false;
   if (state.mode === "e2e") return e2eReady();
   if (state.mode === "simul") return simulReady();
   if (state.mode === "cosyvoice") return cosyvoiceReady();
+  if (state.mode === "cascade-stream") return streamReady();
   return modelReady();
 }
 
 function ttsEnabledForMode() {
-  return streamingMode() ? true : els.ttsToggle.checked;
+  if (streamingMode() || state.mode === "cascade-stream") return true;
+  return els.ttsToggle.checked;
 }
 
 function targetShortLabel() {
@@ -195,6 +204,12 @@ function targetShortLabel() {
 }
 
 function updateE2eNote() {
+  if (state.mode === "cascade-stream") {
+    const target = els.targetSelect.value;
+    els.e2eNote.textContent =
+      `Confucius4-R2T2 在说话中增量识别，按标点或约 0.55s 稳定前缀提交；首音可在说完前出现，停止时提交剩余文本。主要优化中英文${target === "zh" || target === "en" ? "" : "；当前目标为跨语言迁移，质量未验证"}。建议使用耳机，避免 TTS 被麦克风再次拾取。`;
+    return;
+  }
   if (state.mode === "cosyvoice") {
     let note =
       "CosyVoice3：支持 17 种中文方言输出与源说话人音色克隆。开启“保留源说话人音色”时，会用第一段源语音作为克隆参考；关闭则使用默认参考音。不支持葡萄牙语；首音约 1–1.5 秒。";
@@ -363,7 +378,7 @@ function refreshUi() {
   els.refreshDevicesBtn.disabled = locked;
   els.clearBtn.disabled = locked;
   els.modeSelect.disabled = locked;
-  els.ttsToggle.disabled = locked;
+  els.ttsToggle.disabled = locked || state.mode === "cascade-stream";
   els.voiceSelect.disabled = locked || !els.ttsToggle.checked;
   if (els.cloneVoiceToggle) {
     els.cloneVoiceToggle.disabled = locked || state.mode !== "cosyvoice";
@@ -372,19 +387,25 @@ function refreshUi() {
     locked ||
     streaming ||
     state.mode === "cosyvoice" ||
+    state.mode === "cascade-stream" ||
     !els.ttsToggle.checked ||
     state.previewBusy ||
     !ready;
   els.previewBtn.textContent = state.previewBusy ? "合成中…" : "试听";
 
   // Mode chip
-  const targetLabel = streaming || state.mode === "cosyvoice" ? targetShortLabel() : "";
+  const targetLabel =
+    streaming || state.mode === "cosyvoice" || state.mode === "cascade-stream"
+      ? targetShortLabel()
+      : "";
   const streamingLabel = state.mode === "simul" ? "SimulS2ST" : "端到端";
   const prefix = streaming
     ? `${streamingLabel} → ${targetLabel} · `
     : state.mode === "cosyvoice"
       ? `方言/克隆 → ${targetLabel} · `
-      : "";
+      : state.mode === "cascade-stream"
+        ? `流式级联 → ${targetLabel} · `
+        : "";
   if (phase === "active") {
     els.modeChip.textContent = `${prefix}同传中`;
   } else if (phase === "starting") {
@@ -409,7 +430,9 @@ function refreshUi() {
           ? "正在切换到 SimulS2ST-Omni 服务栈…"
           : state.switching.target === "cosyvoice"
             ? "正在切换到 CosyVoice3 方言/克隆服务栈…"
-            : "正在切换到级联 / Seamless 服务栈…"
+            : state.switching.target === "cascade-stream"
+              ? "正在切换到流式级联服务栈…"
+              : "正在切换到级联 / Seamless 服务栈…"
       );
     } else if (state.bootFailed) {
       setStageStatus("无法连接本地服务，正在重试…");
@@ -421,6 +444,10 @@ function refreshUi() {
       setStageStatus("端到端服务未启动");
     } else if (state.mode === "cosyvoice" && !state.cosyvoiceAvailable) {
       setStageStatus("CosyVoice3 方言/克隆服务未启动");
+    } else if (state.mode === "cascade-stream" && !state.streamAvailable) {
+      setStageStatus("流式级联服务未启动");
+    } else if (state.mode === "cascade-stream") {
+      setStageStatus("准备就绪（流式同传）");
     } else if (streaming) {
       setStageStatus(
         state.mode === "simul"
@@ -465,6 +492,14 @@ function refreshUi() {
     els.mtNote.textContent = state.e2eAvailable
       ? "端到端模型加载中…"
       : "端到端服务未启动，请先启动 8000 服务";
+    els.mtNote.classList.add("is-error");
+  } else if (state.mode === "cascade-stream" && ready) {
+    els.mtNote.textContent = "流式级联服务已就绪（Confucius4-R2T2）";
+    els.mtNote.classList.add("is-ready");
+  } else if (state.mode === "cascade-stream" && state.config) {
+    els.mtNote.textContent = state.streamAvailable
+      ? "流式级联服务加载中…"
+      : "流式级联服务未启动；切换模式会自动启动该服务栈";
     els.mtNote.classList.add("is-error");
   } else if (state.mode === "cosyvoice" && ready) {
     els.mtNote.textContent = "CosyVoice3 方言/克隆服务已就绪";
@@ -537,9 +572,11 @@ function fillTargetsForMode(mode) {
 function applyModeUi() {
   const streaming = streamingMode();
   const cosyvoice = state.mode === "cosyvoice";
+  const cascadeStream = state.mode === "cascade-stream";
   els.shell.classList.toggle("is-e2e", streaming);
   els.shell.classList.toggle("is-cosyvoice", cosyvoice);
-  els.e2eNote.hidden = !(streaming || cosyvoice);
+  els.shell.classList.toggle("is-cascade-stream", cascadeStream);
+  els.e2eNote.hidden = !(streaming || cosyvoice || cascadeStream);
   els.modeSelect.value = state.mode;
   if (state.mode === "e2e") {
     els.brandSubtitle.textContent = "离线端到端语音翻译 · SeamlessStreaming";
@@ -550,6 +587,15 @@ function applyModeUi() {
       "支持 36 种目标语音语言；中文方言仅明确支持粤语源语";
     els.footerModels.textContent =
       "SeamlessStreaming 2.5B · UnitY2 · 单调解码器 · vocoder_v2";
+  } else if (state.mode === "cascade-stream") {
+    els.brandSubtitle.textContent = "离线流式级联 · Confucius4-R2T2";
+    els.emptyTitle.textContent = "准备就绪（流式同传）";
+    els.emptyLead.innerHTML =
+      "点击右侧「开始同传」，对着麦克风说话。<br />说话过程中就会按标点/稳定前缀增量翻译并播放，首音可在说完前出现。";
+    els.emptySub.textContent =
+      "主要优化中英文；停止时提交剩余文本；建议使用耳机，避免 TTS 被再次拾取";
+    els.footerModels.textContent =
+      "Confucius4-R2T2 · Hy-MT2 · Qwen3-TTS 0.6B";
   } else if (state.mode === "cosyvoice") {
     els.brandSubtitle.textContent = "离线级联 · 方言输出 / 源音色克隆";
     els.emptyTitle.textContent = "准备就绪（方言 / 音色克隆）";
@@ -611,7 +657,7 @@ function updateModeOptions(config) {
         .map(([code]) => code)
     );
   } else {
-    supported = new Set(["cascade", "e2e", "simul", "cosyvoice"]);
+    supported = new Set(["cascade", "e2e", "simul", "cosyvoice", "cascade-stream"]);
   }
   for (const option of els.modeSelect.options) {
     option.disabled = !supported.has(option.value);
@@ -641,6 +687,7 @@ function applyRuntimeConfig(config) {
     config.cosyvoice?.available &&
     state.cosyvoiceTargets.length
   );
+  state.streamAvailable = !!config.modes?.["cascade-stream"]?.available;
   updateModeOptions(config);
   refreshUi();
 }
@@ -673,6 +720,7 @@ function populateConfig(config) {
     config.cosyvoice?.available &&
     state.cosyvoiceTargets.length
   );
+  state.streamAvailable = !!config.modes?.["cascade-stream"]?.available;
   const saved = state.saved || {};
   const cascadeMap = new Map(
     config.target_languages.map((lang) => [lang.code, lang])
@@ -737,12 +785,16 @@ function populateConfig(config) {
     state.mode = "simul";
   } else if (state.profile === "cosyvoice") {
     state.mode = "cosyvoice";
+  } else if (state.profile === "cascade-stream") {
+    state.mode = "cascade-stream";
   } else if (saved.mode === "e2e" && state.e2eAvailable) {
     state.mode = "e2e";
   } else if (saved.mode === "cascade" && cascadeReady) {
     state.mode = "cascade";
   } else if (saved.mode === "cosyvoice") {
     state.mode = "cosyvoice";
+  } else if (saved.mode === "cascade-stream") {
+    state.mode = "cascade-stream";
   } else if (saved.mode === "e2e") {
     // Seamless may still be starting after a profile switch; wait for it.
     state.mode = "e2e";
@@ -819,10 +871,13 @@ function applyModeSelection(mode) {
   } else {
     fillTargetsForMode("cascade");
     setSelectValue(els.targetSelect, state.cascadeTarget);
+    if (mode === "cascade-stream") {
+      els.ttsToggle.checked = true;
+    }
   }
   els.modeSelect.value = state.mode;
   applyModeUi();
-  if (state.mode === "cascade") {
+  if (state.mode === "cascade" || state.mode === "cascade-stream") {
     syncVoiceToTarget();
   }
   saveSettings();
@@ -882,7 +937,9 @@ async function activateMode(mode, previousMode) {
       ? "simul"
       : mode === "cosyvoice"
         ? "cosyvoice"
-        : "cascade");
+        : mode === "cascade-stream"
+          ? "cascade-stream"
+          : "cascade");
   for (let attempt = 0; attempt < 120; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     try {
@@ -2130,7 +2187,7 @@ function bindEvents() {
     updateSinkNote();
   });
   els.targetSelect.addEventListener("change", () => {
-    if (state.mode === "cascade") {
+    if (state.mode === "cascade" || state.mode === "cascade-stream") {
       state.cascadeTarget = els.targetSelect.value;
       syncVoiceToTarget();
     } else if (state.mode === "e2e") {

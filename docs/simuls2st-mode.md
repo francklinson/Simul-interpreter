@@ -99,8 +99,8 @@ Let's go!`；修复后只输出一句并在 5 秒内结束。完全静音 3 秒�
 | **级联 profile** | `simul-interpreter.service` + MT + audio.cpp + Seamless | ~19GB（含 Seamless） |
 
 RTX 3090 24GB **不能同时运行**两套 profile 的完整模型。两种 profile 通过同一个
-8765 端口对外提供服务，页面保留全部四种模式（含可选的 CosyVoice3 方言/克隆）；
-选择模式时自动切换并释放旧模型：
+8765 端口对外提供服务，页面保留全部五种模式（含可选的流式级联、CosyVoice3
+方言/克隆）；选择模式时自动切换并释放旧模型：
 
 - 级联 profile 同时提供「级联」和「端到端 SeamlessStreaming」，两者在页面内即时切换；
 - Simul profile 提供「端到端 SimulS2ST-Omni（中英）」；
@@ -136,9 +136,9 @@ cd ~/Audio/simul-interpreter
 - 当前部署状态以 `systemctl --user is-active` 和
   `curl http://127.0.0.1:8765/api/config` 的 `profile` / `modes` 为准。
 - Simul profile 的网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，释放
-  约 6.4GB 显存给浏览器/桌面。此时页面仍显示四种模式，但级联/Seamless/CosyVoice 需要先切回
+  约 6.4GB 显存给浏览器/桌面。此时页面仍显示五种模式，但级联/Seamless/CosyVoice/流式级联需要先切回
   级联 profile；选项不会被禁用，选择即触发自动切换。
-- 四种模式都保留，但不做「所有模型同时常驻」；显存不足时靠自动切换释放旧模型。
+- 五种模式都保留，但不做「所有模型同时常驻」；显存不足时靠自动切换释放旧模型。
 
 服务单元：
 

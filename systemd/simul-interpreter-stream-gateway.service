@@ -1,0 +1,24 @@
+[Unit]
+Description=Local simultaneous interpreter - cascade-stream gateway (Confucius4-R2T2 + Hy-MT2 + audio.cpp TTS)
+Wants=network.target
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/simul-interpreter
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_VERBOSITY=error
+Environment=SIMUL_PROFILE=cascade-stream
+Environment=SIMUL_SKIP_CASCADE=1
+Environment=SIMUL_TTS_BACKEND=audiocpp
+Environment=SIMUL_AUDIOCPP_URL=http://127.0.0.1:8093
+Environment=SIMUL_STREAM_ASR_URL=http://127.0.0.1:8094
+Environment=SIMUL_STREAM_ASR_MODEL=confucius-r2t2
+ExecStart=%h/Audio/simul-interpreter/.venv/bin/python -m app.main
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

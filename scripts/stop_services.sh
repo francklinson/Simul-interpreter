@@ -8,3 +8,5 @@ systemctl --user disable --now simul-interpreter-simul-gateway.service || true
 systemctl --user disable --now simul-interpreter-simul.service || true
 systemctl --user disable --now simul-interpreter-cosyvoice-gateway.service || true
 systemctl --user disable --now simul-interpreter-cosyvoice.service || true
+systemctl --user disable --now simul-interpreter-stream-gateway.service || true
+systemctl --user disable --now simul-interpreter-stream-asr.service || true

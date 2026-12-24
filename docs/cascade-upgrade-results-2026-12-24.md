@@ -1,8 +1,10 @@
 # 级联方案升级：P0/P1 执行结果（2026-12-24）
 
 > 2026-12-24 晚更新：P0 里的 CosyVoice3 方言/音色克隆已落成可选模式
-> `cascade-light`（`cosyvoice` profile），见 [CosyVoice3 模式](cosyvoice-mode.md)。
-> 本文保留当天的可行性实验数据；实现细节、端到端验证和限制以新模式文档为准。
+> `cascade-light`（`cosyvoice` profile），见 [CosyVoice3 模式](cosyvoice-mode.md)；
+> P1 的流式级联也已落成可选 `cascade-stream` 模式，见
+> [流式级联模式](cascade-stream-mode.md)。本文保留当天的可行性实验数据；实现细节、
+> 端到端验证和限制以新模式文档为准。
 
 依据 [级联方案升级调研](cascade-upgrade-research-2026-12-23.md) 的 P0/P1 计划，
 在 RTX 3090 24GB 上完成了组件隔离实验、流式原型和快速收益验证。所有实验都

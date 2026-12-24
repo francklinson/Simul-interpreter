@@ -38,6 +38,20 @@ else
   echo "未找到 CosyVoice3 工作区，跳过可选方言/克隆模式；页面其他模式不受影响。"
 fi
 
+STREAM_UNITS=(
+  "$PROJECT/systemd/simul-interpreter-stream-asr.service"
+  "$PROJECT/systemd/simul-interpreter-stream-gateway.service"
+)
+if [[ -x "$HOME/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server" && -f "$HOME/Audio/cascade-research/weights/Confucius4-R2T2/model.safetensors" ]]; then
+  for unit in "${STREAM_UNITS[@]}"; do
+    ln -sfn "$unit" "$UNIT_DIR/$(basename "$unit")"
+  done
+  STREAM_AVAILABLE=1
+else
+  STREAM_AVAILABLE=0
+  echo "未找到 Confucius4-R2T2 / audio.cpp 流式 ASR 工作区，跳过流式同传模式；页面其他模式不受影响。"
+fi
+
 SIMUL_S2ST_HOME="$HOME/Audio/e2e-repro/simuls2st"
 SIMUL_S2ST_UNITS=(
   "$PROJECT/systemd/simul-interpreter-simul.service"
@@ -99,6 +113,11 @@ if [[ "$COSYVOICE_AVAILABLE" == "1" ]]; then
   echo
   echo "CosyVoice3 方言/音色克隆模式已安装，但不会和当前级联/Seamless 栈同时启动。"
   echo "切换到 CosyVoice 栈：./scripts/use_cosyvoice_stack.sh"
+fi
+if [[ "$STREAM_AVAILABLE" == "1" ]]; then
+  echo
+  echo "流式同传（Confucius4-R2T2）模式已安装，但不会和当前级联/Seamless 栈同时启动。"
+  echo "切换到流式级联栈：./scripts/use_stream_stack.sh"
 fi
 if [[ "$SIMUL_S2ST_AVAILABLE" == "1" ]]; then
   echo

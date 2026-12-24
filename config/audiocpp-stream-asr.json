@@ -1,0 +1,20 @@
+{
+  "host": "127.0.0.1",
+  "port": 8094,
+  "backend": "cuda",
+  "device": 0,
+  "threads": 4,
+  "lazy_load": false,
+  "ui": false,
+  "live_ingest": {"total_timeout_ms": 600000},
+  "models": [
+    {
+      "id": "confucius-r2t2",
+      "family": "confucius4_r2t2",
+      "path": "/home/zhouchenghao/Audio/cascade-research/weights/Confucius4-R2T2",
+      "task": "asr",
+      "mode": "streaming",
+      "session_options": {"confucius4_r2t2.chunk_size_ms": 320}
+    }
+  ]
+}

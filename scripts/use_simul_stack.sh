@@ -16,7 +16,9 @@ for unit in \
   simul-interpreter-simul.service \
   simul-interpreter-simul-gateway.service \
   simul-interpreter-cosyvoice.service \
-  simul-interpreter-cosyvoice-gateway.service; do
+  simul-interpreter-cosyvoice-gateway.service \
+  simul-interpreter-stream-asr.service \
+  simul-interpreter-stream-gateway.service; do
   ln -sfn "$PROJECT/systemd/$unit" "$UNIT_DIR/$unit"
 done
 systemctl --user daemon-reload
@@ -25,6 +27,8 @@ systemctl --user daemon-reload
 systemctl --user stop \
   simul-interpreter-cosyvoice-gateway.service \
   simul-interpreter-cosyvoice.service \
+  simul-interpreter-stream-gateway.service \
+  simul-interpreter-stream-asr.service \
   simul-interpreter.service \
   simul-interpreter-mt.service \
   simul-interpreter-audiocpp.service \
@@ -47,7 +51,9 @@ if [[ "${1:-}" == "--enable" ]]; then
     simul-interpreter-audiocpp.service \
     simul-interpreter-seamless.service \
     simul-interpreter-cosyvoice.service \
-    simul-interpreter-cosyvoice-gateway.service || true
+    simul-interpreter-cosyvoice-gateway.service \
+    simul-interpreter-stream-asr.service \
+    simul-interpreter-stream-gateway.service || true
   systemctl --user enable simul-interpreter-simul.service simul-interpreter-simul-gateway.service
   echo "SimulS2ST-Omni is now the boot default."
 fi

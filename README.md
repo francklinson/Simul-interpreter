@@ -19,13 +19,15 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 
 ## 当前状态
 
-- **四种模式都保留**：级联、端到端 SeamlessStreaming、端到端 SimulS2ST-Omni（中英）、
-  以及可选的**级联（方言 / 音色克隆）· CosyVoice3**。页面可直接选任意模式；24GB
-  单卡无法同时加载所有模型，所以选择模式时网关会自动切换服务栈、释放旧模型。
-  级联 ↔ Seamless 在同一栈内即时切换；Simul、CosyVoice 与其他模式互切时会切换
-  profile 并自动重新加载页面（约 10–20 秒）。最后一次选择的服务栈会作为开机默认。
-- 当前验证后运行 CosyVoice3 profile（ASR + MT + CosyVoice，约 14.5GB）；详细链路和
-  实测见 [CosyVoice3 模式](docs/cosyvoice-mode.md)、
+- **五种模式都保留**：级联、端到端 SeamlessStreaming、端到端 SimulS2ST-Omni（中英）、
+  可选的**级联（流式同传 · 实验）· cascade-stream**、可选的**级联（方言 / 音色克隆）·
+  CosyVoice3**。页面可直接选任意模式；24GB 单卡无法同时加载所有模型，所以选择模式
+  时网关会自动切换服务栈、释放旧模型。级联 ↔ Seamless 在同一栈内即时切换；
+  Simul、CosyVoice、cascade-stream 与其他模式互切时会切换 profile 并自动重新加载
+  页面（约 10–20 秒）。最后一次选择的服务栈会作为开机默认。
+- 当前验证后运行 **cascade-stream profile**（Confucius4-R2T2 + Hy-MT2 + audio.cpp
+  TTS，约 13GB）；详细链路和实测见
+  [流式级联模式](docs/cascade-stream-mode.md)、[CosyVoice3 模式](docs/cosyvoice-mode.md)、
   [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
 - 已安装以下服务：
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
@@ -36,13 +38,16 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   - `simul-interpreter-simul-gateway.service`：Simul profile 的 8765 网关（不加载级联 ASR/TTS）
   - `simul-interpreter-cosyvoice.service`：可选 CosyVoice3 TTS 服务，端口 `8095`
   - `simul-interpreter-cosyvoice-gateway.service`：CosyVoice profile 的 8765 网关
+  - `simul-interpreter-stream-asr.service`：流式 ASR（Confucius4-R2T2，audio.cpp，端口 `8094`）
+  - `simul-interpreter-stream-gateway.service`：cascade-stream profile 的 8765 网关
   - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
 - 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联、端到端 SeamlessStreaming、
-  端到端 SimulS2ST-Omni（中英）或级联（方言 / 音色克隆）；切换模式会自动切换服务栈
+  端到端 SimulS2ST-Omni（中英）、级联（流式同传 · 实验）或级联（方言 / 音色克隆）；
+  切换模式会自动切换服务栈
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
   三个进程合计约 13.6 GB 显存；同时运行 Seamless 时总计约 21 GB；
-  级联 + Seamless 实测约 19 GB；Simul 栈实测约 15 GB；CosyVoice 栈实测约 14.5 GB。
-  各栈不会同时常驻，切换模式时自动释放
+  级联 + Seamless 实测约 19 GB；Simul 栈实测约 15 GB；CosyVoice 栈实测约 14.5 GB；
+  cascade-stream 栈实测约 13 GB。各栈不会同时常驻，切换模式时自动释放
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
@@ -63,6 +68,10 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   默认关闭，需显式配置
 - 端到端模式：SeamlessStreaming 自动识别源语言，支持 36 种目标语音；仅字幕为译文，
   不提供级联的源语言/音色选择。详见 [端到端模式](docs/e2e-mode.md)
+- 流式级联：可选 cascade-stream profile；Confucius4-R2T2 流式 ASR + 按标点/稳定前缀
+  增量 MT + 流式 TTS，首音可在说话结束前出现；保留 10 目标语言、9 音色、术语/上下文。
+  主要优化中英文，其他方向未系统验证；权重为 NetEase 许可。详见
+  [流式级联模式](docs/cascade-stream-mode.md)
 - 端到端 SimulS2ST-Omni：仅中英双向，目标语言决定方向，使用现有网页面板/耳机选择/
   流式播放；网关用 VAD 分段，长静音不会送入模型；Simul profile 不加载级联 ASR/TTS，
   3090 实测约 15GB（网关+模型）。详见
@@ -83,6 +92,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   systemd profile 切换和验证记录
 - [CosyVoice3 方言 / 音色克隆模式](docs/cosyvoice-mode.md)：可选 profile、26 个目标、
   源音色克隆、首音/显存、启动和限制
+- [流式级联模式](docs/cascade-stream-mode.md)：Confucius4-R2T2 增量提交、首音、停止收尾、
+  显存、许可和限制
 - [级联方案升级调研](docs/cascade-upgrade-research-2026-12-23.md)：CosyVoice3、
   Index-Translate、FireRedASR2 与流式化路径
 - [级联方案升级结果（P0/P1）](docs/cascade-upgrade-results-2026-12-24.md)：
@@ -441,6 +452,10 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
   书面翻译；音色克隆只取第一段源语音、只支持单说话人，首音约 1–1.6s；该 profile
   不加载 Seamless；克隆参考音频仅用于本会话，请确保已获说话人同意。详见
   [CosyVoice3 模式](docs/cosyvoice-mode.md)。
+- 流式级联：实验模式，主要优化中英文；按标点/0.55s 稳定切分，译文可能较碎；没有
+  稳定前缀重译/字幕修订；建议耳机避免 TTS 回采；Confucius4-R2T2 权重为 NetEase
+  Model Use License；其他目标语言未系统验证。详见
+  [流式级联模式](docs/cascade-stream-mode.md)。
 - 浏览器必须支持 16 kHz `AudioContext` 和 `AudioWorklet`。不支持 `setSinkId` 的
   浏览器只能使用系统默认输出；不支持 Web Audio `MediaStream` 输出的浏览器会回退到
   整段 WAV 播放。

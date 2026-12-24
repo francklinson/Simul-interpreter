@@ -22,9 +22,9 @@
 | CosyVoice3 0.5B 服务 | — | ✓（端口 8095） |
 | 实测显存 | 约 19.6GB | 约 **14.5GB** |
 
-页面保留全部四种模式（级联、Seamless、SimulS2ST、CosyVoice3）；选择模式时仍由
-`POST /api/mode` 自动切换 profile 并释放旧模型，跨 profile 切换后页面自动重载。
-最后一次选择的服务栈作为开机默认。
+页面保留全部五种模式（级联、Seamless、SimulS2ST、流式级联、CosyVoice3）；选择
+模式时仍由 `POST /api/mode` 自动切换 profile 并释放旧模型，跨 profile 切换后页面
+自动重载。最后一次选择的服务栈作为开机默认。
 
 ## 支持的目标
 

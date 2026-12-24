@@ -17,7 +17,9 @@ for unit in \
   simul-interpreter-simul.service \
   simul-interpreter-simul-gateway.service \
   simul-interpreter-cosyvoice.service \
-  simul-interpreter-cosyvoice-gateway.service; do
+  simul-interpreter-cosyvoice-gateway.service \
+  simul-interpreter-stream-asr.service \
+  simul-interpreter-stream-gateway.service; do
   if [[ -f "$PROJECT/systemd/$unit" ]]; then
     ln -sfn "$PROJECT/systemd/$unit" "$UNIT_DIR/$unit"
   fi
@@ -31,7 +33,9 @@ systemctl --user stop \
   simul-interpreter-audiocpp.service \
   simul-interpreter-seamless.service \
   simul-interpreter-simul-gateway.service \
-  simul-interpreter-simul.service || true
+  simul-interpreter-simul.service \
+  simul-interpreter-stream-gateway.service \
+  simul-interpreter-stream-asr.service || true
 
 systemctl --user start simul-interpreter-mt.service
 systemctl --user start simul-interpreter-cosyvoice.service

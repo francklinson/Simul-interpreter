@@ -92,10 +92,10 @@ curl http://127.0.0.1:8765/api/ready
 同时常驻（RTX 3090 24GB 放不下两者）。它复用同一网页和 8765 网关，但使用
 `simul-interpreter-simul-gateway.service` 作为网关 profile：
 
-四种模式都保留在页面中，选择模式时会自动切换 profile 并释放旧模型：
-级联/Seamless 在级联 profile 内即时切换；Simul、CosyVoice 与它们互切时由
-`POST /api/mode` 调用对应脚本、停止旧栈并启动新栈，页面轮询到就绪后自动重载
-（约 10–20 秒）。最后一次选择会作为开机默认 profile。
+五种模式都保留在页面中，选择模式时会自动切换 profile 并释放旧模型：
+级联/Seamless 在级联 profile 内即时切换；Simul、CosyVoice、cascade-stream 与它们
+互切时由 `POST /api/mode` 调用对应脚本、停止旧栈并启动新栈，页面轮询到就绪后
+自动重载（约 10–20 秒）。最后一次选择会作为开机默认 profile。
 
 ```bash
 cd ~/Audio/simul-interpreter
@@ -128,7 +128,7 @@ Simul profile 下 `/api/ready` 在 `simul=true` 时返回 200；`cascade_ready=f
 ### 2.2 CosyVoice3 方言/克隆 profile（可选）
 
 可选的第四个模式「级联（方言 / 音色克隆）」使用独立 `cosyvoice` profile：
-Qwen3-ASR + Hy-MT2 + CosyVoice3 TTS，不加载 Seamless/audio.cpp。页面保留全部四种
+Qwen3-ASR + Hy-MT2 + CosyVoice3 TTS，不加载 Seamless/audio.cpp。页面保留全部五种
 模式；从其他模式选择它、或从它选回其他模式时，`POST /api/mode` 会调用
 `use_cosyvoice_stack.sh` / `use_cascade_stack.sh` / `use_simul_stack.sh` 切换。
 实测整栈约 14.5GB 显存，适合 3090 24GB。
@@ -148,7 +148,32 @@ cd ~/Audio/simul-interpreter
 就绪判断：`/api/ready` 在 `cosyvoice_ready=true` 时返回 200；`/api/config` 中
 `modes.cosyvoice.available=true`、`tts_backend=cosyvoice`。CosyVoice 服务依赖
 `~/Audio/cascade-research` 下的环境/代码/权重；缺失时页面会禁用该模式，不影响
-其他三种模式。详见 [CosyVoice3 模式](cosyvoice-mode.md)。
+其他四种模式。详见 [CosyVoice3 模式](cosyvoice-mode.md)。
+
+### 2.3 cascade-stream 流式级联 profile（可选）
+
+第 5 个模式「级联（流式同传 · 实验）」使用 `cascade-stream` profile：
+Confucius4-R2T2 流式 ASR（8094）+ Hy-MT2 + audio.cpp TTS（8093）；不加载
+Seamless/Python 级联引擎/CosyVoice。实测约 13GB 显存。
+
+```bash
+cd ~/Audio/simul-interpreter
+./scripts/use_stream_stack.sh          # 只切换当前运行栈
+./scripts/use_stream_stack.sh --enable # 设为开机默认
+```
+
+启动单元：
+
+- `simul-interpreter-stream-asr.service`：audio.cpp + Confucius4-R2T2，8094；
+- `simul-interpreter-stream-gateway.service`：8765 网关，`SIMUL_PROFILE=cascade-stream`；
+- `simul-interpreter-audiocpp.service`：Qwen3-TTS，8093（与标准级联共享）；
+- `simul-interpreter-mt.service`：共享 Hy-MT2。
+
+`/api/ready` 在 `cascade_stream_ready=true` 时返回 200；`/api/config` 中
+`modes["cascade-stream"].available=true`、`tts_backend=audiocpp`。该模式依赖
+`~/Audio/cascade-research/weights/Confucius4-R2T2` 和含 `confucius4_r2t2` 家族的
+audio.cpp 二进制；缺失时自动禁用。模型权重为 NetEase Model Use License，详见
+[流式级联模式](cascade-stream-mode.md)。
 
 ## 3. Caddy：HTTPS 与 WebSocket
 

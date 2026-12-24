@@ -15,6 +15,8 @@ if systemctl --user is-active --quiet simul-interpreter-simul-gateway.service; t
   SIMUL_PROFILE=1
 elif systemctl --user is-active --quiet simul-interpreter-cosyvoice-gateway.service; then
   SIMUL_PROFILE=2
+elif systemctl --user is-active --quiet simul-interpreter-stream-gateway.service; then
+  SIMUL_PROFILE=3
 fi
 
 echo "[1/4] systemd services"
@@ -27,6 +29,14 @@ if [[ "$SIMUL_PROFILE" == "1" ]]; then
 elif [[ "$SIMUL_PROFILE" == "2" ]]; then
   echo "  profile: cascade + CosyVoice3 (dialect / clone)"
   for unit in simul-interpreter-cosyvoice.service simul-interpreter-cosyvoice-gateway.service simul-interpreter-mt.service; do
+    systemctl --user is-active --quiet "$unit"
+    echo "  $unit active"
+  done
+  systemctl is-active --quiet ollama
+  echo "  ollama.service active"
+elif [[ "$SIMUL_PROFILE" == "3" ]]; then
+  echo "  profile: cascade-stream (Confucius4-R2T2 + audio.cpp)"
+  for unit in simul-interpreter-stream-asr.service simul-interpreter-stream-gateway.service simul-interpreter-audiocpp.service simul-interpreter-mt.service; do
     systemctl --user is-active --quiet "$unit"
     echo "  $unit active"
   done
@@ -49,8 +59,9 @@ import json, sys
 d=json.load(open('/tmp/simul-acceptance-ready.json'))
 profile = sys.argv[2]
 print('  ready =', d.get('ready'), 'cascade_ready =', d.get('cascade_ready'),
-      'cosyvoice_ready =', d.get('cosyvoice_ready'), 'simul =', d.get('simul'),
-      'degraded =', d.get('degraded'))
+      'cosyvoice_ready =', d.get('cosyvoice_ready'),
+      'cascade_stream_ready =', d.get('cascade_stream_ready'),
+      'simul =', d.get('simul'), 'degraded =', d.get('degraded'))
 print('  ASR =', d.get('asr', {}).get('asr'))
 print('  TTS primary =', d.get('tts_backend'), 'Python fallback =', d.get('asr', {}).get('tts'))
 if profile == '1':
@@ -60,6 +71,11 @@ elif profile == '2':
     if not d.get('cosyvoice_ready'):
         raise SystemExit('CosyVoice3 service is not ready')
     print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
+elif profile == '3':
+    if not d.get('cascade_stream_ready'):
+        raise SystemExit('cascade-stream services are not ready')
+    print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
+    print('  stream ASR =', d.get('stream_asr', {}).get('model'), 'ready =', d.get('stream_asr', {}).get('ready'))
 else:
     print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
 if not d.get('ready'):
@@ -77,6 +93,8 @@ if [[ "$SIMUL_PROFILE" == "1" ]]; then
   echo "  Simul profile: Ollama model is expected to be unloaded"
 elif [[ "$SIMUL_PROFILE" == "2" ]]; then
   echo "  CosyVoice profile: Ollama model is expected to be loaded"
+elif [[ "$SIMUL_PROFILE" == "3" ]]; then
+  echo "  Cascade-stream profile: Ollama model is expected to be loaded"
 fi
 ollama ps | sed -n '1,3p'
 .venv/bin/python -m unittest discover -s tests
