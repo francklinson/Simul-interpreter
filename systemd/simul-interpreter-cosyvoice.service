@@ -1,0 +1,20 @@
+[Unit]
+Description=Local simultaneous interpreter - optional CosyVoice3 dialect / voice-clone TTS
+Wants=network.target
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/simul-interpreter
+Environment=PYTHONUNBUFFERED=1
+Environment=COSYVOICE_HOST=127.0.0.1
+Environment=COSYVOICE_PORT=8095
+Environment=HF_HUB_OFFLINE=1
+Environment=COSYVOICE_DISABLE_WETEXT=1
+ExecStart=%h/Audio/simul-interpreter/scripts/run_cosyvoice_server.sh
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

@@ -32,6 +32,7 @@ const els = {
   targetSelect: document.getElementById("targetSelect"),
   voiceSelect: document.getElementById("voiceSelect"),
   ttsToggle: document.getElementById("ttsToggle"),
+  cloneVoiceToggle: document.getElementById("cloneVoiceToggle"),
   mtNote: document.getElementById("mtNote"),
   startBtn: document.getElementById("startBtn"),
   startBtnText: document.getElementById("startBtnText"),
@@ -97,6 +98,11 @@ const state = {
   cascadeTarget: "en",
   e2eTarget: "eng",
   simulTarget: "eng",
+  cosyvoiceAvailable: false,
+  cosyvoiceTargets: [],
+  cosyvoiceTargetMap: new Map(),
+  cosyvoiceTarget: "zh",
+  cloneVoice: true,
 };
 
 /* ------------------------------------------------------------------ */
@@ -128,6 +134,11 @@ function saveSettings() {
         e2e_target_lang: state.mode === "e2e" ? currentTarget : state.e2eTarget,
         simul_target_lang:
           state.mode === "simul" ? currentTarget : state.simulTarget,
+        cosyvoice_target_lang:
+          state.mode === "cosyvoice" ? currentTarget : state.cosyvoiceTarget,
+        clone_voice: els.cloneVoiceToggle
+          ? els.cloneVoiceToggle.checked
+          : state.cloneVoice,
         speaker: els.voiceSelect.value,
         tts: els.ttsToggle.checked,
         micId: els.micSelect.value,
@@ -157,6 +168,10 @@ function simulReady() {
   return !!(state.config && state.simulAvailable);
 }
 
+function cosyvoiceReady() {
+  return !!(state.config && state.cosyvoiceAvailable);
+}
+
 function streamingMode() {
   return state.mode === "e2e" || state.mode === "simul";
 }
@@ -165,6 +180,7 @@ function modeReady() {
   if (state.switching?.active) return false;
   if (state.mode === "e2e") return e2eReady();
   if (state.mode === "simul") return simulReady();
+  if (state.mode === "cosyvoice") return cosyvoiceReady();
   return modelReady();
 }
 
@@ -179,6 +195,15 @@ function targetShortLabel() {
 }
 
 function updateE2eNote() {
+  if (state.mode === "cosyvoice") {
+    let note =
+      "CosyVoice3：支持 17 种中文方言输出与源说话人音色克隆。开启“保留源说话人音色”时，会用第一段源语音作为克隆参考；关闭则使用默认参考音。不支持葡萄牙语；首音约 1–1.5 秒。";
+    if (state.profile !== "cosyvoice") {
+      note += " 切换到标准级联会释放 CosyVoice 服务并重新加载页面（约 10–30 秒）。";
+    }
+    els.e2eNote.textContent = note;
+    return;
+  }
   if (!streamingMode()) return;
   if (state.mode === "simul") {
     let note =
@@ -340,18 +365,26 @@ function refreshUi() {
   els.modeSelect.disabled = locked;
   els.ttsToggle.disabled = locked;
   els.voiceSelect.disabled = locked || !els.ttsToggle.checked;
+  if (els.cloneVoiceToggle) {
+    els.cloneVoiceToggle.disabled = locked || state.mode !== "cosyvoice";
+  }
   els.previewBtn.disabled =
     locked ||
     streaming ||
+    state.mode === "cosyvoice" ||
     !els.ttsToggle.checked ||
     state.previewBusy ||
     !ready;
   els.previewBtn.textContent = state.previewBusy ? "合成中…" : "试听";
 
   // Mode chip
-  const targetLabel = streaming ? targetShortLabel() : "";
+  const targetLabel = streaming || state.mode === "cosyvoice" ? targetShortLabel() : "";
   const streamingLabel = state.mode === "simul" ? "SimulS2ST" : "端到端";
-  const prefix = streaming ? `${streamingLabel} → ${targetLabel} · ` : "";
+  const prefix = streaming
+    ? `${streamingLabel} → ${targetLabel} · `
+    : state.mode === "cosyvoice"
+      ? `方言/克隆 → ${targetLabel} · `
+      : "";
   if (phase === "active") {
     els.modeChip.textContent = `${prefix}同传中`;
   } else if (phase === "starting") {
@@ -374,7 +407,9 @@ function refreshUi() {
       setStageStatus(
         state.switching.target === "simul"
           ? "正在切换到 SimulS2ST-Omni 服务栈…"
-          : "正在切换到级联 / Seamless 服务栈…"
+          : state.switching.target === "cosyvoice"
+            ? "正在切换到 CosyVoice3 方言/克隆服务栈…"
+            : "正在切换到级联 / Seamless 服务栈…"
       );
     } else if (state.bootFailed) {
       setStageStatus("无法连接本地服务，正在重试…");
@@ -384,6 +419,8 @@ function refreshUi() {
       setStageStatus("SimulS2ST-Omni 服务未启动");
     } else if (state.mode === "e2e" && !state.e2eAvailable) {
       setStageStatus("端到端服务未启动");
+    } else if (state.mode === "cosyvoice" && !state.cosyvoiceAvailable) {
+      setStageStatus("CosyVoice3 方言/克隆服务未启动");
     } else if (streaming) {
       setStageStatus(
         state.mode === "simul"
@@ -428,6 +465,14 @@ function refreshUi() {
     els.mtNote.textContent = state.e2eAvailable
       ? "端到端模型加载中…"
       : "端到端服务未启动，请先启动 8000 服务";
+    els.mtNote.classList.add("is-error");
+  } else if (state.mode === "cosyvoice" && ready) {
+    els.mtNote.textContent = "CosyVoice3 方言/克隆服务已就绪";
+    els.mtNote.classList.add("is-ready");
+  } else if (state.mode === "cosyvoice" && state.config) {
+    els.mtNote.textContent = state.cosyvoiceAvailable
+      ? "CosyVoice3 服务加载中…"
+      : "CosyVoice3 服务未启动；切换模式会自动启动该服务栈";
     els.mtNote.classList.add("is-error");
   } else if (ready) {
     els.mtNote.textContent = "翻译服务已就绪";
@@ -474,6 +519,8 @@ function fillTargetsForMode(mode) {
     languages = state.e2eTargets;
   } else if (mode === "simul") {
     languages = state.simulTargets;
+  } else if (mode === "cosyvoice") {
+    languages = state.cosyvoiceTargets;
   } else {
     languages = state.config.target_languages;
   }
@@ -489,8 +536,10 @@ function fillTargetsForMode(mode) {
 
 function applyModeUi() {
   const streaming = streamingMode();
+  const cosyvoice = state.mode === "cosyvoice";
   els.shell.classList.toggle("is-e2e", streaming);
-  els.e2eNote.hidden = !streaming;
+  els.shell.classList.toggle("is-cosyvoice", cosyvoice);
+  els.e2eNote.hidden = !(streaming || cosyvoice);
   els.modeSelect.value = state.mode;
   if (state.mode === "e2e") {
     els.brandSubtitle.textContent = "离线端到端语音翻译 · SeamlessStreaming";
@@ -501,6 +550,15 @@ function applyModeUi() {
       "支持 36 种目标语音语言；中文方言仅明确支持粤语源语";
     els.footerModels.textContent =
       "SeamlessStreaming 2.5B · UnitY2 · 单调解码器 · vocoder_v2";
+  } else if (state.mode === "cosyvoice") {
+    els.brandSubtitle.textContent = "离线级联 · 方言输出 / 源音色克隆";
+    els.emptyTitle.textContent = "准备就绪（方言 / 音色克隆）";
+    els.emptyLead.innerHTML =
+      "点击右侧「开始同传」，对着麦克风说话。<br />CosyVoice3 可输出 17 种中文方言，并可用第一段源语音克隆说话人音色。";
+    els.emptySub.textContent =
+      "支持 9 种标准语言（无葡语）+ 17 种中文方言；首音约 1–1.5 秒；克隆参考来自第一段源语音";
+    els.footerModels.textContent =
+      "Qwen3-ASR · Hy-MT2 · CosyVoice3 0.5B";
   } else if (state.mode === "simul") {
     els.brandSubtitle.textContent = "离线端到端语音翻译 · SimulS2ST-Omni";
     els.emptyTitle.textContent = "准备就绪（SimulS2ST-Omni）";
@@ -536,6 +594,10 @@ function applySavedSelections() {
     syncVoiceToTarget();
   }
   els.ttsToggle.checked = saved.tts !== false;
+  if (els.cloneVoiceToggle) {
+    els.cloneVoiceToggle.checked = saved.clone_voice !== false;
+    state.cloneVoice = els.cloneVoiceToggle.checked;
+  }
 }
 
 function updateModeOptions(config) {
@@ -549,7 +611,7 @@ function updateModeOptions(config) {
         .map(([code]) => code)
     );
   } else {
-    supported = new Set(["cascade", "e2e", "simul"]);
+    supported = new Set(["cascade", "e2e", "simul", "cosyvoice"]);
   }
   for (const option of els.modeSelect.options) {
     option.disabled = !supported.has(option.value);
@@ -575,6 +637,10 @@ function applyRuntimeConfig(config) {
     config.simul?.available &&
     state.simulTargets.length
   );
+  state.cosyvoiceAvailable = !!(
+    config.cosyvoice?.available &&
+    state.cosyvoiceTargets.length
+  );
   updateModeOptions(config);
   refreshUi();
 }
@@ -598,6 +664,14 @@ function populateConfig(config) {
   state.simulAvailable = !!(
     config.simul?.available &&
     state.simulTargets.length
+  );
+  state.cosyvoiceTargets = config.cosyvoice?.target_languages || [];
+  state.cosyvoiceTargetMap = new Map(
+    state.cosyvoiceTargets.map((lang) => [lang.code, lang])
+  );
+  state.cosyvoiceAvailable = !!(
+    config.cosyvoice?.available &&
+    state.cosyvoiceTargets.length
   );
   const saved = state.saved || {};
   const cascadeMap = new Map(
@@ -647,13 +721,28 @@ function populateConfig(config) {
     }
   }
   state.simulTarget = simulTarget;
+  let cosyvoiceTarget = saved.cosyvoice_target_lang;
+  if (!state.cosyvoiceTargetMap.has(cosyvoiceTarget)) {
+    if (saved.mode === "cosyvoice" && state.cosyvoiceTargetMap.has(saved.target_lang)) {
+      cosyvoiceTarget = saved.target_lang;
+    } else {
+      cosyvoiceTarget = state.cosyvoiceTargetMap.has("zh")
+        ? "zh"
+        : state.cosyvoiceTargets[0]?.code || "zh";
+    }
+  }
+  state.cosyvoiceTarget = cosyvoiceTarget;
   const cascadeReady = !!(config.engine?.ready && config.mt?.ready);
   if (state.profile === "simul") {
     state.mode = "simul";
+  } else if (state.profile === "cosyvoice") {
+    state.mode = "cosyvoice";
   } else if (saved.mode === "e2e" && state.e2eAvailable) {
     state.mode = "e2e";
   } else if (saved.mode === "cascade" && cascadeReady) {
     state.mode = "cascade";
+  } else if (saved.mode === "cosyvoice") {
+    state.mode = "cosyvoice";
   } else if (saved.mode === "e2e") {
     // Seamless may still be starting after a profile switch; wait for it.
     state.mode = "e2e";
@@ -689,7 +778,9 @@ function populateConfig(config) {
       ? state.e2eTarget
       : state.mode === "simul"
         ? state.simulTarget
-        : state.cascadeTarget
+        : state.mode === "cosyvoice"
+          ? state.cosyvoiceTarget
+          : state.cascadeTarget
   );
   updateModeOptions(config);
   applyModeUi();
@@ -717,6 +808,14 @@ function applyModeSelection(mode) {
     }
     fillTargetsForMode("simul");
     setSelectValue(els.targetSelect, state.simulTarget);
+  } else if (mode === "cosyvoice") {
+    if (!state.cosyvoiceTargetMap.has(state.cosyvoiceTarget)) {
+      state.cosyvoiceTarget = state.cosyvoiceTargetMap.has("zh")
+        ? "zh"
+        : state.cosyvoiceTargets[0]?.code || "zh";
+    }
+    fillTargetsForMode("cosyvoice");
+    setSelectValue(els.targetSelect, state.cosyvoiceTarget);
   } else {
     fillTargetsForMode("cascade");
     setSelectValue(els.targetSelect, state.cascadeTarget);
@@ -778,7 +877,12 @@ async function activateMode(mode, previousMode) {
   }
 
   const targetProfile =
-    (data && data.target_profile) || (mode === "simul" ? "simul" : "cascade");
+    (data && data.target_profile) ||
+    (mode === "simul"
+      ? "simul"
+      : mode === "cosyvoice"
+        ? "cosyvoice"
+        : "cascade");
   for (let attempt = 0; attempt < 120; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     try {
@@ -810,6 +914,9 @@ async function switchMode(mode) {
     state.e2eTarget = els.targetSelect.value;
   } else if (state.mode === "simul") {
     state.simulTarget = els.targetSelect.value;
+  } else if (state.mode === "cosyvoice") {
+    state.cosyvoiceTarget = els.targetSelect.value;
+    state.cloneVoice = els.cloneVoiceToggle?.checked ?? state.cloneVoice;
   } else {
     state.cascadeTarget = els.targetSelect.value;
   }
@@ -1659,15 +1766,24 @@ function openSession() {
 
     ws.onopen = () => {
       if (state.ws !== ws) return;
+      const target = state.targetMap.get(els.targetSelect.value);
+      const cosy = state.mode === "cosyvoice";
       ws.send(
         JSON.stringify({
           type: "start",
           mode: state.mode,
           source_lang: els.sourceSelect.value,
-          target_lang: els.targetSelect.value,
-          speaker: els.voiceSelect.value,
+          target_lang: cosy ? target?.mt_code || "zh" : els.targetSelect.value,
+          dialect: cosy ? target?.dialect || "" : "",
+          clone_voice: cosy
+            ? !!(els.cloneVoiceToggle && els.cloneVoiceToggle.checked)
+            : false,
+          speaker: cosy ? "" : els.voiceSelect.value,
           tts: ttsEnabledForMode(),
-          stream_audio: state.streamAudioReady && ttsEnabledForMode(),
+          stream_audio:
+            state.mode !== "cosyvoice" &&
+            state.streamAudioReady &&
+            ttsEnabledForMode(),
         })
       );
     };
@@ -2019,8 +2135,12 @@ function bindEvents() {
       syncVoiceToTarget();
     } else if (state.mode === "e2e") {
       state.e2eTarget = els.targetSelect.value;
-    } else {
+    } else if (state.mode === "simul") {
       state.simulTarget = els.targetSelect.value;
+    } else if (state.mode === "cosyvoice") {
+      state.cosyvoiceTarget = els.targetSelect.value;
+    } else {
+      state.cascadeTarget = els.targetSelect.value;
     }
     saveSettings();
     refreshUi();
@@ -2032,6 +2152,13 @@ function bindEvents() {
     saveSettings();
     refreshUi();
   });
+  if (els.cloneVoiceToggle) {
+    els.cloneVoiceToggle.addEventListener("change", () => {
+      state.cloneVoice = els.cloneVoiceToggle.checked;
+      saveSettings();
+      refreshUi();
+    });
+  }
 
   els.bannerClose.addEventListener("click", hideBanner);
 

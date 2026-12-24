@@ -23,6 +23,21 @@ else
   echo "未找到 SeamlessStreaming 工作区，跳过端到端服务；页面只提供级联模式。"
 fi
 
+COSYVOICE_HOME="${SIMUL_COSYVOICE_HOME:-$HOME/Audio/cascade-research}"
+COSYVOICE_UNITS=(
+  "$PROJECT/systemd/simul-interpreter-cosyvoice.service"
+  "$PROJECT/systemd/simul-interpreter-cosyvoice-gateway.service"
+)
+if [[ -x "$COSYVOICE_HOME/envs/cosyvoice/bin/python" && -f "$COSYVOICE_HOME/weights/Fun-CosyVoice3-0.5B-2512/cosyvoice3.yaml" && -f "$COSYVOICE_HOME/repos/CosyVoice/cosyvoice/cli/cosyvoice.py" ]]; then
+  for unit in "${COSYVOICE_UNITS[@]}"; do
+    ln -sfn "$unit" "$UNIT_DIR/$(basename "$unit")"
+  done
+  COSYVOICE_AVAILABLE=1
+else
+  COSYVOICE_AVAILABLE=0
+  echo "未找到 CosyVoice3 工作区，跳过可选方言/克隆模式；页面其他模式不受影响。"
+fi
+
 SIMUL_S2ST_HOME="$HOME/Audio/e2e-repro/simuls2st"
 SIMUL_S2ST_UNITS=(
   "$PROJECT/systemd/simul-interpreter-simul.service"
@@ -80,6 +95,11 @@ fi
 echo
 echo "Open: http://127.0.0.1:8765"
 echo "Logs: journalctl --user -u simul-interpreter -u simul-interpreter-mt -u simul-interpreter-audiocpp -u simul-interpreter-seamless -f"
+if [[ "$COSYVOICE_AVAILABLE" == "1" ]]; then
+  echo
+  echo "CosyVoice3 方言/音色克隆模式已安装，但不会和当前级联/Seamless 栈同时启动。"
+  echo "切换到 CosyVoice 栈：./scripts/use_cosyvoice_stack.sh"
+fi
 if [[ "$SIMUL_S2ST_AVAILABLE" == "1" ]]; then
   echo
   echo "SimulS2ST-Omni 模式已安装，但不会和当前级联/Seamless 栈自动同时启动。"

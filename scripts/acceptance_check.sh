@@ -13,6 +13,8 @@ fi
 SIMUL_PROFILE=0
 if systemctl --user is-active --quiet simul-interpreter-simul-gateway.service; then
   SIMUL_PROFILE=1
+elif systemctl --user is-active --quiet simul-interpreter-cosyvoice-gateway.service; then
+  SIMUL_PROFILE=2
 fi
 
 echo "[1/4] systemd services"
@@ -22,6 +24,14 @@ if [[ "$SIMUL_PROFILE" == "1" ]]; then
     systemctl --user is-active --quiet "$unit"
     echo "  $unit active"
   done
+elif [[ "$SIMUL_PROFILE" == "2" ]]; then
+  echo "  profile: cascade + CosyVoice3 (dialect / clone)"
+  for unit in simul-interpreter-cosyvoice.service simul-interpreter-cosyvoice-gateway.service simul-interpreter-mt.service; do
+    systemctl --user is-active --quiet "$unit"
+    echo "  $unit active"
+  done
+  systemctl is-active --quiet ollama
+  echo "  ollama.service active"
 else
   echo "  profile: cascade + Seamless"
   for unit in simul-interpreter.service simul-interpreter-mt.service simul-interpreter-audiocpp.service; do
@@ -39,12 +49,17 @@ import json, sys
 d=json.load(open('/tmp/simul-acceptance-ready.json'))
 profile = sys.argv[2]
 print('  ready =', d.get('ready'), 'cascade_ready =', d.get('cascade_ready'),
-      'simul =', d.get('simul'), 'degraded =', d.get('degraded'))
+      'cosyvoice_ready =', d.get('cosyvoice_ready'), 'simul =', d.get('simul'),
+      'degraded =', d.get('degraded'))
 print('  ASR =', d.get('asr', {}).get('asr'))
 print('  TTS primary =', d.get('tts_backend'), 'Python fallback =', d.get('asr', {}).get('tts'))
 if profile == '1':
     if not d.get('simul'):
         raise SystemExit('SimulS2ST-Omni service is not ready')
+elif profile == '2':
+    if not d.get('cosyvoice_ready'):
+        raise SystemExit('CosyVoice3 service is not ready')
+    print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
 else:
     print('  MT =', d.get('mt', {}).get('model'), 'backend =', d.get('mt', {}).get('backend'))
 if not d.get('ready'):
@@ -60,6 +75,8 @@ curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/metrics \
 echo "[4/4] tests and Ollama residency"
 if [[ "$SIMUL_PROFILE" == "1" ]]; then
   echo "  Simul profile: Ollama model is expected to be unloaded"
+elif [[ "$SIMUL_PROFILE" == "2" ]]; then
+  echo "  CosyVoice profile: Ollama model is expected to be loaded"
 fi
 ollama ps | sed -n '1,3p'
 .venv/bin/python -m unittest discover -s tests

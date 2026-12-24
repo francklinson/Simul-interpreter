@@ -8,10 +8,12 @@
 - **端到端 SimulS2ST-Omni（中英）**：独立的 3090 24GB 可用 E2E 模式，仅中英双向；
   选择目标语言即确定方向，不提供源语言/音色选择。详见
   [SimulS2ST-Omni 模式](simuls2st-mode.md)。
+- **级联（方言 / 音色克隆）**：可选 CosyVoice3 级联 profile，支持 17 种中文方言输出
+  和源说话人音色克隆。详见 [CosyVoice3 模式](cosyvoice-mode.md)。
 
-三种模式都保留；页面优先使用上次选择。级联和 Seamless 属于同一个级联 profile，
-两者在页面内即时切换；选择 Simul 或从 Simul 选回级联/Seamless 时，网关会自动切换
-服务栈并释放旧模型，页面会在新栈就绪后自动重新加载（约 10–30 秒）。
+四种模式都保留；页面优先使用上次选择。级联和 Seamless 属于同一个级联 profile，
+两者在页面内即时切换；Simul、CosyVoice 与它们互切时，网关会自动切换服务栈并释放
+旧模型，页面会在新栈就绪后自动重新加载（约 10–20 秒）。
 
 > 24GB 单卡不能同时运行级联/Seamless 与 Simul 的完整模型；页面选择模式会自动
 > 切换并释放旧模型。本文档其余部分描述 SeamlessStreaming 模式；自动切换与显存

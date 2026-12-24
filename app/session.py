@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import json
 import logging
 import time
+import wave
 from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
@@ -30,9 +32,12 @@ class StartConfig:
     target_code: str
     speaker: str
     tts_enabled: bool
-    # "python" (full WAV fallback), "audiocpp" (audio.cpp full WAV), or
-    # "stream" (audio.cpp SSE PCM streaming to the browser).
+    # "python" (full WAV fallback), "audiocpp" (audio.cpp full WAV),
+    # "stream" (audio.cpp SSE PCM streaming), or "cosyvoice" (CosyVoice3
+    # streaming for dialects / source-voice cloning).
     tts_mode: str = "python"
+    dialect: str = ""
+    clone_voice: bool = False
     vad_min_silence_ms: int = 550
     vad_max_speech_ms: int = 5500
     vad_min_speech_ms: int = 300
@@ -54,6 +59,7 @@ class LiveSession:
         config: StartConfig,
         tts_client: httpx.AsyncClient | None = None,
         tts_model: str | None = None,
+        cosyvoice_client: httpx.AsyncClient | None = None,
         mt_glossary: list[dict[str, str]] | None = None,
         mt_context_turns: int = 0,
         tts_normalizer: Any = None,
@@ -64,6 +70,8 @@ class LiveSession:
         self.config = config
         self.tts_client = tts_client
         self.tts_model = tts_model
+        self.cosyvoice_client = cosyvoice_client
+        self._clone_prompt_audio: str | None = None
         self.mt_glossary = mt_glossary or []
         self.mt_context_turns = max(0, int(mt_context_turns))
         self._mt_history: list[tuple[str, str]] = []
@@ -281,13 +289,33 @@ class LiveSession:
             normalized = self.tts_normalizer.normalize(translation_text, target_code)
             if normalized:
                 tts_text = normalized
+        if (
+            self.config.tts_mode == "cosyvoice"
+            and self.config.clone_voice
+            and self._clone_prompt_audio is None
+        ):
+            self._clone_prompt_audio = self._encode_prompt_audio(item.audio)
         await self._status("synthesizing", "正在合成语音…")
         if self.config.tts_mode == "stream":
             await self._tts_stream(item, tts_text, target_code, t0)
         elif self.config.tts_mode == "audiocpp":
             await self._tts_audiocpp(item, tts_text, target_code, t0)
+        elif self.config.tts_mode == "cosyvoice":
+            await self._tts_cosyvoice(item, tts_text, target_code, t0)
         else:
             await self._tts_python(item, tts_text, target_code, t0)
+
+    @staticmethod
+    def _encode_prompt_audio(audio: np.ndarray) -> str:
+        """Encode the first source utterance as a 16 kHz mono WAV for cloning."""
+        pcm = (np.clip(np.asarray(audio, dtype=np.float32), -1.0, 1.0) * 32767).astype("<i2")
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as writer:
+            writer.setnchannels(1)
+            writer.setsampwidth(2)
+            writer.setframerate(SAMPLE_RATE)
+            writer.writeframes(pcm.tobytes())
+        return base64.b64encode(buf.getvalue()).decode("ascii")
 
     @staticmethod
     def _error_detail(payload: Any) -> str:
@@ -514,6 +542,103 @@ class LiveSession:
                 "ttft_ms": round(ttft_ms, 1) if ttft_ms is not None else None,
                 "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
                 "backend": "audiocpp",
+            }
+        )
+
+    async def _tts_cosyvoice(
+        self, item: Segment, text: str, target_code: str, t0: float
+    ) -> None:
+        if self.cosyvoice_client is None:
+            await self._send(
+                {"type": "error", "id": item.id, "message": "CosyVoice3 TTS 未配置"}
+            )
+            return
+        started = time.perf_counter()
+        await self._send(
+            {
+                "type": "tts_start",
+                "id": item.id,
+                "sample_rate": 24000,
+                "channels": 1,
+                "format": "pcm_s16le",
+                "backend": "cosyvoice",
+            }
+        )
+        got_audio = False
+        ttft_ms: float | None = None
+        try:
+            payload: dict[str, Any] = {
+                "text": text,
+                "target_lang": target_code,
+                "dialect": self.config.dialect,
+                "stream": True,
+            }
+            if self.config.clone_voice and self._clone_prompt_audio:
+                payload["prompt_audio"] = self._clone_prompt_audio
+            async with self.cosyvoice_client.stream(
+                "POST",
+                "/synthesize",
+                json=payload,
+                timeout=180.0,
+            ) as response:
+                if response.status_code >= 400:
+                    body = await response.aread()
+                    raise RuntimeError(self._error_detail(body))
+                async for chunk in response.aiter_bytes():
+                    if self._closed:
+                        break
+                    if not chunk:
+                        continue
+                    if not got_audio:
+                        got_audio = True
+                        ttft_ms = (time.perf_counter() - started) * 1000.0
+                        metrics.FIRST_AUDIO_PROCESSING_SECONDS.labels(
+                            tts_mode=self.config.tts_mode
+                        ).observe(time.perf_counter() - t0)
+                    metrics.AUDIO_CHUNKS_TOTAL.inc()
+                    await self._send(
+                        {
+                            "type": "pcm",
+                            "id": item.id,
+                            "data": base64.b64encode(chunk).decode("ascii"),
+                            "sample_rate": 24000,
+                            "channels": 1,
+                        }
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            metrics.ERRORS_TOTAL.labels(stage="tts").inc()
+            await self._send(
+                {
+                    "type": "error",
+                    "id": item.id,
+                    "message": f"语音合成失败（CosyVoice3）：{exc}",
+                }
+            )
+            return
+        if not got_audio:
+            metrics.ERRORS_TOTAL.labels(stage="tts").inc()
+            await self._send(
+                {
+                    "type": "error",
+                    "id": item.id,
+                    "message": "语音合成失败（CosyVoice3）：没有返回音频",
+                }
+            )
+            return
+        tts_ms = (time.perf_counter() - started) * 1000.0
+        metrics.STAGE_SECONDS.labels(
+            stage="tts", tts_mode=self.config.tts_mode
+        ).observe(tts_ms / 1000.0)
+        await self._send(
+            {
+                "type": "tts_end",
+                "id": item.id,
+                "tts_ms": round(tts_ms, 1),
+                "ttft_ms": round(ttft_ms, 1) if ttft_ms is not None else None,
+                "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "backend": "cosyvoice",
             }
         )
 

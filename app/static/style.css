@@ -1217,3 +1217,21 @@ select option {
   margin-top: 4px;
   line-height: 1.6;
 }
+
+/* CosyVoice3 dialect / clone mode: keep source/target/TTS controls, hide the
+   fixed Qwen voice picker and preview, show the clone switch. */
+.cosyvoice-only {
+  display: none !important;
+}
+.shell.is-cosyvoice .cosyvoice-only {
+  display: flex !important;
+}
+.shell.is-cosyvoice .cascade-voice,
+.shell.is-cosyvoice #previewBtn {
+  display: none !important;
+}
+.shell.is-cosyvoice #e2eNote {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.6;
+}

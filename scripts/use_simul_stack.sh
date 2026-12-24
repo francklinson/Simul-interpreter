@@ -14,13 +14,17 @@ mkdir -p "$UNIT_DIR"
 for unit in \
   simul-interpreter.service \
   simul-interpreter-simul.service \
-  simul-interpreter-simul-gateway.service; do
+  simul-interpreter-simul-gateway.service \
+  simul-interpreter-cosyvoice.service \
+  simul-interpreter-cosyvoice-gateway.service; do
   ln -sfn "$PROJECT/systemd/$unit" "$UNIT_DIR/$unit"
 done
 systemctl --user daemon-reload
 
 # 24GB cannot hold the cascade/Seamless stack and SimulS2ST-Omni together.
 systemctl --user stop \
+  simul-interpreter-cosyvoice-gateway.service \
+  simul-interpreter-cosyvoice.service \
   simul-interpreter.service \
   simul-interpreter-mt.service \
   simul-interpreter-audiocpp.service \
@@ -41,7 +45,9 @@ if [[ "${1:-}" == "--enable" ]]; then
     simul-interpreter.service \
     simul-interpreter-mt.service \
     simul-interpreter-audiocpp.service \
-    simul-interpreter-seamless.service || true
+    simul-interpreter-seamless.service \
+    simul-interpreter-cosyvoice.service \
+    simul-interpreter-cosyvoice-gateway.service || true
   systemctl --user enable simul-interpreter-simul.service simul-interpreter-simul-gateway.service
   echo "SimulS2ST-Omni is now the boot default."
 fi

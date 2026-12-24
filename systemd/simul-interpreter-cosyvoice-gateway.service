@@ -1,0 +1,21 @@
+[Unit]
+Description=Local simultaneous interpreter - cascade gateway with CosyVoice3 dialect / clone profile
+Wants=network.target
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/simul-interpreter
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_VERBOSITY=error
+Environment=SIMUL_PROFILE=cosyvoice
+Environment=SIMUL_TTS_BACKEND=cosyvoice
+Environment=SIMUL_COSYVOICE_URL=http://127.0.0.1:8095
+ExecStart=%h/Audio/simul-interpreter/.venv/bin/python -m app.main
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

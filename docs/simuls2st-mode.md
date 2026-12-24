@@ -99,7 +99,8 @@ Let's go!`；修复后只输出一句并在 5 秒内结束。完全静音 3 秒�
 | **级联 profile** | `simul-interpreter.service` + MT + audio.cpp + Seamless | ~19GB（含 Seamless） |
 
 RTX 3090 24GB **不能同时运行**两套 profile 的完整模型。两种 profile 通过同一个
-8765 端口对外提供服务，页面保留全部三种模式；选择模式时自动切换并释放旧模型：
+8765 端口对外提供服务，页面保留全部四种模式（含可选的 CosyVoice3 方言/克隆）；
+选择模式时自动切换并释放旧模型：
 
 - 级联 profile 同时提供「级联」和「端到端 SeamlessStreaming」，两者在页面内即时切换；
 - Simul profile 提供「端到端 SimulS2ST-Omni（中英）」；
@@ -135,9 +136,9 @@ cd ~/Audio/simul-interpreter
 - 当前部署状态以 `systemctl --user is-active` 和
   `curl http://127.0.0.1:8765/api/config` 的 `profile` / `modes` 为准。
 - Simul profile 的网关设置 `SIMUL_SKIP_CASCADE=1`，不加载级联 Qwen3-ASR/TTS，释放
-  约 6.4GB 显存给浏览器/桌面。此时页面仍显示三种模式，但级联/Seamless 需要先切回
+  约 6.4GB 显存给浏览器/桌面。此时页面仍显示四种模式，但级联/Seamless/CosyVoice 需要先切回
   级联 profile；选项不会被禁用，选择即触发自动切换。
-- 三种模式都保留，但不做「所有模型同时常驻」；显存不足时靠自动切换释放旧模型。
+- 四种模式都保留，但不做「所有模型同时常驻」；显存不足时靠自动切换释放旧模型。
 
 服务单元：
 
@@ -173,7 +174,7 @@ journalctl --user -u simul-interpreter-simul -u simul-interpreter-simul-gateway 
   - 连续两段语音生成 2 个条目，说话结束后字幕不再增长，页面保持「同传中」；
   - 点击停止后恢复 `开始同传`，无 banner 错误。
 - 三模式自动切换（headless Chrome + 真实 systemd）：
-  - 初始级联 profile：三个模式选项全部可选，级联就绪；
+  - 初始级联 profile：模式选项全部可选，级联就绪；
   - 级联 → Seamless：同 profile 即时切换（无重载），`端到端` 就绪；
   - 级联 → Simul：页面显示「正在切换服务栈…」，自动停止级联/MT/audio/Seamless 与
     Ollama 模型、启动 Simul，轮询到 Simul 就绪后自动重载；Simul 模式可开始并得到

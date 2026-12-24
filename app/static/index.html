@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b1019" />
     <title>本地同声传译</title>
-    <link rel="stylesheet" href="/static/style.css?v=5" />
+    <link rel="stylesheet" href="/static/style.css?v=6" />
   </head>
   <body>
     <div class="ambient ambient-a"></div>
@@ -121,6 +121,7 @@
                   <option value="cascade">级联（ASR · MT · TTS）</option>
                   <option value="e2e">端到端 SeamlessStreaming（实验）</option>
                   <option value="simul">端到端 SimulS2ST-Omni（中英）</option>
+                  <option value="cosyvoice">级联（方言 / 音色克隆）</option>
                 </select>
               </label>
               <label class="field cascade-only">
@@ -131,9 +132,17 @@
                 <span class="field-label">目标语言</span>
                 <select id="targetSelect" aria-label="目标语言"></select>
               </label>
-              <label class="field cascade-only">
+              <label class="field cascade-only cascade-voice">
                 <span class="field-label">合成音色</span>
                 <select id="voiceSelect" aria-label="合成音色"></select>
+              </label>
+              <label class="switch-row cosyvoice-only">
+                <span>
+                  <span class="field-label">保留源说话人音色</span>
+                  <span class="mini-note">用第一段源语音做克隆参考；关闭则用默认参考音</span>
+                </span>
+                <input type="checkbox" id="cloneVoiceToggle" checked />
+                <span class="switch" aria-hidden="true"></span>
               </label>
               <label class="switch-row cascade-only">
                 <span>
@@ -166,6 +175,6 @@
       </footer>
     </div>
 
-    <script src="/static/app.js?v=12" defer></script>
+    <script src="/static/app.js?v=13" defer></script>
   </body>
 </html>

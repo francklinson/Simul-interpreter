@@ -19,12 +19,14 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 
 ## 当前状态
 
-- **三种模式都保留**：级联、端到端 SeamlessStreaming、端到端 SimulS2ST-Omni（中英）。
-  页面可直接选任意模式；24GB 单卡无法同时加载所有模型，所以选择模式时网关会自动
-  切换服务栈、释放旧模型。级联 ↔ Seamless 在同一栈内即时切换；Simul 与它们互切时
-  会切换 profile 并自动重新加载页面（约 10–30 秒）。
-- 当前运行 SimulS2ST-Omni 栈（约 15GB）；最后一次选择的服务栈会作为开机默认。
-  详细链路和实测见 [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
+- **四种模式都保留**：级联、端到端 SeamlessStreaming、端到端 SimulS2ST-Omni（中英）、
+  以及可选的**级联（方言 / 音色克隆）· CosyVoice3**。页面可直接选任意模式；24GB
+  单卡无法同时加载所有模型，所以选择模式时网关会自动切换服务栈、释放旧模型。
+  级联 ↔ Seamless 在同一栈内即时切换；Simul、CosyVoice 与其他模式互切时会切换
+  profile 并自动重新加载页面（约 10–20 秒）。最后一次选择的服务栈会作为开机默认。
+- 当前验证后运行 CosyVoice3 profile（ASR + MT + CosyVoice，约 14.5GB）；详细链路和
+  实测见 [CosyVoice3 模式](docs/cosyvoice-mode.md)、
+  [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
 - 已安装以下服务：
   - `simul-interpreter.service`：网页、Qwen3-ASR 1.7B、Python Qwen3-TTS 0.6B（回退），端口 `8765`
   - `simul-interpreter-mt.service`：Hy-MT2 翻译 HTTP 适配器，后端为 Ollama，端口 `8002`
@@ -32,13 +34,15 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   - `simul-interpreter-seamless.service`：端到端 SeamlessStreaming 实时服务，端口 `8000`，只供 `8765` 的端到端模式调用
   - `simul-interpreter-simul.service`：SimulS2ST-Omni 3B 模型服务，端口 `8766`
   - `simul-interpreter-simul-gateway.service`：Simul profile 的 8765 网关（不加载级联 ASR/TTS）
+  - `simul-interpreter-cosyvoice.service`：可选 CosyVoice3 TTS 服务，端口 `8095`
+  - `simul-interpreter-cosyvoice-gateway.service`：CosyVoice profile 的 8765 网关
   - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
-- 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联、端到端 SeamlessStreaming
-  或端到端 SimulS2ST-Omni（中英）；切换模式会自动切换服务栈
+- 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联、端到端 SeamlessStreaming、
+  端到端 SimulS2ST-Omni（中英）或级联（方言 / 音色克隆）；切换模式会自动切换服务栈
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
   三个进程合计约 13.6 GB 显存；同时运行 Seamless 时总计约 21 GB；
-  级联 + Seamless 实测约 19 GB；Simul 栈（Simul profile 网关不加载级联 ASR/TTS +
-  Simul）实测约 15 GB。两者不会同时常驻，切换模式时自动释放
+  级联 + Seamless 实测约 19 GB；Simul 栈实测约 15 GB；CosyVoice 栈实测约 14.5 GB。
+  各栈不会同时常驻，切换模式时自动释放
 - 音频输出设备由浏览器选择，不影响系统其他程序
 - 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
   0.92 秒），详见 [docs/performance.md](docs/performance.md)
@@ -63,6 +67,9 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   流式播放；网关用 VAD 分段，长静音不会送入模型；Simul profile 不加载级联 ASR/TTS，
   3090 实测约 15GB（网关+模型）。详见
   [SimulS2ST-Omni 模式](docs/simuls2st-mode.md)
+- 级联（方言 / 音色克隆）：可选 CosyVoice3 profile；支持 9 种标准语言（无葡语）+
+  17 种中文方言输出、用第一段源语音做音色克隆；独立 profile 不加载 Seamless/audio.cpp。
+  详见 [CosyVoice3 模式](docs/cosyvoice-mode.md)
 
 ## 文档
 
@@ -74,6 +81,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、
   systemd profile 切换和验证记录
+- [CosyVoice3 方言 / 音色克隆模式](docs/cosyvoice-mode.md)：可选 profile、26 个目标、
+  源音色克隆、首音/显存、启动和限制
 - [级联方案升级调研](docs/cascade-upgrade-research-2026-12-23.md)：CosyVoice3、
   Index-Translate、FireRedASR2 与流式化路径
 - [级联方案升级结果（P0/P1）](docs/cascade-upgrade-results-2026-12-24.md)：
@@ -126,7 +135,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 | ASR | 界面开放 23 个常用源语言 + 自动识别；模型本身支持 30 种语言 |
 | 中文方言识别 | 22 种，包括粤语（香港口音）、粤语（广东口音）、四川话、吴语（含上海话）、闽南话、东北话、河南话、陕西话、天津话、山东话、云南话、浙江话、福建话、湖北话、湖南话、江西话、安徽话、河北话、山西话、甘肃话、贵州话、宁夏话 |
 | 翻译 | Hy-MT2 7B / 1.8B 支持 33 个语种互译及 5 种民汉/方言变体；界面按 ASR 可用语言做了交集 |
-| TTS | 中文、英文、日文、韩文、法文、德文、西班牙文、意大利文、葡萄牙文、俄文 |
+| TTS | 标准级联：中文、英文、日文、韩文、法文、德文、西班牙文、意大利文、葡萄牙文、俄文；可选 CosyVoice3：9 种标准语言（无葡语）+ 17 种中文方言 + 源音色克隆 |
 
 语音输出的中文音色中有北京口音（Dylan）和四川口音（Eric）可选，但**不是完整方言
 语音合成**：目前只支持上面 10 种标准语言，方言主要覆盖在“识别”一侧。粤语等方言
@@ -424,6 +433,10 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 - 方言识别不等于方言翻译和方言语音合成；非粤语方言通常先转成普通话文本再翻译。
 - TTS 的 9 个音色母语分别是中文、英语、日语和韩语；法语、德语、西班牙语、意大利语、
   葡萄牙语和俄语使用可跨语言音色，可能带口音。
+- CosyVoice3 模式：标准语言不含葡语；方言目标是“中文译文 + 方言语音”，不是方言
+  书面翻译；音色克隆只取第一段源语音、只支持单说话人，首音约 1–1.6s；该 profile
+  不加载 Seamless；克隆参考音频仅用于本会话，请确保已获说话人同意。详见
+  [CosyVoice3 模式](docs/cosyvoice-mode.md)。
 - 浏览器必须支持 16 kHz `AudioContext` 和 `AudioWorklet`。不支持 `setSinkId` 的
   浏览器只能使用系统默认输出；不支持 Web Audio `MediaStream` 输出的浏览器会回退到
   整段 WAV 播放。

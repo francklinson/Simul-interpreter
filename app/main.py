@@ -26,6 +26,11 @@ from starlette.websockets import WebSocketDisconnect
 from . import metrics
 from . import auth
 from .e2e_session import E2ESession
+from .cosyvoice_catalog import (
+    COSYVOICE_DIALECTS,
+    cosyvoice_target_languages,
+    parse_cosyvoice_target,
+)
 from .engine import AppEngine
 from .languages import (
     DIALECT_NAMES,
@@ -55,6 +60,12 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 MT_URL = os.environ.get("SIMUL_MT_URL", "http://127.0.0.1:8002").rstrip("/")
 E2E_URL = os.environ.get("SIMUL_E2E_URL", "http://127.0.0.1:8000").rstrip("/")
 SIMUL_URL = os.environ.get("SIMUL_SIMUL_URL", "ws://127.0.0.1:8766").strip()
+COSYVOICE_URL = os.environ.get(
+    "SIMUL_COSYVOICE_URL", "http://127.0.0.1:8095"
+).rstrip("/")
+COSYVOICE_HOME = Path(
+    os.environ.get("SIMUL_COSYVOICE_HOME", str(Path.home() / "Audio" / "cascade-research"))
+)
 VOICE_IDS = {voice["id"] for voice in VOICES}
 TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
 CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not in {
@@ -63,12 +74,22 @@ CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not 
     "yes",
     "on",
 }
-PROFILE = "cascade" if CASCADE_ENABLED else "simul"
-MODE_PROFILE = {"cascade": "cascade", "e2e": "cascade", "simul": "simul"}
+_PROFILE_ENV = os.environ.get("SIMUL_PROFILE", "").strip().lower()
+if _PROFILE_ENV in {"cascade", "simul", "cosyvoice"}:
+    PROFILE = _PROFILE_ENV
+else:
+    PROFILE = "cascade" if CASCADE_ENABLED else "simul"
+MODE_PROFILE = {
+    "cascade": "cascade",
+    "e2e": "cascade",
+    "simul": "simul",
+    "cosyvoice": "cosyvoice",
+}
 MODE_SWITCH_SCRIPTS = {
     "cascade": "use_cascade_stack.sh",
     "e2e": "use_cascade_stack.sh",
     "simul": "use_simul_stack.sh",
+    "cosyvoice": "use_cosyvoice_stack.sh",
 }
 SEAMLESS_HOME = Path.home() / "Audio" / "e2e-repro" / "seamless_streaming"
 SIMUL_S2ST_HOME = Path.home() / "Audio" / "e2e-repro" / "simuls2st"
@@ -77,12 +98,19 @@ E2E_SUPPORTED = (SEAMLESS_HOME / ".venv" / "bin" / "uvicorn").exists()
 SIMUL_SUPPORTED = (
     SIMUL_S2ST_HOME / "envs" / "inference" / "bin" / "python"
 ).exists() and (SIMUL_S2ST_HOME / "repo" / "demo" / "server.py").exists()
+COSYVOICE_SUPPORTED = (
+    (COSYVOICE_HOME / "weights" / "Fun-CosyVoice3-0.5B-2512" / "cosyvoice3.yaml").exists()
+    and (COSYVOICE_HOME / "envs" / "cosyvoice" / "bin" / "python").exists()
+    and (COSYVOICE_HOME / "repos" / "CosyVoice" / "cosyvoice" / "cli" / "cosyvoice.py").exists()
+)
+COSYVOICE_ENABLED = PROFILE == "cosyvoice" or TTS_BACKEND == "cosyvoice"
 SUPPORTED_MODES = [
     mode
     for mode, supported in (
         ("cascade", CASCADE_SUPPORTED),
         ("e2e", E2E_SUPPORTED),
         ("simul", SIMUL_SUPPORTED),
+        ("cosyvoice", COSYVOICE_SUPPORTED),
     )
     if supported
 ]
@@ -154,6 +182,29 @@ async def audiocpp_health(client: httpx.AsyncClient | None) -> dict[str, Any]:
         return {"ready": False, "error": str(exc)}
 
 
+async def cosyvoice_health(client: httpx.AsyncClient | None = None) -> dict[str, Any]:
+    try:
+        if client is not None:
+            response = await client.get("/health", timeout=1.5)
+        else:
+            async with httpx.AsyncClient(
+                base_url=COSYVOICE_URL, timeout=httpx.Timeout(1.5, connect=0.5)
+            ) as temp:
+                response = await temp.get("/health")
+        response.raise_for_status()
+        data = response.json()
+        return {"ready": bool(data.get("ready")), **data}
+    except Exception as exc:  # noqa: BLE001
+        return {"ready": False, "error": str(exc)}
+
+
+async def cosyvoice_available() -> bool:
+    """Return whether the optional CosyVoice3 TTS service is ready."""
+    client = getattr(app.state, "cosyvoice_client", None)
+    health = await cosyvoice_health(client)
+    return bool(health.get("ready"))
+
+
 async def e2e_available() -> bool:
     """Return whether the local SeamlessStreaming service answers."""
     try:
@@ -198,16 +249,25 @@ async def simul_available() -> bool:
 
 
 async def mode_available(mode: str) -> bool:
-    """Return whether the current service profile can start ``mode`` now."""
+    """Return whether the current service profile can start ``mode`` now.
+
+    A profile only counts the modes it was started for; the other modes
+    require a profile switch even if their service happens to be reachable.
+    """
     if mode == "cascade":
-        if not app.state.engine.ready:
+        if PROFILE != "cascade" or not app.state.engine.ready:
             return False
         mt = await mt_health(app.state.mt_client)
         return bool(mt.get("ready"))
     if mode == "e2e":
-        return await e2e_available()
+        return PROFILE == "cascade" and await e2e_available()
     if mode == "simul":
-        return await simul_available()
+        return PROFILE == "simul" and await simul_available()
+    if mode == "cosyvoice":
+        if PROFILE != "cosyvoice" or not app.state.engine.ready:
+            return False
+        mt = await mt_health(app.state.mt_client)
+        return bool(mt.get("ready") and await cosyvoice_available())
     return False
 
 
@@ -396,8 +456,18 @@ async def lifespan(app: FastAPI):
         else None
     )
     app.state.audiocpp_model = AUDIOCPP_MODEL
+    app.state.cosyvoice_client = (
+        httpx.AsyncClient(
+            base_url=COSYVOICE_URL,
+            timeout=httpx.Timeout(180.0, connect=2.0),
+        )
+        if COSYVOICE_ENABLED
+        else None
+    )
     if not CASCADE_ENABLED:
         app.state.tts_backend = "disabled"
+    elif PROFILE == "cosyvoice":
+        app.state.tts_backend = "cosyvoice"
     else:
         app.state.tts_backend = "audiocpp" if AUDIOCPP_ENABLED else "python"
     app.state.mt_glossary = load_glossary(MT_GLOSSARY_FILE)
@@ -433,6 +503,8 @@ async def lifespan(app: FastAPI):
                 await task
     if app.state.audiocpp_client is not None:
         await app.state.audiocpp_client.aclose()
+    if app.state.cosyvoice_client is not None:
+        await app.state.cosyvoice_client.aclose()
     await app.state.mt_client.aclose()
 
 
@@ -506,26 +578,37 @@ async def logout() -> RedirectResponse:
 async def health() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
+    cosyvoice = await cosyvoice_health(app.state.cosyvoice_client)
     simul = await simul_available()
-    cascade_ready = bool(app.state.engine.ready and mt.get("ready"))
-    ready = bool(cascade_ready or simul)
+    cascade_ready = bool(
+        PROFILE == "cascade" and app.state.engine.ready and mt.get("ready")
+    )
+    cosyvoice_ready = bool(
+        PROFILE == "cosyvoice"
+        and app.state.engine.ready
+        and mt.get("ready")
+        and cosyvoice.get("ready")
+    )
+    ready = bool(cascade_ready or simul or cosyvoice_ready)
     degraded = bool(
         ready
-        and not simul
+        and PROFILE == "cascade"
         and app.state.audiocpp_client is not None
         and not audiocpp.get("ready")
     )
     return {
-        "ok": bool(app.state.engine.ready or simul),
+        "ok": bool(app.state.engine.ready or simul or cosyvoice_ready),
         "live": True,
         "ready": ready,
         "cascade_ready": cascade_ready,
+        "cosyvoice_ready": cosyvoice_ready,
         "simul": simul,
         "degraded": degraded,
         "asr": app.state.engine.info(),
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
+        "cosyvoice": cosyvoice,
     }
 
 
@@ -547,10 +630,19 @@ async def prometheus_metrics() -> Response:
 async def config() -> dict[str, Any]:
     mt = await mt_health(app.state.mt_client)
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
+    cosyvoice = await cosyvoice_health(app.state.cosyvoice_client)
     engine = app.state.engine
-    e2e_avail = await e2e_available()
-    simul_avail = await simul_available()
-    cascade_avail = bool(engine.ready and mt.get("ready"))
+    e2e_avail = bool(PROFILE == "cascade" and await e2e_available())
+    simul_avail = bool(PROFILE == "simul" and await simul_available())
+    cascade_avail = bool(
+        PROFILE == "cascade" and engine.ready and mt.get("ready")
+    )
+    cosyvoice_avail = bool(
+        PROFILE == "cosyvoice"
+        and engine.ready
+        and mt.get("ready")
+        and cosyvoice.get("ready")
+    )
     return {
         "source_languages": SOURCE_LANGUAGES,
         "target_languages": TARGET_LANGUAGES,
@@ -566,6 +658,10 @@ async def config() -> dict[str, Any]:
             },
             "e2e": {"supported": E2E_SUPPORTED, "available": e2e_avail},
             "simul": {"supported": SIMUL_SUPPORTED, "available": simul_avail},
+            "cosyvoice": {
+                "supported": COSYVOICE_SUPPORTED,
+                "available": cosyvoice_avail,
+            },
         },
         "cascade": {
             "enabled": CASCADE_ENABLED,
@@ -575,6 +671,16 @@ async def config() -> dict[str, Any]:
         "mt": mt,
         "tts_backend": app.state.tts_backend,
         "audiocpp": audiocpp,
+        "cosyvoice": {
+            "available": cosyvoice_avail,
+            "supported": COSYVOICE_SUPPORTED,
+            "label": "CosyVoice3",
+            "target_languages": cosyvoice_target_languages(),
+            "dialects": COSYVOICE_DIALECTS,
+            "clone_supported": True,
+            "default_prompt": "bundled zero_shot_prompt.wav",
+            "service": cosyvoice,
+        },
         "e2e": {
             "available": e2e_avail,
             "supported": E2E_SUPPORTED,
@@ -787,7 +893,7 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         mode = str(hello.get("mode") or "cascade").strip().lower()
-        if mode not in {"cascade", "e2e", "simul"}:
+        if mode not in {"cascade", "e2e", "simul", "cosyvoice"}:
             await websocket.send_json(
                 {"type": "error", "message": f"不支持的翻译模式：{mode}"}
             )
@@ -864,6 +970,88 @@ async def stream(websocket: WebSocket) -> None:
             counted = True
             await session.run()
             log.info("session end mode=simul")
+            return
+
+        if mode == "cosyvoice":
+            if PROFILE != "cosyvoice" or not await mode_available("cosyvoice"):
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": "CosyVoice3 方言/克隆服务未就绪；请先切换到该模式。",
+                    }
+                )
+                await websocket.close(code=1002)
+                return
+            source_code = str(hello.get("source_lang") or "auto")
+            raw_target = str(hello.get("target_lang") or "zh")
+            dialect = str(hello.get("dialect") or "").strip().lower()
+            clone_voice = bool(hello.get("clone_voice", False))
+            try:
+                mt_target, dialect_id = parse_cosyvoice_target(raw_target, dialect)
+            except ValueError as exc:
+                await websocket.send_json({"type": "error", "message": str(exc)})
+                await websocket.close(code=1002)
+                return
+            if source_code != "auto" and source_code not in SOURCE_CODES:
+                await websocket.send_json(
+                    {"type": "error", "message": f"不支持的源语言：{source_code}"}
+                )
+                await websocket.close(code=1002)
+                return
+            if mt_target not in TARGET_CODES:
+                await websocket.send_json(
+                    {"type": "error", "message": f"不支持的目标语言：{raw_target}"}
+                )
+                await websocket.close(code=1002)
+                return
+            speaker = LANGUAGES[mt_target].default_voice or "Vivian"
+            tts_enabled = bool(hello.get("tts", True))
+            if tts_enabled and not await cosyvoice_available():
+                await websocket.send_json(
+                    {"type": "error", "message": "CosyVoice3 TTS 服务未就绪"}
+                )
+                await websocket.close(code=1002)
+                return
+            tts_mode = "cosyvoice" if tts_enabled else "python"
+            config = StartConfig(
+                source_code=source_code,
+                target_code=mt_target,
+                speaker=speaker,
+                tts_enabled=tts_enabled,
+                tts_mode=tts_mode,
+                dialect=dialect_id,
+                clone_voice=clone_voice,
+                vad_min_silence_ms=VAD_SETTINGS["min_silence_ms"],
+                vad_max_speech_ms=VAD_SETTINGS["max_speech_ms"],
+                vad_min_speech_ms=VAD_SETTINGS["min_speech_ms"],
+            )
+            session = LiveSession(
+                websocket,
+                engine,
+                app.state.mt_client,
+                config,
+                cosyvoice_client=app.state.cosyvoice_client,
+                mt_glossary=app.state.mt_glossary,
+                mt_context_turns=app.state.mt_context_turns,
+                tts_normalizer=app.state.tts_normalizer,
+            )
+            log.info(
+                "session start mode=cosyvoice source=%s target=%s dialect=%s clone=%s tts=%s",
+                source_code,
+                mt_target,
+                dialect_id or "-",
+                clone_voice,
+                tts_enabled,
+            )
+            metrics.SESSION_STATUS.labels(status="started").inc()
+            metrics.SESSIONS_ACTIVE.inc()
+            metrics.SESSION_TTS_MODE.labels(
+                tts_mode="cosyvoice" if tts_enabled else "disabled",
+                tts_enabled=str(tts_enabled).lower(),
+            ).inc()
+            counted = True
+            await session.run()
+            log.info("session end mode=cosyvoice")
             return
 
         if not engine.ready:

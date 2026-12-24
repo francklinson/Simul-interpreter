@@ -14,7 +14,9 @@ for unit in \
   simul-interpreter-audiocpp.service \
   simul-interpreter-seamless.service \
   simul-interpreter-simul.service \
-  simul-interpreter-simul-gateway.service; do
+  simul-interpreter-simul-gateway.service \
+  simul-interpreter-cosyvoice.service \
+  simul-interpreter-cosyvoice-gateway.service; do
   if [[ -f "$PROJECT/systemd/$unit" ]]; then
     ln -sfn "$PROJECT/systemd/$unit" "$UNIT_DIR/$unit"
   fi
@@ -23,7 +25,9 @@ systemctl --user daemon-reload
 
 systemctl --user stop \
   simul-interpreter-simul-gateway.service \
-  simul-interpreter-simul.service || true
+  simul-interpreter-simul.service \
+  simul-interpreter-cosyvoice-gateway.service \
+  simul-interpreter-cosyvoice.service || true
 
 if systemctl --user list-unit-files simul-interpreter-audiocpp.service >/dev/null 2>&1; then
   systemctl --user start simul-interpreter-audiocpp.service || true
@@ -37,7 +41,9 @@ systemctl --user start simul-interpreter.service
 if [[ "${1:-}" == "--enable" ]]; then
   systemctl --user disable \
     simul-interpreter-simul.service \
-    simul-interpreter-simul-gateway.service || true
+    simul-interpreter-simul-gateway.service \
+    simul-interpreter-cosyvoice.service \
+    simul-interpreter-cosyvoice-gateway.service || true
   systemctl --user enable \
     simul-interpreter.service \
     simul-interpreter-mt.service \
