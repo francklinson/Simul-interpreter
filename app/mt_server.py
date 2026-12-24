@@ -21,6 +21,7 @@ import httpx
 import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+
 from .languages import LANGUAGES, is_chinese_related
 
 logging.basicConfig(

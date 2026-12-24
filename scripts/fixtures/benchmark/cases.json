@@ -1,0 +1,7 @@
+[
+  {"name": "zh_human_to_en", "audio": "scripts/fixtures/benchmark/zh_human_to_en.wav", "source": "auto", "target": "en", "speaker": "Ryan"},
+  {"name": "zh_tts_to_en", "audio": "scripts/fixtures/benchmark/zh_tts_to_en.wav", "source": "auto", "target": "en", "speaker": "Ryan"},
+  {"name": "en_tts_to_zh", "audio": "scripts/fixtures/benchmark/en_tts_to_zh.wav", "source": "auto", "target": "zh", "speaker": "Vivian"},
+  {"name": "fr_tts_to_zh", "audio": "scripts/fixtures/benchmark/fr_tts_to_zh.wav", "source": "auto", "target": "zh", "speaker": "Vivian"},
+  {"name": "ja_tts_to_en", "audio": "scripts/fixtures/benchmark/ja_tts_to_en.wav", "source": "auto", "target": "en", "speaker": "Ryan"}
+]

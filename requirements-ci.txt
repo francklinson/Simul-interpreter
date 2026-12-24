@@ -1,0 +1,11 @@
+# Minimal dependencies for unit tests + CI (CPU-only torch is installed
+# separately in the workflow to avoid pulling the CUDA wheel).
+aiohttp==3.13.5
+fastapi==0.136.1
+httpx==0.28.1
+numpy==2.2.6
+pydantic==2.13.3
+prometheus-client==0.27.0
+python-socketio==5.9.0
+silero-vad==6.3
+websockets==16.0

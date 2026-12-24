@@ -16,9 +16,8 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, AsyncIterator, Iterator
+from typing import Any, Iterator
 
-import numpy as np
 import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response, StreamingResponse

@@ -10,7 +10,6 @@ start while the speaker is still talking.
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import logging
 import shutil
@@ -19,7 +18,6 @@ from contextlib import suppress
 from typing import Any, AsyncIterator
 
 import httpx
-import numpy as np
 from fastapi import WebSocket
 from starlette.websockets import WebSocketDisconnect
 

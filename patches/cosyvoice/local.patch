@@ -1,0 +1,26 @@
+diff --git a/cosyvoice/cli/frontend.py b/cosyvoice/cli/frontend.py
+index 6d397cc..050edcc 100644
+--- a/cosyvoice/cli/frontend.py
++++ b/cosyvoice/cli/frontend.py
+@@ -64,6 +64,8 @@ class CosyVoiceFrontEnd:
+             logging.info('use ttsfrd frontend')
+         except:
+             try:
++                if os.environ.get('COSYVOICE_DISABLE_WETEXT', '0') in {'1', 'true', 'yes', 'on'}:
++                    raise ImportError('wetext disabled by COSYVOICE_DISABLE_WETEXT')
+                 from wetext import Normalizer as ZhNormalizer
+                 from wetext import Normalizer as EnNormalizer
+                 self.zh_tn_model = ZhNormalizer(remove_erhua=False)
+diff --git a/cosyvoice/llm/llm.py b/cosyvoice/llm/llm.py
+index e8e81d9..2162089 100644
+--- a/cosyvoice/llm/llm.py
++++ b/cosyvoice/llm/llm.py
+@@ -226,7 +226,7 @@ class TransformerLM(torch.nn.Module):
+ class Qwen2Encoder(torch.nn.Module):
+     def __init__(self, pretrain_path):
+         super().__init__()
+-        self.model = Qwen2ForCausalLM.from_pretrained(pretrain_path)
++        self.model = Qwen2ForCausalLM.from_pretrained(pretrain_path, torch_dtype=torch.float32)
+ 
+     def forward(self, xs: torch.Tensor, xs_lens: torch.Tensor):
+         T = xs.size(1)

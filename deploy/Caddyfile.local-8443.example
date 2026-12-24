@@ -1,0 +1,14 @@
+# Local Caddy internal-TLS smoke test (mirrors remote TLS/proxy behavior).
+# Caddy's internal CA must be trusted by the client or passed via --cacert.
+# Run: caddy run --config deploy/Caddyfile.local-8443.example
+# Then open https://localhost:8443/ (not a public deployment).
+{
+	admin off
+	auto_https disable_redirects
+}
+
+https://localhost:8443 {
+	tls internal
+	reverse_proxy 127.0.0.1:8765
+	encode zstd gzip
+}

@@ -24,7 +24,7 @@ SAMPLE_RATE = 16000
 
 
 def _wav_bytes(wav: np.ndarray, sample_rate: int) -> bytes:
-    data = np.asarray(wav, dtype=np.float32).reshape(-1)
+    data: np.ndarray = np.asarray(wav, dtype=np.float32).reshape(-1)
     data = np.nan_to_num(data, nan=0.0, posinf=1.0, neginf=-1.0)
     data = np.clip(data, -1.0, 1.0)
     pcm = (data * 32767.0).astype(np.int16)

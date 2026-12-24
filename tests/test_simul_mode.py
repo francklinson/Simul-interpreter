@@ -8,7 +8,7 @@ from app.languages import (
     SIMUL_TARGET_CODES,
     SIMUL_TARGET_LANGUAGES,
 )
-from app.simul_session import SimulSession, SimulUtterance, _END
+from app.simul_session import _END, SimulSession, SimulUtterance
 from app.vad import VadEvent
 
 

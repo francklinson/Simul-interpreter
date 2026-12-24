@@ -9,7 +9,6 @@ import json
 import math
 import random
 import re
-import statistics
 import sys
 import time
 from pathlib import Path
@@ -26,8 +25,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.languages import LANGUAGES  # noqa: E402
 from eval_asr import normalize_text, score_language  # noqa: E402
+
+from app.languages import LANGUAGES  # noqa: E402
 
 DATA = ROOT / "data" / "eval" / "flores200"
 LANG_NAMES = {

@@ -148,7 +148,7 @@ class TTSTextNormalizer:
                 else:
                     normalized = re.sub(
                         rf"(?<![\w]){re.escape(source)}(?![\w])",
-                        lambda _match, replacement=target: replacement,
+                        lambda _match: target,
                         normalized,
                     )
         return normalized

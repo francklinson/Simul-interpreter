@@ -1,6 +1,8 @@
-> 2026-12-24 更新：默认已改为 VAD `fast`（400ms）与 MT 上下文 2。本文 0.87s /
-> 0.55s 等数字是 2026-12-21 在 `balanced` + 上下文 0 下的基线，保留作历史对照；
-> 当前首音预计再快约 0.15s（详见 [级联升级结果](cascade-upgrade-results-2026-12-24.md)）。
+> 2026-12-25 更新：默认（VAD `fast` 400ms + MT context=2）已复测，见
+> [默认值复测](#2026-12-25-默认值复测vad-fast--mt-context2)。本文 0.87s / 0.55s 等
+> 数字是 2026-12-21 在 `balanced` + 上下文 0 下的历史基线；同一真人用例首音
+> 923.8 → **742.6 ms**（-181.2ms，-19.6%），5 用例复测 P50 **729.0 ms**、P90
+> **742.2 ms**。历史表保留作对照。
 
 # 实时性能实测
 
@@ -144,6 +146,46 @@ P90 923.8 ms）；最终 0.6B 的 TTS 首音块和显存均更低，ASR/MT 未�
 
 `zh_human_to_en` 来自 `samples/zh_test.mp3`，其余输入由本地 Qwen3-TTS 生成。
 
+## 2026-12-25 默认值复测（VAD fast + MT context=2）
+
+环境：`cascade` profile（Qwen3-ASR-1.7B、Hy-MT2-7B Q4/Ollama、audio.cpp Qwen3-TTS
+0.6B），默认 VAD `fast`（400ms）与 MT context=2；无其他推理请求，每个用例 1 次预热 +
+3 轮实时发送。用例重建说明见
+[scripts/fixtures/benchmark/README.md](../scripts/fixtures/benchmark/README.md)；
+**原始 2026-12-21 非真人音频未保留**，因此只有 `zh_human_to_en` 是同源 A/B。
+
+| 指标（15 轮） | 旧默认（balanced/ctx0，历史用例） | 新默认（fast/ctx2，重建用例） |
+|---|---:|---:|
+| 端到端首音 P50 | 865.2 ms | **729.0 ms** |
+| 端到端首音 P90 | 922.8 ms | **742.2 ms** |
+| 端到端首音范围 | 826.9–924.9 ms | 686.1–744.3 ms |
+| 首个原文 P50 | 696.9 ms | **533.4 ms** |
+| 首个译文 P50 | 853.5 ms | **713.1 ms** |
+
+同源真人用例 `zh_human_to_en`（同一 `samples/zh_test.mp3`，3 次中位数）：
+
+| 指标 | 历史 2026-12-21 | 当前默认 |
+|---|---:|---:|
+| 首音 | 923.8 ms | **742.6 ms**（-181.2ms / -19.6%） |
+| 首个原文 | 696.9 ms | **516.3 ms**（-180.6ms） |
+| 首音前 VAD 等待 | 550ms | 400ms |
+
+分用例首音中位数（重建用例）：`zh_human_to_en` 742.6、`zh_tts_to_en` 703.2、
+`en_tts_to_zh` 691.8、`fr_tts_to_zh` 733.3、`ja_tts_to_en` 737.7 ms；均值 721.7ms。
+原始结果：[audiocpp-fast-ctx2-2026-12-25.json](benchmarks/audiocpp-fast-ctx2-2026-12-25.json)
+与 [日志](benchmarks/audiocpp-fast-ctx2-2026-12-25.log)。
+
+说明：
+
+- VAD fast 把首个原文/首音整体提前约 165–180ms，与升级结果的 0.15–0.16s 一致。
+- 本基准每个用例只有 1 个语音段，**MT context=2 对首段无影响**（无历史）；上下文
+  只影响后续段，其质量/延迟见 [evaluation.md](evaluation.md) 与
+  [升级结果](cascade-upgrade-results-2026-12-24.md)（带术语表约 +2.17 chrF、
+  +160ms p50）。当前 5 个用例不能验证上下文收益。
+- 本次 TTS 完整合成时长比历史高（约 1.0–1.14s vs 0.56–0.86s），首音仍更低；总耗时
+  主要受 TTS 完整合成影响，不应与首音混用。重建非真人用例只作趋势参考。
+- `/tmp` 原始用例若需严格历史对比，应恢复 2026-12-21 `/tmp/bench` 音频后重跑。
+
 ## 分用例结果（0.6B 基线）
 
 下表均为端到端首音时间的中位数。
@@ -208,7 +250,9 @@ audio.cpp 服务报告的 `ttft_ms` 在预热后通常为 17–27 ms；刚重启
 - [audiocpp-stream.json](benchmarks/audiocpp-stream.json)
 - [audiocpp-stream-1.7b.json](benchmarks/audiocpp-stream-1.7b.json)（1.7B 质量档）
 - [audiocpp-stream-1.7b-mt7b.json](benchmarks/audiocpp-stream-1.7b-mt7b.json)
-  （最终生产配置，含 MT 7B）
+  （2026-12-21 生产配置，含 MT 7B；旧默认 balanced/ctx0）
+- [audiocpp-fast-ctx2-2026-12-25.json](benchmarks/audiocpp-fast-ctx2-2026-12-25.json)
+  （2026-12-25 默认 fast/ctx2 复测，重建用例）
 
 复测工具是 [scripts/benchmark_pipeline.py](../scripts/benchmark_pipeline.py)：
 

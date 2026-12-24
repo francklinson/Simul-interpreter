@@ -50,7 +50,7 @@ class StreamingVad:
         self.pre_roll_frames = max(1, round(pre_roll_ms / FRAME_MS))
 
         self._model = load_silero_vad(onnx=True, sampling_rate=SAMPLE_RATE)
-        self._pending = np.empty(0, dtype=np.float32)
+        self._pending: np.ndarray = np.empty(0, dtype=np.float32)
         self._ring: deque[np.ndarray] = deque(maxlen=self.pre_roll_frames)
         self._candidate: deque[np.ndarray] = deque(maxlen=max(2, start_frames))
         self._active = False
@@ -145,7 +145,7 @@ class StreamingVad:
         """Consume float32 audio at 16 kHz and return VAD events."""
         if audio.size == 0:
             return []
-        data = np.concatenate(
+        data: np.ndarray = np.concatenate(
             (self._pending, np.asarray(audio, dtype=np.float32).reshape(-1))
         )
         usable = (data.shape[0] // FRAME_SAMPLES) * FRAME_SAMPLES

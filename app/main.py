@@ -23,14 +23,13 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
-from . import metrics
-from . import auth
-from .e2e_session import E2ESession
+from . import auth, metrics
 from .cosyvoice_catalog import (
     COSYVOICE_DIALECTS,
     cosyvoice_target_languages,
     parse_cosyvoice_target,
 )
+from .e2e_session import E2ESession
 from .engine import AppEngine
 from .gate import SessionGate
 from .languages import (
@@ -1065,6 +1064,7 @@ async def stream(websocket: WebSocket) -> None:
             await websocket.close(code=1002)
             return
 
+        session: Any
         if mode == "e2e":
             if not await e2e_available():
                 await websocket.send_json(
@@ -1247,7 +1247,11 @@ async def stream(websocket: WebSocket) -> None:
                 )
                 await websocket.close(code=1002)
                 return
-            speaker = hello.get("speaker") or LANGUAGES[target_code].default_voice
+            speaker = str(
+                hello.get("speaker")
+                or LANGUAGES[target_code].default_voice
+                or "Ryan"
+            )
             if speaker not in VOICE_IDS:
                 await websocket.send_json(
                     {"type": "error", "message": f"未知音色：{speaker}"}
@@ -1316,7 +1320,11 @@ async def stream(websocket: WebSocket) -> None:
             )
             await websocket.close(code=1002)
             return
-        speaker = hello.get("speaker") or LANGUAGES[target_code].default_voice
+        speaker = str(
+            hello.get("speaker")
+            or LANGUAGES[target_code].default_voice
+            or "Vivian"
+        )
         if speaker not in VOICE_IDS:
             await websocket.send_json(
                 {"type": "error", "message": f"未知音色：{speaker}"}

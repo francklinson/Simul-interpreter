@@ -1,0 +1,547 @@
+{
+  "zh_human_to_en": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 742.6,
+      "p90": 744.3,
+      "min": 736.3,
+      "max": 744.3
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 516.3,
+      "p90": 516.9,
+      "min": 515.2,
+      "max": 516.9
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 725.9,
+      "p90": 732.5,
+      "min": 724.8,
+      "max": 732.5
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 162.7,
+      "p90": 162.8,
+      "min": 161.5,
+      "max": 162.8
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 210.5,
+      "p90": 215.6,
+      "min": 208.7,
+      "max": 215.6
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 1070.3,
+      "p90": 1149.7,
+      "min": 1017.5,
+      "max": 1149.7
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1442.1,
+      "p90": 1522.1,
+      "min": 1396.3,
+      "max": 1522.1
+    },
+    "rounds": [
+      {
+        "speech_seconds": 3.328,
+        "first_audio_e2e_ms": 744.3,
+        "first_source_e2e_ms": 516.9,
+        "first_translation_e2e_ms": 732.5,
+        "round_wall_ms": 5090.5,
+        "tts_mode": "stream",
+        "asr_ms": 162.8,
+        "speech_ms": 3456.0,
+        "source_text": "今天天气不错，我们一起去公园散步吧。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 215.6,
+        "translation_total_ms": 378.6,
+        "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+        "tts_ms": 1017.5,
+        "total_ms": 1396.3
+      },
+      {
+        "speech_seconds": 3.328,
+        "first_audio_e2e_ms": 742.6,
+        "first_source_e2e_ms": 516.3,
+        "first_translation_e2e_ms": 724.8,
+        "round_wall_ms": 5135.6,
+        "tts_mode": "stream",
+        "asr_ms": 162.7,
+        "speech_ms": 3456.0,
+        "source_text": "今天天气不错，我们一起去公园散步吧。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 208.7,
+        "translation_total_ms": 371.6,
+        "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+        "tts_ms": 1070.3,
+        "total_ms": 1442.1
+      },
+      {
+        "speech_seconds": 3.328,
+        "first_audio_e2e_ms": 736.3,
+        "first_source_e2e_ms": 515.2,
+        "first_translation_e2e_ms": 725.9,
+        "round_wall_ms": 5216.4,
+        "tts_mode": "stream",
+        "asr_ms": 161.5,
+        "speech_ms": 3456.0,
+        "source_text": "今天天气不错，我们一起去公园散步吧。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 210.5,
+        "translation_total_ms": 372.2,
+        "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+        "tts_ms": 1149.7,
+        "total_ms": 1522.1
+      }
+    ],
+    "sample": {
+      "source_text": "今天天气不错，我们一起去公园散步吧。",
+      "translated_text": "The weather is nice today; let’s go for a walk in the park together.",
+      "source_language": "中文（普通话 / 方言）"
+    }
+  },
+  "zh_tts_to_en": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 703.2,
+      "p90": 712.0,
+      "min": 691.0,
+      "max": 712.0
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 529.8,
+      "p90": 538.3,
+      "min": 527.0,
+      "max": 538.3
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 687.4,
+      "p90": 701.8,
+      "min": 680.7,
+      "max": 701.8
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 176.5,
+      "p90": 185.0,
+      "min": 173.7,
+      "max": 185.0
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 157.6,
+      "p90": 163.5,
+      "min": 153.7,
+      "max": 163.5
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 1009.0,
+      "p90": 1018.5,
+      "min": 1008.7,
+      "max": 1018.5
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1343.3,
+      "p90": 1367.6,
+      "min": 1336.7,
+      "max": 1367.6
+    },
+    "rounds": [
+      {
+        "speech_seconds": 3.936,
+        "first_audio_e2e_ms": 703.2,
+        "first_source_e2e_ms": 529.8,
+        "first_translation_e2e_ms": 687.4,
+        "round_wall_ms": 5644.3,
+        "tts_mode": "stream",
+        "asr_ms": 176.5,
+        "speech_ms": 4064.0,
+        "source_text": "委员会在长时间讨论后，批准了新预算。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 157.6,
+        "translation_total_ms": 334.4,
+        "translated_text": "After lengthy discussions, the committee approved the new budget.",
+        "tts_ms": 1008.7,
+        "total_ms": 1343.3
+      },
+      {
+        "speech_seconds": 3.936,
+        "first_audio_e2e_ms": 691.0,
+        "first_source_e2e_ms": 527.0,
+        "first_translation_e2e_ms": 680.7,
+        "round_wall_ms": 5637.0,
+        "tts_mode": "stream",
+        "asr_ms": 173.7,
+        "speech_ms": 4064.0,
+        "source_text": "委员会在长时间讨论后，批准了新预算。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 153.7,
+        "translation_total_ms": 327.6,
+        "translated_text": "After lengthy discussions, the committee approved the new budget.",
+        "tts_ms": 1009.0,
+        "total_ms": 1336.7
+      },
+      {
+        "speech_seconds": 3.936,
+        "first_audio_e2e_ms": 712.0,
+        "first_source_e2e_ms": 538.3,
+        "first_translation_e2e_ms": 701.8,
+        "round_wall_ms": 5668.4,
+        "tts_mode": "stream",
+        "asr_ms": 185.0,
+        "speech_ms": 4064.0,
+        "source_text": "委员会在长时间讨论后，批准了新预算。",
+        "source_language": "中文（普通话 / 方言）",
+        "mt_ms": 163.5,
+        "translation_total_ms": 348.9,
+        "translated_text": "After lengthy discussions, the committee approved the new budget.",
+        "tts_ms": 1018.5,
+        "total_ms": 1367.6
+      }
+    ],
+    "sample": {
+      "source_text": "委员会在长时间讨论后，批准了新预算。",
+      "translated_text": "After lengthy discussions, the committee approved the new budget.",
+      "source_language": "中文（普通话 / 方言）"
+    }
+  },
+  "en_tts_to_zh": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 691.8,
+      "p90": 694.0,
+      "min": 686.1,
+      "max": 694.0
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 531.7,
+      "p90": 533.4,
+      "min": 523.1,
+      "max": 533.4
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 676.2,
+      "p90": 681.5,
+      "min": 673.3,
+      "max": 681.5
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 177.4,
+      "p90": 179.2,
+      "min": 168.9,
+      "max": 179.2
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 148.1,
+      "p90": 150.2,
+      "min": 144.7,
+      "max": 150.2
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 1144.0,
+      "p90": 1156.9,
+      "min": 1073.4,
+      "max": 1156.9
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1463.6,
+      "p90": 1479.5,
+      "min": 1401.2,
+      "max": 1479.5
+    },
+    "rounds": [
+      {
+        "speech_seconds": 3.2,
+        "first_audio_e2e_ms": 694.0,
+        "first_source_e2e_ms": 533.4,
+        "first_translation_e2e_ms": 681.5,
+        "round_wall_ms": 4966.5,
+        "tts_mode": "stream",
+        "asr_ms": 179.2,
+        "speech_ms": 3328.0,
+        "source_text": "The committee approved the new budget after a long discussion.",
+        "source_language": "英语",
+        "mt_ms": 148.1,
+        "translation_total_ms": 327.6,
+        "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+        "tts_ms": 1073.4,
+        "total_ms": 1401.2
+      },
+      {
+        "speech_seconds": 3.2,
+        "first_audio_e2e_ms": 691.8,
+        "first_source_e2e_ms": 531.7,
+        "first_translation_e2e_ms": 676.2,
+        "round_wall_ms": 5044.5,
+        "tts_mode": "stream",
+        "asr_ms": 177.4,
+        "speech_ms": 3328.0,
+        "source_text": "The committee approved the new budget after a long discussion.",
+        "source_language": "英语",
+        "mt_ms": 144.7,
+        "translation_total_ms": 322.4,
+        "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+        "tts_ms": 1156.9,
+        "total_ms": 1479.5
+      },
+      {
+        "speech_seconds": 3.2,
+        "first_audio_e2e_ms": 686.1,
+        "first_source_e2e_ms": 523.1,
+        "first_translation_e2e_ms": 673.3,
+        "round_wall_ms": 5029.5,
+        "tts_mode": "stream",
+        "asr_ms": 168.9,
+        "speech_ms": 3328.0,
+        "source_text": "The committee approved the new budget after a long discussion.",
+        "source_language": "英语",
+        "mt_ms": 150.2,
+        "translation_total_ms": 319.4,
+        "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+        "tts_ms": 1144.0,
+        "total_ms": 1463.6
+      }
+    ],
+    "sample": {
+      "source_text": "The committee approved the new budget after a long discussion.",
+      "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+      "source_language": "英语"
+    }
+  },
+  "fr_tts_to_zh": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 733.3,
+      "p90": 736.3,
+      "min": 729.0,
+      "max": 736.3
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 571.9,
+      "p90": 584.1,
+      "min": 571.5,
+      "max": 584.1
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 717.8,
+      "p90": 724.7,
+      "min": 713.1,
+      "max": 724.7
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 218.3,
+      "p90": 230.7,
+      "min": 218.1,
+      "max": 230.7
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 141.6,
+      "p90": 145.9,
+      "min": 140.5,
+      "max": 145.9
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 1134.2,
+      "p90": 1141.1,
+      "min": 1084.8,
+      "max": 1141.1
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1494.4,
+      "p90": 1505.4,
+      "min": 1456.6,
+      "max": 1505.4
+    },
+    "rounds": [
+      {
+        "speech_seconds": 2.72,
+        "first_audio_e2e_ms": 736.3,
+        "first_source_e2e_ms": 584.1,
+        "first_translation_e2e_ms": 724.7,
+        "round_wall_ms": 4541.7,
+        "tts_mode": "stream",
+        "asr_ms": 230.7,
+        "speech_ms": 2848.0,
+        "source_text": "Le comité a approuvé le nouveau budget après une longue discussion.",
+        "source_language": "法语",
+        "mt_ms": 140.5,
+        "translation_total_ms": 371.5,
+        "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+        "tts_ms": 1084.8,
+        "total_ms": 1456.6
+      },
+      {
+        "speech_seconds": 2.72,
+        "first_audio_e2e_ms": 729.0,
+        "first_source_e2e_ms": 571.5,
+        "first_translation_e2e_ms": 713.1,
+        "round_wall_ms": 4579.5,
+        "tts_mode": "stream",
+        "asr_ms": 218.3,
+        "speech_ms": 2848.0,
+        "source_text": "Le comité a approuvé le nouveau budget après une longue discussion.",
+        "source_language": "法语",
+        "mt_ms": 141.6,
+        "translation_total_ms": 360.1,
+        "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+        "tts_ms": 1134.2,
+        "total_ms": 1494.4
+      },
+      {
+        "speech_seconds": 2.72,
+        "first_audio_e2e_ms": 733.3,
+        "first_source_e2e_ms": 571.9,
+        "first_translation_e2e_ms": 717.8,
+        "round_wall_ms": 4590.6,
+        "tts_mode": "stream",
+        "asr_ms": 218.1,
+        "speech_ms": 2848.0,
+        "source_text": "Le comité a approuvé le nouveau budget après une longue discussion.",
+        "source_language": "法语",
+        "mt_ms": 145.9,
+        "translation_total_ms": 364.2,
+        "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+        "tts_ms": 1141.1,
+        "total_ms": 1505.4
+      }
+    ],
+    "sample": {
+      "source_text": "Le comité a approuvé le nouveau budget après une longue discussion.",
+      "translated_text": "经过长时间的讨论，委员会批准了新的预算。",
+      "source_language": "法语"
+    }
+  },
+  "ja_tts_to_en": {
+    "first_audio_e2e_ms": {
+      "n": 3,
+      "median": 737.7,
+      "p90": 741.5,
+      "min": 692.5,
+      "max": 741.5
+    },
+    "first_source_e2e_ms": {
+      "n": 3,
+      "median": 572.5,
+      "p90": 584.1,
+      "min": 544.9,
+      "max": 584.1
+    },
+    "first_translation_e2e_ms": {
+      "n": 3,
+      "median": 725.8,
+      "p90": 728.2,
+      "min": 681.7,
+      "max": 728.2
+    },
+    "asr_ms": {
+      "n": 3,
+      "median": 218.4,
+      "p90": 230.0,
+      "min": 191.3,
+      "max": 230.0
+    },
+    "mt_ms": {
+      "n": 3,
+      "median": 144.0,
+      "p90": 153.4,
+      "min": 136.6,
+      "max": 153.4
+    },
+    "tts_ms": {
+      "n": 3,
+      "median": 1008.0,
+      "p90": 1017.1,
+      "min": 990.3,
+      "max": 1017.1
+    },
+    "total_ms": {
+      "n": 3,
+      "median": 1380.3,
+      "p90": 1391.6,
+      "min": 1318.7,
+      "max": 1391.6
+    },
+    "rounds": [
+      {
+        "speech_seconds": 2.528,
+        "first_audio_e2e_ms": 692.5,
+        "first_source_e2e_ms": 544.9,
+        "first_translation_e2e_ms": 681.7,
+        "round_wall_ms": 4212.1,
+        "tts_mode": "stream",
+        "asr_ms": 191.3,
+        "speech_ms": 2656.0,
+        "source_text": "委員会発言時間の議論の末。",
+        "source_language": "日语",
+        "mt_ms": 136.6,
+        "translation_total_ms": 328.1,
+        "translated_text": "After discussions during the committee's speaking time.",
+        "tts_ms": 990.3,
+        "total_ms": 1318.7
+      },
+      {
+        "speech_seconds": 2.528,
+        "first_audio_e2e_ms": 737.7,
+        "first_source_e2e_ms": 572.5,
+        "first_translation_e2e_ms": 725.8,
+        "round_wall_ms": 4272.9,
+        "tts_mode": "stream",
+        "asr_ms": 218.4,
+        "speech_ms": 2656.0,
+        "source_text": "委員会発言時間の議論の末。",
+        "source_language": "日语",
+        "mt_ms": 153.4,
+        "translation_total_ms": 372.1,
+        "translated_text": "After discussions during the committee's speaking time.",
+        "tts_ms": 1008.0,
+        "total_ms": 1380.3
+      },
+      {
+        "speech_seconds": 2.528,
+        "first_audio_e2e_ms": 741.5,
+        "first_source_e2e_ms": 584.1,
+        "first_translation_e2e_ms": 728.2,
+        "round_wall_ms": 4285.8,
+        "tts_mode": "stream",
+        "asr_ms": 230.0,
+        "speech_ms": 2656.0,
+        "source_text": "委員会発言時間の議論の末。",
+        "source_language": "日语",
+        "mt_ms": 144.0,
+        "translation_total_ms": 374.3,
+        "translated_text": "After discussions during the committee's speaking time.",
+        "tts_ms": 1017.1,
+        "total_ms": 1391.6
+      }
+    ],
+    "sample": {
+      "source_text": "委員会発言時間の議論の末。",
+      "translated_text": "After discussions during the committee's speaking time.",
+      "source_language": "日语"
+    }
+  }
+}

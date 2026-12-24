@@ -49,8 +49,9 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   级联 + Seamless 实测约 19 GB；Simul 栈实测约 15 GB；CosyVoice 栈实测约 14.5 GB；
   cascade-stream 栈实测约 13 GB。各栈不会同时常驻，切换模式时自动释放
 - 音频输出设备由浏览器选择，不影响系统其他程序
-- 延迟：本机 5 个用例从说完到收到第一块译文音频的中位数约 **0.87 秒**（P90 约
-  0.92 秒），详见 [docs/performance.md](docs/performance.md)
+- 延迟：本机 5 个用例从说完到收到第一块译文音频，当前默认（VAD fast + MT context=2）
+  复测 P50 **729 ms**、P90 **742 ms**；同一真人用例由历史 923.8ms 降至 **742.6ms**。
+  历史 0.87s / 0.92s 基线与用例重建说明见 [docs/performance.md](docs/performance.md)
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待（级联 profile）
 - 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
@@ -89,6 +90,9 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
 - [代码评审修复记录（2026-12-24）](docs/code-review-fixes-2026-12-24.md)
+- [Caddy + token 远程形态验收（2026-12-25）](docs/remote-caddy-acceptance-2026-12-25.md)
+- [模型、许可与路径清单（2026-12-25）](docs/model-manifest.md)
+- [CI、ruff / mypy 与前端冒烟](docs/ci.md)
 - [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、

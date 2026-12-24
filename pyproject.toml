@@ -1,0 +1,25 @@
+[project]
+name = "simul-interpreter"
+version = "0.1.0"
+description = "Local simultaneous speech interpretation (cascade, streaming, Seamless, SimulS2ST, CosyVoice)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["scripts/research", ".venv", "models", "docs"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_configs = true
+warn_redundant_casts = true
+check_untyped_defs = false
+exclude = ["scripts/research", "\\.venv", "models"]

@@ -19,7 +19,7 @@ from fastapi import WebSocket
 from starlette.websockets import WebSocketDisconnect
 
 from . import metrics
-from .engine import AppEngine, SAMPLE_RATE
+from .engine import SAMPLE_RATE, AppEngine
 from .languages import LANGUAGES, is_chinese_related
 from .vad import StreamingVad
 
