@@ -195,7 +195,19 @@ function modeReady() {
   if (state.switching?.active) return false;
   // The server's modes.<mode>.available is the single source of truth; do not
   // re-derive readiness from engine/MT flags (that drifted from /api/config).
-  if (state.config) return modeAvailableInConfig(state.config, state.mode);
+  if (state.config) {
+    const entry = state.config.modes?.[state.mode];
+    if (entry && typeof entry.available === "boolean") {
+      if (
+        !ttsEnabledForMode() &&
+        typeof entry.available_without_tts === "boolean"
+      ) {
+        return entry.available_without_tts;
+      }
+      return entry.available;
+    }
+    return modeAvailableInConfig(state.config, state.mode);
+  }
   return false;
 }
 
@@ -449,7 +461,11 @@ function refreshUi() {
       setStageStatus("SimulS2ST-Omni 服务未启动");
     } else if (state.mode === "e2e" && !state.e2eAvailable) {
       setStageStatus("端到端服务未启动");
-    } else if (state.mode === "cosyvoice" && !state.cosyvoiceAvailable) {
+    } else if (
+      state.mode === "cosyvoice" &&
+      ttsEnabledForMode() &&
+      !state.cosyvoiceAvailable
+    ) {
       setStageStatus("CosyVoice3 方言/克隆服务未启动");
     } else if (state.mode === "cascade-stream" && !state.streamAvailable) {
       setStageStatus("流式级联服务未启动");
@@ -509,7 +525,11 @@ function refreshUi() {
       : "流式级联服务未启动；切换模式会自动启动该服务栈";
     els.mtNote.classList.add("is-error");
   } else if (state.mode === "cosyvoice" && ready) {
-    els.mtNote.textContent = "CosyVoice3 方言/克隆服务已就绪";
+    els.mtNote.textContent = ttsEnabledForMode()
+      ? "CosyVoice3 方言/克隆服务已就绪"
+      : state.cosyvoiceAvailable
+        ? "CosyVoice3 字幕模式已就绪"
+        : "CosyVoice3 字幕模式已就绪（TTS 未启动）";
     els.mtNote.classList.add("is-ready");
   } else if (state.mode === "cosyvoice" && state.config) {
     els.mtNote.textContent = state.cosyvoiceAvailable

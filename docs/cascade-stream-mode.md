@@ -91,6 +91,9 @@ cd ~/Audio/simul-interpreter
 
 ## 限制与注意
 
+- **只看字幕**：WS 支持 `tts:false`；此时只要求流式 ASR + MT 就绪，不要求 audio.cpp
+  TTS；页面该模式的 TTS 固定开启。`/api/config` 的
+  `modes["cascade-stream"].available_without_tts` 表示这一能力。
 - **实验模式**：Confucius4-R2T2 仅中英主训练；其他语言未验证；长音频、噪声、多说话人、
   回声外放未系统测试。
 - **切分碎片化**：按标点/稳定 0.55s 提交，译文可能被切成短句（示例中“使得巨龟/

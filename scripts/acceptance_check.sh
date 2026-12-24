@@ -8,13 +8,8 @@ cd "$PROJECT"
 source "$PROJECT/scripts/lib_env.sh"
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/simul-acceptance.XXXXXX")"
-trap 'rm -rf "$TMP_DIR"' EXIT
-AUTH=()
-if [[ -n "${SIMUL_ACCESS_TOKEN:-}" ]]; then
-  umask 077
-  printf 'header = "Authorization: Bearer %s"\n' "$SIMUL_ACCESS_TOKEN" > "$TMP_DIR/curlrc"
-  AUTH=(-K "$TMP_DIR/curlrc")
-fi
+trap 'rm -rf "$TMP_DIR"; rm -f "${CURL_AUTH_CONFIG:-}"' EXIT
+AUTH=("${CURL_AUTH[@]}")
 READY_FILE="$TMP_DIR/ready.json"
 HEALTH_FILE="$TMP_DIR/health.json"
 

@@ -1,5 +1,6 @@
 import unittest
 
+from app import mt_server
 from app.mt_server import GlossaryTerm, OllamaTranslator, Translator
 
 
@@ -51,6 +52,29 @@ class OllamaBackendTests(unittest.TestCase):
         self.assertFalse(payload["stream"])
         self.assertEqual(payload["keep_alive"], -1)
         self.assertGreater(payload["options"]["temperature"], 0)
+        self.assertEqual(payload["options"]["num_predict"], mt_server.MAX_NEW_TOKENS)
+
+    def test_max_new_tokens_config_applies_to_both_backends(self) -> None:
+        previous = mt_server.MAX_NEW_TOKENS
+        had_attribute = hasattr(mt_server, "MAX_NEW_TOKENS")
+        try:
+            mt_server.MAX_NEW_TOKENS = 64
+            self.assertEqual(mt_server._max_new_for_input(10), 64)
+            self.assertEqual(mt_server._max_new_for_input(500), 64)
+            mt_server.MAX_NEW_TOKENS = 2048
+            self.assertEqual(mt_server._max_new_for_input(10), 128)
+            self.assertEqual(mt_server._max_new_for_input(500), 1064)
+
+            translator = OllamaTranslator()
+            translator.ready = True
+            fake = FakeClient("Hello")
+            translator._client = fake  # type: ignore[assignment]
+            mt_server.MAX_NEW_TOKENS = 77
+            translator.translate("你好", "zh", "en")
+            self.assertEqual(fake.calls[0][1]["options"]["num_predict"], 77)
+        finally:
+            mt_server.MAX_NEW_TOKENS = previous
+            _ = had_attribute
 
     def test_cleans_official_7b_control_tokens(self) -> None:
         translator = OllamaTranslator()

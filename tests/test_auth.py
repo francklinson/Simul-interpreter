@@ -54,6 +54,29 @@ class AuthTests(unittest.TestCase):
         finally:
             auth.ALLOWED_ORIGINS = previous
 
+    def test_client_key_trusts_xff_only_from_trusted_proxy(self) -> None:
+        from types import SimpleNamespace
+
+        from app import auth as auth_module
+
+        class FakeRequest:
+            def __init__(self, host: str, xff: str = "") -> None:
+                self.client = SimpleNamespace(host=host)
+                self.headers = {"x-forwarded-for": xff} if xff else {}
+
+        previous = auth_module.os.environ.get("SIMUL_TRUST_PROXY")
+        try:
+            auth_module.os.environ.pop("SIMUL_TRUST_PROXY", None)
+            self.assertEqual(auth_module.client_key(FakeRequest("127.0.0.1", "203.0.113.7, 10.0.0.1")), "203.0.113.7")
+            self.assertEqual(auth_module.client_key(FakeRequest("203.0.113.7", "198.51.100.9")), "203.0.113.7")
+            auth_module.os.environ["SIMUL_TRUST_PROXY"] = "1"
+            self.assertEqual(auth_module.client_key(FakeRequest("203.0.113.7", "198.51.100.9")), "198.51.100.9")
+        finally:
+            if previous is None:
+                auth_module.os.environ.pop("SIMUL_TRUST_PROXY", None)
+            else:
+                auth_module.os.environ["SIMUL_TRUST_PROXY"] = previous
+
     def test_login_limiter_per_ip_and_global(self) -> None:
         limiter = auth.LoginLimiter(window_seconds=60, max_failures=2, global_max_failures=3)
         self.assertEqual(limiter.allow("a"), (True, 0))
@@ -65,7 +88,6 @@ class AuthTests(unittest.TestCase):
         limiter.fail("b")
         allowed, _ = limiter.allow("b")
         self.assertFalse(allowed)  # global cap reached
-        self.assertTrue(limiter.allow("c")[0]) if False else None
         limiter.clear()
         self.assertEqual(limiter.allow("a"), (True, 0))
 

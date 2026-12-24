@@ -187,6 +187,9 @@ VAD_PROFILES = {
     "balanced": {"min_silence_ms": 550, "max_speech_ms": 5500, "min_speech_ms": 300},
     "accurate": {"min_silence_ms": 700, "max_speech_ms": 8000, "min_speech_ms": 300},
 }
+SWITCH_TIMEOUT_SECONDS = max(
+    0.0, float(os.environ.get("SIMUL_SWITCH_TIMEOUT_SECONDS", "30") or 30)
+)
 VAD_PROFILE = os.environ.get("SIMUL_VAD_PROFILE", "fast").strip().lower()
 if VAD_PROFILE not in VAD_PROFILES:
     VAD_PROFILE = "fast"
@@ -304,11 +307,14 @@ async def simul_available() -> bool:
         return False
 
 
-async def mode_available(mode: str) -> bool:
+async def mode_available(mode: str, *, tts_required: bool = True) -> bool:
     """Return whether the current service profile can start ``mode`` now.
 
     A profile only counts the modes it was started for; the other modes
     require a profile switch even if their service happens to be reachable.
+    For modes whose TTS is optional (CosyVoice / cascade-stream), passing
+    ``tts_required=False`` allows subtitle-only sessions even when the TTS
+    service is down.
     """
     if mode == "cascade":
         if PROFILE != "cascade" or not app.state.engine.ready:
@@ -323,14 +329,23 @@ async def mode_available(mode: str) -> bool:
         if PROFILE != "cosyvoice" or not app.state.engine.ready:
             return False
         mt = await mt_health(app.state.mt_client)
-        return bool(mt.get("ready") and await cosyvoice_available())
+        if not mt.get("ready"):
+            return False
+        if tts_required and not await cosyvoice_available():
+            return False
+        return True
     if mode == "cascade-stream":
         if PROFILE != "cascade-stream":
             return False
         mt = await mt_health(app.state.mt_client)
-        tts = await audiocpp_health(app.state.audiocpp_client)
         asr = await stream_asr_health()
-        return bool(mt.get("ready") and tts.get("ready") and asr.get("ready"))
+        if not (mt.get("ready") and asr.get("ready")):
+            return False
+        if tts_required:
+            tts = await audiocpp_health(app.state.audiocpp_client)
+            if not tts.get("ready"):
+                return False
+        return True
     return False
 
 
@@ -546,7 +561,7 @@ async def lifespan(app: FastAPI):
         log.info("loaded %d glossary terms", len(app.state.mt_glossary))
     if TTS_LEXICON_FILE:
         log.info("loaded TTS lexicon for %s", ", ".join(app.state.tts_normalizer.lexicon) or "none")
-    app.state.session_gate = SessionGate()
+    app.state.session_gate = SessionGate(switch_timeout_seconds=SWITCH_TIMEOUT_SECONDS)
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
         if app.state.audiocpp_client is not None
@@ -737,6 +752,12 @@ async def config() -> dict[str, Any]:
         and audiocpp.get("ready")
         and stream_asr.get("ready")
     )
+    cosyvoice_no_tts = bool(
+        PROFILE == "cosyvoice" and engine.ready and mt.get("ready")
+    )
+    stream_no_tts = bool(
+        PROFILE == "cascade-stream" and mt.get("ready") and stream_asr.get("ready")
+    )
     return {
         "source_languages": SOURCE_LANGUAGES,
         "target_languages": TARGET_LANGUAGES,
@@ -749,16 +770,27 @@ async def config() -> dict[str, Any]:
             "cascade": {
                 "supported": CASCADE_SUPPORTED,
                 "available": cascade_avail,
+                "available_without_tts": cascade_avail,
             },
-            "e2e": {"supported": E2E_SUPPORTED, "available": e2e_avail},
-            "simul": {"supported": SIMUL_SUPPORTED, "available": simul_avail},
+            "e2e": {
+                "supported": E2E_SUPPORTED,
+                "available": e2e_avail,
+                "available_without_tts": e2e_avail,
+            },
+            "simul": {
+                "supported": SIMUL_SUPPORTED,
+                "available": simul_avail,
+                "available_without_tts": simul_avail,
+            },
             "cosyvoice": {
                 "supported": COSYVOICE_SUPPORTED,
                 "available": cosyvoice_avail,
+                "available_without_tts": cosyvoice_no_tts,
             },
             "cascade-stream": {
                 "supported": STREAM_SUPPORTED,
                 "available": stream_avail,
+                "available_without_tts": stream_no_tts,
             },
         },
         "cascade": {
@@ -771,6 +803,7 @@ async def config() -> dict[str, Any]:
         "audiocpp": audiocpp,
         "cascade_stream": {
             "available": stream_avail,
+            "available_without_tts": stream_no_tts,
             "supported": STREAM_SUPPORTED,
             "label": "Confucius4-R2T2 streaming cascade",
             "target_languages": TARGET_LANGUAGES,
@@ -779,6 +812,7 @@ async def config() -> dict[str, Any]:
         },
         "cosyvoice": {
             "available": cosyvoice_avail,
+            "available_without_tts": cosyvoice_no_tts,
             "supported": COSYVOICE_SUPPORTED,
             "label": "CosyVoice3",
             "target_languages": cosyvoice_target_languages(),
@@ -1020,7 +1054,8 @@ async def stream(websocket: WebSocket) -> None:
             )
             await websocket.close(code=1002)
             return
-        if not await mode_available(mode):
+        requested_tts = bool(hello.get("tts", True))
+        if not await mode_available(mode, tts_required=requested_tts):
             await websocket.send_json(
                 {
                     "type": "error",
@@ -1103,7 +1138,9 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         if mode == "cosyvoice":
-            if PROFILE != "cosyvoice" or not await mode_available("cosyvoice"):
+            if PROFILE != "cosyvoice" or not await mode_available(
+                "cosyvoice", tts_required=requested_tts
+            ):
                 await websocket.send_json(
                     {
                         "type": "error",
@@ -1185,7 +1222,9 @@ async def stream(websocket: WebSocket) -> None:
             return
 
         if mode == "cascade-stream":
-            if PROFILE != "cascade-stream" or not await mode_available("cascade-stream"):
+            if PROFILE != "cascade-stream" or not await mode_available(
+                "cascade-stream", tts_required=requested_tts
+            ):
                 await websocket.send_json(
                     {
                         "type": "error",

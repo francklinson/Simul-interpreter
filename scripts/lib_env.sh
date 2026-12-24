@@ -8,6 +8,13 @@ if [[ -f "$ENV_FILE" ]]; then
   set +a
 fi
 CURL_AUTH=()
+CURL_AUTH_CONFIG=""
 if [[ -n "${SIMUL_ACCESS_TOKEN:-}" ]]; then
-  CURL_AUTH=(-H "Authorization: Bearer ${SIMUL_ACCESS_TOKEN}")
+  # Pass the token via a temporary curl config (mode 600) instead of argv.
+  umask 077
+  CURL_AUTH_CONFIG="$(mktemp "${TMPDIR:-/tmp}/simul-curl-auth.XXXXXX")"
+  chmod 600 "$CURL_AUTH_CONFIG"
+  printf 'header = "Authorization: Bearer %s"\n' "$SIMUL_ACCESS_TOKEN" > "$CURL_AUTH_CONFIG"
+  CURL_AUTH=(-K "$CURL_AUTH_CONFIG")
+  trap 'rm -f "${CURL_AUTH_CONFIG:-}"' EXIT
 fi

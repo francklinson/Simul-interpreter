@@ -187,10 +187,25 @@ LOGIN_LIMITER = LoginLimiter()
 
 
 def client_key(request: Request) -> str:
-    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    return getattr(request.client, "host", None) or "unknown"
+    """Client IP for login rate limiting.
+
+    ``X-Forwarded-For`` is only trusted when the direct peer is loopback (the
+    documented Caddy reverse-proxy setup) or when ``SIMUL_TRUST_PROXY=1`` is
+    explicitly set.  A direct non-loopback connection cannot spoof the per-IP
+    limit by sending XFF itself.
+    """
+    direct = getattr(request.client, "host", None) or "unknown"
+    trust_env = os.environ.get("SIMUL_TRUST_PROXY", "").strip().lower()
+    trust = (
+        trust_env in {"1", "true", "yes", "on"}
+        if trust_env
+        else direct in {"127.0.0.1", "::1", "localhost"}
+    )
+    if trust:
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+    return direct
 
 
 def _secure(request: Request) -> bool:

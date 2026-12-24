@@ -253,11 +253,17 @@ systemctl --user restart simul-interpreter.service  # 或当前 profile 的网�
   `SIMUL_LOGIN_WINDOW_SECONDS`、`SIMUL_LOGIN_MAX_FAILURES`、
   `SIMUL_LOGIN_GLOBAL_MAX_FAILURES`），超限返回 429 + `Retry-After`；失败日志只记录
   IP，不记录 token。
+- `X-Forwarded-For` 只在直连来源是回环地址（本文推荐的 Caddy 本机反代）或显式设置
+  `SIMUL_TRUST_PROXY=1` 时才用于每 IP 限流；否则使用 TCP 对端地址，避免直连客户端
+  伪造 XFF 绕过每 IP 上限（全局上限仍生效）。如果反代不在本机，请设
+  `SIMUL_TRUST_PROXY=1` 并确保只有反代能访问 `SIMUL_HOST`。
 - `/ws/stream` 在 accept 前校验认证与浏览器 `Origin`：默认要求与请求 `Host` 同源；
   反向代理改写 Host 或使用额外域名时，可通过 `SIMUL_ALLOWED_ORIGINS`
   （逗号分隔，如 `https://interpreter.example.com`）显式放行。无 `Origin` 的原生/
   CLI 客户端允许连接。
-- 单会话门闸与模式切换使用原子状态；会话进行中或模式切换中拒绝新会话。
+- 单会话门闸与模式切换使用原子状态；会话进行中或模式切换中拒绝新会话。模式切换
+  成功后旧网关保持 switching；若切换脚本在停掉旧网关前失败，该状态默认 30 秒后
+  自动过期（`SIMUL_SWITCH_TIMEOUT_SECONDS` 可调），避免旧网关永久拒绝新会话。
 - `/api/ready` 保持匿名给编排器；`/api/health`、`/metrics`、`/ws/stream` 等受保护
   接口需要登录或 Bearer 令牌；未认证访问 `/api/health` 返回 401。
 
@@ -370,7 +376,9 @@ WebSocket 基准。
 | `SIMUL_HOST` | 地址 | 默认 `127.0.0.1`；绑定非回环地址必须同时设置 token |
 | `SIMUL_MT_MAX_CHARS` | 整数 | MT 单次请求文本上限，默认 8000 |
 | `SIMUL_MT_TIMEOUT_SECONDS` | 秒 | MT 每请求截止时间（Ollama 超时 / transformers 逐 token 检查），默认 60 |
-| `SIMUL_MT_MAX_NEW_TOKENS` | 整数 | MT 生成上限，默认 1024 |
+| `SIMUL_MT_MAX_NEW_TOKENS` | 整数 | MT 生成上限（transformers `max_new_tokens` 与 Ollama `num_predict` 共用），默认 1024 |
+| `SIMUL_TRUST_PROXY` | `1`/`0` | 是否信任 `X-Forwarded-For`；默认仅在直连回环地址时信任（Caddy 本机反代） |
+| `SIMUL_SWITCH_TIMEOUT_SECONDS` | 秒 | 模式切换后旧网关 switching 状态自动过期时间，默认 30 |
 | `SIMUL_SIMUL_URL` | WebSocket URL | SimulS2ST-Omni 服务地址，默认 `ws://127.0.0.1:8766` |
 | `SIMUL_SKIP_CASCADE` | `1`/`0` | Simul profile 置 `1`：不加载级联 ASR/TTS，释放约 6.4GB 显存；模式选项保留，选择级联/Seamless 时自动切回级联 profile |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |

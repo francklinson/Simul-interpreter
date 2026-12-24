@@ -38,7 +38,12 @@ MAX_INPUT_CHARS = int(os.environ.get("SIMUL_MT_MAX_CHARS", "8000") or 8000)
 REQUEST_TIMEOUT_SECONDS = float(
     os.environ.get("SIMUL_MT_TIMEOUT_SECONDS", "60") or 60
 )
-MAX_NEW_TOKENS = int(os.environ.get("SIMUL_MT_MAX_NEW_TOKENS", "1024") or 1024)
+MAX_NEW_TOKENS = max(1, int(os.environ.get("SIMUL_MT_MAX_NEW_TOKENS", "1024") or 1024))
+
+
+def _max_new_for_input(input_len: int) -> int:
+    """Cap generation by the configured limit and a simple input-length budget."""
+    return max(1, min(MAX_NEW_TOKENS, max(128, input_len * 2 + 64)))
 
 
 class GlossaryTerm(BaseModel):
@@ -229,7 +234,7 @@ class Translator:
         )
         inputs = self._tokenizer(rendered, return_tensors="pt").to(self._model.device)
         input_len = int(inputs["input_ids"].shape[-1])
-        max_new = min(1024, max(128, input_len * 2 + 64))
+        max_new = _max_new_for_input(input_len)
         kwargs: dict[str, Any] = {
             "max_new_tokens": max_new,
             "pad_token_id": self._tokenizer.eos_token_id,
@@ -358,7 +363,7 @@ class OllamaTranslator:
             context=context,
             glossary=glossary,
         )
-        options: dict[str, Any] = {"num_predict": 1024}
+        options: dict[str, Any] = {"num_predict": MAX_NEW_TOKENS}
         if Translator.online_model:
             options.update(
                 temperature=0.7,

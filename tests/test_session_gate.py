@@ -29,6 +29,18 @@ class SessionGateTests(unittest.TestCase):
         gate.release()
         self.assertTrue(gate.begin_switch())
 
+    def test_stuck_switching_state_expires(self) -> None:
+        now = [100.0]
+        gate = SessionGate(switch_timeout_seconds=30.0, clock=lambda: now[0])
+        self.assertTrue(gate.begin_switch())
+        self.assertTrue(gate.switching)
+        now[0] = 129.0
+        self.assertTrue(gate.switching)
+        self.assertFalse(gate.try_acquire())
+        now[0] = 130.0
+        self.assertFalse(gate.switching)
+        self.assertTrue(gate.try_acquire())
+
 
 if __name__ == "__main__":
     unittest.main()
