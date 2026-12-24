@@ -122,7 +122,7 @@ AUDIOCPP_ENABLED = TTS_BACKEND in {"audiocpp", "audio.cpp", "audio_cpp"}
 MT_GLOSSARY_FILE = os.environ.get("SIMUL_MT_GLOSSARY_FILE", "").strip()
 TTS_LEXICON_FILE = os.environ.get("SIMUL_TTS_LEXICON_FILE", "").strip()
 try:
-    MT_CONTEXT_TURNS = int(os.environ.get("SIMUL_MT_CONTEXT_TURNS", "0") or 0)
+    MT_CONTEXT_TURNS = int(os.environ.get("SIMUL_MT_CONTEXT_TURNS", "2") or 0)
 except ValueError:
     MT_CONTEXT_TURNS = 0
 
@@ -155,9 +155,9 @@ VAD_PROFILES = {
     "balanced": {"min_silence_ms": 550, "max_speech_ms": 5500, "min_speech_ms": 300},
     "accurate": {"min_silence_ms": 700, "max_speech_ms": 8000, "min_speech_ms": 300},
 }
-VAD_PROFILE = os.environ.get("SIMUL_VAD_PROFILE", "balanced").strip().lower()
+VAD_PROFILE = os.environ.get("SIMUL_VAD_PROFILE", "fast").strip().lower()
 if VAD_PROFILE not in VAD_PROFILES:
-    VAD_PROFILE = "balanced"
+    VAD_PROFILE = "fast"
 VAD_SETTINGS = VAD_PROFILES[VAD_PROFILE]
 
 

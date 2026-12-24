@@ -117,14 +117,17 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 默认是「合成语音」开启；关闭后只显示原文和译文，不生成语音。
 - 页面每次开始新会话时会清空上一条会话的字幕；浏览器本地只保存设备和语言选择。
 - 同一时间只允许一个同传会话，避免两个标签页同时占用 GPU 和耳机。
-- VAD 档位可通过 `SIMUL_VAD_PROFILE=fast|balanced|accurate` 调整；默认 `balanced`
-  （静音确认 550 ms，最大片段 5.5 s）。`accurate` 为 700 ms / 8 s。
-- 可选质量功能：`SIMUL_MT_CONTEXT_TURNS` 传入跨句背景，
+- VAD 档位可通过 `SIMUL_VAD_PROFILE=fast|balanced|accurate` 调整；默认 `fast`
+  （静音确认 400 ms，最大片段 5.5 s）。`balanced` 为 550 ms，`accurate` 为 700 ms / 8 s。
+  16 条短音频回归中 fast 未见过度切分，约省 0.15–0.16s；详见
+  [级联方案升级结果](docs/cascade-upgrade-results-2026-12-24.md)。
+- 可选质量功能：`SIMUL_MT_CONTEXT_TURNS` 传入跨句背景（默认 **2**）；
   `SIMUL_MT_GLOSSARY_FILE` 传入术语表，`SIMUL_TTS_LEXICON_FILE` 传入 TTS 发音词典。
   文件格式和示例见 [docs/deployment.md](docs/deployment.md) 与 `config/`。
 - 流式 TTS 路径的页面条目会显示「语音 / 识别 / 翻译 / 首音 / 合成 / 总计」。
   其中「首音」是 audio.cpp TTS 的第一个音频包时间，「总计」是分段后的处理时间，
-  不含 VAD 的 0.55 秒等待；完整定义见 [docs/performance.md](docs/performance.md)。
+  不含 VAD 静音确认（默认 0.40 秒，可用 `SIMUL_VAD_PROFILE` 调整）；完整定义见
+  [docs/performance.md](docs/performance.md)。
 - 实时流式播放依赖浏览器的 Web Audio `MediaStream` 输出和 `setSinkId`。浏览器
   不支持时会自动回退到整段 WAV 播放，功能仍然可用，只是延迟更高。
 
@@ -411,9 +414,10 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 - TTS 输入会做保守的中英文日期、时间、百分比、单位、货币和常见缩写展开；数字
   保留阿拉伯数字，其他语言不改写，详见
   [级联方案升级结果](docs/cascade-upgrade-results-2026-12-24.md)。
-- VAD 默认仍为 `balanced`；`SIMUL_VAD_PROFILE=fast` 在 16 条短音频上未见过度切分，
-  约再省 0.16s，可在更大回归集验证后启用。MT 上下文默认关闭
-  （`SIMUL_MT_CONTEXT_TURNS=0`），长对话可按需设为 2。
+- 默认已改为 VAD `fast` 与 MT 上下文 2（2026-12-24 起）；16 条短音频回归中 fast
+  未见过度切分，约省 0.16s；MT 上下文在带术语表时约 +2.17 chrF、+160ms p50。
+  如需更保守的停顿判定或最低单句延迟，可用 `SIMUL_VAD_PROFILE=balanced` 和
+  `SIMUL_MT_CONTEXT_TURNS=0` 覆盖。
 
 ## 已知限制
 

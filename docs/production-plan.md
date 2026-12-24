@@ -239,7 +239,7 @@ Hy-MT2-7B 的官方 GGUF 已通过 Ollama 接入并完成 A/B：12 方向宏平�
 
 ### 4.1 VAD 参数档位
 
-当前默认静音确认 550 ms 是最大固定延迟。已提供
+2026-12-24 起默认静音确认已改为 `fast` 400 ms；原 550 ms 是最大固定延迟。已提供
 `SIMUL_VAD_PROFILE=fast|balanced|accurate` 三档：
 
 | 档位 | 静音确认 | 适用 | 风险 |
