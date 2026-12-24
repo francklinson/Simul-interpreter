@@ -34,6 +34,11 @@ DEFAULT_MODEL = ROOT / "models" / "Hy-MT2-1.8B"
 MT_BACKEND = os.environ.get("SIMUL_MT_BACKEND", "transformers").strip().lower()
 OLLAMA_URL = os.environ.get("SIMUL_MT_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("SIMUL_MT_OLLAMA_MODEL", "simul-hy-mt2-7b-q4")
+MAX_INPUT_CHARS = int(os.environ.get("SIMUL_MT_MAX_CHARS", "8000") or 8000)
+REQUEST_TIMEOUT_SECONDS = float(
+    os.environ.get("SIMUL_MT_TIMEOUT_SECONDS", "60") or 60
+)
+MAX_NEW_TOKENS = int(os.environ.get("SIMUL_MT_MAX_NEW_TOKENS", "1024") or 1024)
 
 
 class GlossaryTerm(BaseModel):
@@ -42,11 +47,21 @@ class GlossaryTerm(BaseModel):
 
 
 class TranslateRequest(BaseModel):
-    text: str = Field(min_length=1)
-    source_lang: str = "auto"
-    target_lang: str
+    text: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
+    source_lang: str = Field(default="auto", max_length=32)
+    target_lang: str = Field(max_length=32)
     context: str | None = Field(default=None, max_length=4000)
     glossary: list[GlossaryTerm] | None = Field(default=None, max_length=50)
+
+
+def _validate_languages(source_lang: str | None, target_lang: str) -> tuple[str, str]:
+    source = (source_lang or "auto").strip() or "auto"
+    target = (target_lang or "").strip()
+    if source != "auto" and source not in LANGUAGES:
+        raise ValueError(f"Unsupported source language: {source}")
+    if target not in LANGUAGES:
+        raise ValueError(f"Unsupported target language: {target}")
+    return source, target
 
 
 class Translator:
@@ -57,6 +72,7 @@ class Translator:
         self._lock = threading.Lock()
         self.ready = False
         self.load_seconds: float | None = None
+        self.error: str | None = None
 
     @staticmethod
     def _prompt(
@@ -147,23 +163,29 @@ class Translator:
         return text
 
     def load(self) -> None:
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-
         log.info("loading Hy-MT2 from %s", self.model_path)
         started = time.perf_counter()
-        self._tokenizer = AutoTokenizer.from_pretrained(
-            str(self.model_path), trust_remote_code=True
-        )
-        self._model = AutoModelForCausalLM.from_pretrained(
-            str(self.model_path),
-            dtype=torch.bfloat16,
-            device_map="auto",
-            trust_remote_code=True,
-        )
-        self._model.eval()
-        self.load_seconds = time.perf_counter() - started
-        self.ready = True
-        log.info("Hy-MT2 ready in %.1fs", self.load_seconds)
+        try:
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+
+            self._tokenizer = AutoTokenizer.from_pretrained(
+                str(self.model_path), trust_remote_code=True
+            )
+            self._model = AutoModelForCausalLM.from_pretrained(
+                str(self.model_path),
+                dtype=torch.bfloat16,
+                device_map="auto",
+                trust_remote_code=True,
+            )
+            self._model.eval()
+            self.load_seconds = time.perf_counter() - started
+            self.ready = True
+            self.error = None
+            log.info("Hy-MT2 ready in %.1fs", self.load_seconds)
+        except Exception as exc:  # noqa: BLE001
+            self.ready = False
+            self.error = str(exc)
+            log.exception("failed to load Hy-MT2 from %s", self.model_path)
 
     def info(self) -> dict[str, Any]:
         return {
@@ -172,6 +194,7 @@ class Translator:
             "load_seconds": self.load_seconds,
             "device": str(getattr(self._model, "device", "unknown")),
             "backend": "transformers",
+            "error": self.error or None,
         }
 
     online_model = os.environ.get("SIMUL_MT_SAMPLING", "1").lower() not in {
@@ -221,8 +244,23 @@ class Translator:
             )
         else:
             kwargs.update(do_sample=False, repetition_penalty=1.05)
+        from transformers import StoppingCriteria, StoppingCriteriaList
+
+        class _Deadline(StoppingCriteria):
+            def __init__(self, deadline: float) -> None:
+                self.deadline = deadline
+
+            def __call__(self, input_ids: Any, scores: Any, **kwargs: Any) -> bool:
+                return time.monotonic() >= self.deadline
+
+        deadline = time.monotonic() + REQUEST_TIMEOUT_SECONDS
+        kwargs["stopping_criteria"] = StoppingCriteriaList([_Deadline(deadline)])
         with self._lock, torch.inference_mode():
             generated = self._model.generate(**inputs, **kwargs)
+        if time.monotonic() >= deadline:
+            raise TimeoutError(
+                f"translation exceeded {REQUEST_TIMEOUT_SECONDS:.0f}s deadline"
+            )
         new_tokens = generated[0, input_len:]
         output = self._tokenizer.decode(new_tokens, skip_special_tokens=True)
         return self._clean_output(output), prompt
@@ -234,10 +272,13 @@ class OllamaTranslator:
     def __init__(self) -> None:
         self.model = OLLAMA_MODEL
         self.base_url = OLLAMA_URL
-        self._client = httpx.Client(timeout=180.0)
+        self._client = httpx.Client(
+            timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=3.0)
+        )
         self._lock = threading.Lock()
         self.ready = False
         self.load_seconds: float | None = None
+        self.error: str | None = None
 
     def load(self) -> None:
         started = time.perf_counter()
@@ -245,6 +286,7 @@ class OllamaTranslator:
             if not self._available():
                 raise RuntimeError(f"Ollama model {self.model!r} not available")
             self.ready = True
+            self.error = None
             self.load_seconds = time.perf_counter() - started
             log.info(
                 "Ollama MT backend ready model=%s url=%s",
@@ -253,6 +295,7 @@ class OllamaTranslator:
             )
         except Exception as exc:  # noqa: BLE001
             self.ready = False
+            self.error = str(exc)
             log.error("Ollama MT backend unavailable: %s", exc)
 
     def _available(self) -> bool:
@@ -277,7 +320,12 @@ class OllamaTranslator:
     def info(self) -> dict[str, Any]:
         # Refresh readiness so a stopped/restarted Ollama server does not leave
         # the gateway advertising a healthy MT backend after it becomes down.
+        previous = self.ready
         self.ready = self._available()
+        if self.ready:
+            self.error = None
+        elif not self.error or previous:
+            self.error = f"Ollama model {self.model!r} is not available at {self.base_url}"
         return {
             "ready": self.ready,
             "model": self.model,
@@ -285,6 +333,7 @@ class OllamaTranslator:
             "device": "ollama",
             "backend": "ollama",
             "url": self.base_url,
+            "error": self.error or None,
         }
 
     def translate(
@@ -333,16 +382,22 @@ class OllamaTranslator:
                 response = self._client.post(
                     f"{self.base_url}/api/generate", json=payload
                 )
-        except Exception:
+        except httpx.TimeoutException as exc:
             self.ready = False
+            self.error = f"Ollama translation timed out after {REQUEST_TIMEOUT_SECONDS:.0f}s"
+            raise TimeoutError(self.error) from exc
+        except Exception as exc:  # noqa: BLE001
+            self.ready = False
+            self.error = str(exc)
             raise
         if response.status_code >= 400:
-            raise RuntimeError(
-                f"Ollama error ({response.status_code}): {response.text[:300]}"
-            )
+            self.error = f"Ollama error ({response.status_code}): {response.text[:300]}"
+            raise RuntimeError(self.error)
         data = response.json()
         if data.get("error"):
-            raise RuntimeError(f"Ollama error: {data['error']}")
+            self.error = f"Ollama error: {data['error']}"
+            raise RuntimeError(self.error)
+        self.error = None
         output = self._clean_output(str(data.get("response") or ""))
         return output, prompt
 
@@ -390,17 +445,22 @@ def health() -> dict[str, Any]:
 @app.post("/translate")
 def translate(request: TranslateRequest) -> dict[str, Any]:
     started = time.perf_counter()
-    source_code = request.source_lang or "auto"
     try:
+        source_code, target_code = _validate_languages(
+            request.source_lang, request.target_lang
+        )
         text, prompt = translator.translate(
             request.text.strip(),
             source_code,
-            request.target_lang,
+            target_code,
             context=request.context or "",
             glossary=request.glossary,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except TimeoutError as exc:
+        log.warning("translation timed out: %s", exc)
+        raise HTTPException(status_code=504, detail="翻译超时，请缩短文本或重试。") from exc
     except Exception as exc:  # noqa: BLE001 - translate into a useful API error
         log.exception("translation failed")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -408,7 +468,7 @@ def translate(request: TranslateRequest) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail="翻译模型返回了空结果")
     return {
         "text": text,
-        "target_lang": request.target_lang,
+        "target_lang": target_code,
         "source_lang": source_code,
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
         "prompt": prompt,

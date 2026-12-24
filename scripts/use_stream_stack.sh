@@ -7,6 +7,8 @@
 set -euo pipefail
 
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib_env.sh
+source "$PROJECT/scripts/lib_env.sh"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$UNIT_DIR"
 for unit in \
@@ -64,12 +66,18 @@ systemctl --user --no-pager --full status \
   simul-interpreter-audiocpp.service \
   simul-interpreter-mt.service || true
 
+READY=0
 for _ in $(seq 1 120); do
-  if curl -fsS --max-time 2 http://127.0.0.1:8765/api/ready 2>/dev/null | grep -q '"ready":true'; then
+  if curl "${CURL_AUTH[@]}" -fsS --max-time 2 http://127.0.0.1:8765/api/ready 2>/dev/null | grep -q '"ready":true'; then
+    READY=1
     break
   fi
   sleep 1
 done
+if [[ "$READY" != "1" ]]; then
+  echo "ERROR: cascade-stream profile did not become ready in 120s; see journalctl --user -u ..." >&2
+  exit 1
+fi
 
 echo "Open: http://127.0.0.1:8765"
 echo "Stream mode: 翻译模式 → 级联（流式同传 · 实验）"

@@ -8,6 +8,7 @@ Conflicts=simul-interpreter-simul-gateway.service simul-interpreter-simul.servic
 Type=simple
 WorkingDirectory=%h/Audio/simul-interpreter
 Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-%h/.config/simul-interpreter.env
 Environment=HF_HUB_OFFLINE=1
 Environment=TRANSFORMERS_VERBOSITY=error
 Environment=SIMUL_HOST=127.0.0.1

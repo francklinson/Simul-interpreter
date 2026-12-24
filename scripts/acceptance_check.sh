@@ -4,11 +4,19 @@ set -euo pipefail
 
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT"
+# shellcheck source=scripts/lib_env.sh
+source "$PROJECT/scripts/lib_env.sh"
 
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/simul-acceptance.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
 AUTH=()
 if [[ -n "${SIMUL_ACCESS_TOKEN:-}" ]]; then
-  AUTH=(-H "Authorization: Bearer ${SIMUL_ACCESS_TOKEN}")
+  umask 077
+  printf 'header = "Authorization: Bearer %s"\n' "$SIMUL_ACCESS_TOKEN" > "$TMP_DIR/curlrc"
+  AUTH=(-K "$TMP_DIR/curlrc")
 fi
+READY_FILE="$TMP_DIR/ready.json"
+HEALTH_FILE="$TMP_DIR/health.json"
 
 SIMUL_PROFILE=0
 if systemctl --user is-active --quiet simul-interpreter-simul-gateway.service; then
@@ -53,10 +61,18 @@ else
 fi
 
 echo "[2/4] gateway readiness"
-curl -fsS --max-time 10 http://127.0.0.1:8765/api/ready > /tmp/simul-acceptance-ready.json
-python3 - "$PROJECT" "$SIMUL_PROFILE" <<'PY'
+curl -fsS --max-time 10 http://127.0.0.1:8765/api/ready > "$READY_FILE"
+if [[ -n "${SIMUL_ACCESS_TOKEN:-}" ]]; then
+  UNAUTH_CODE="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:8765/api/health || true)"
+  if [[ "$UNAUTH_CODE" != "401" ]]; then
+    echo "ERROR: unauthenticated /api/health returned $UNAUTH_CODE (expected 401)" >&2
+    exit 1
+  fi
+  echo "  auth: unauthenticated /api/health = 401 (ok)"
+fi
+python3 - "$PROJECT" "$SIMUL_PROFILE" "$READY_FILE" <<'PY'
 import json, sys
-d=json.load(open('/tmp/simul-acceptance-ready.json'))
+d=json.load(open(sys.argv[3]))
 profile = sys.argv[2]
 print('  ready =', d.get('ready'), 'cascade_ready =', d.get('cascade_ready'),
       'cosyvoice_ready =', d.get('cosyvoice_ready'),
@@ -83,7 +99,7 @@ if not d.get('ready'):
 PY
 
 echo "[3/4] authenticated health and GPU metrics"
-curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/api/health > /tmp/simul-acceptance-health.json
+curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/api/health > "$HEALTH_FILE"
 curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/metrics \
   | grep -E '^simul_(sessions_active|gpu_memory_used_mib|gpu_memory_total_mib|gpu_utilization_percent)' \
   | sort

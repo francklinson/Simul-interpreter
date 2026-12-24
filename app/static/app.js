@@ -85,6 +85,8 @@ const state = {
   streamActiveIds: new Set(),
   streamMutedIds: new Set(),
   streamAudioReady: false,
+  pcmStream: false,
+  streamCarry: new Map(),
   ttsMode: "python",
   mode: "cascade",
   profile: "cascade",
@@ -179,17 +181,22 @@ function streamingMode() {
   return state.mode === "e2e" || state.mode === "simul";
 }
 
+function pcmStreamMode() {
+  if (state.pcmStream) return true;
+  if (state.ttsMode === "stream" || state.ttsMode === "cosyvoice") return true;
+  return state.mode === "e2e" || state.mode === "simul";
+}
+
 function streamReady() {
   return !!(state.config && state.streamAvailable);
 }
 
 function modeReady() {
   if (state.switching?.active) return false;
-  if (state.mode === "e2e") return e2eReady();
-  if (state.mode === "simul") return simulReady();
-  if (state.mode === "cosyvoice") return cosyvoiceReady();
-  if (state.mode === "cascade-stream") return streamReady();
-  return modelReady();
+  // The server's modes.<mode>.available is the single source of truth; do not
+  // re-derive readiness from engine/MT flags (that drifted from /api/config).
+  if (state.config) return modeAvailableInConfig(state.config, state.mode);
+  return false;
 }
 
 function ttsEnabledForMode() {
@@ -1233,6 +1240,7 @@ function updateMeta(rec) {
 }
 
 function resetTranscript() {
+  state.streamCarry.clear();
   state.entries.clear();
   els.transcript.replaceChildren();
   els.transcriptWrap.classList.add("is-empty");
@@ -1338,6 +1346,18 @@ function finishCurrentAudio(item) {
   playNextAudio();
 }
 
+function failAudioItem(item, message) {
+  showBanner(message, "audio");
+  if (state.currentAudio === item) {
+    finishCurrentAudio(item);
+    return;
+  }
+  const index = state.audioQueue.indexOf(item);
+  if (index >= 0) state.audioQueue.splice(index, 1);
+  disposeAudioItem(item);
+  updatePlaybackUi();
+}
+
 async function playNextAudio() {
   if (state.currentAudio || !state.audioQueue.length) {
     updatePlaybackUi();
@@ -1356,9 +1376,10 @@ async function playNextAudio() {
   } catch (err) {
     console.error("audio playback failed", err);
     if (epoch === state.audioEpoch && state.currentAudio === item) {
-      state.audioQueue.length = 0;
-      finishCurrentAudio(item);
-      showBanner("浏览器阻止了语音播放，请点击页面后重新开始同传。", "audio");
+      failAudioItem(
+        item,
+        "浏览器阻止了语音播放，请点击页面后重试；已跳过这一条，继续播放后续译文。"
+      );
     }
     return;
   }
@@ -1374,10 +1395,7 @@ function enqueueAudio(message) {
     audio.preload = "auto";
     const item = { id: message.id, audio, url };
     audio.onended = () => finishCurrentAudio(item);
-    audio.onerror = () => {
-      showBanner("一段译文语音播放失败。", "audio");
-      finishCurrentAudio(item);
-    };
+    audio.onerror = () => failAudioItem(item, "一段译文语音播放失败。");
     state.audioQueue.push(item);
     const entry = state.entries.get(message.id);
     if (entry) {
@@ -1484,7 +1502,11 @@ function updateStreamPlayback() {
 
 function scheduleStreamChunk(message) {
   const sp = state.streamPlayer;
-  if (!sp || !message.data || state.streamMutedIds.has(message.id)) return;
+  if (!message.data || state.streamMutedIds.has(message.id)) return;
+  if (!sp) {
+    showBanner("实时音频输出未初始化，请刷新页面后重新开始同传。", "audio");
+    return;
+  }
   let bytes;
   try {
     bytes = base64ToBytes(message.data);
@@ -1492,12 +1514,29 @@ function scheduleStreamChunk(message) {
     console.error("PCM decode failed", err);
     return;
   }
-  const sampleCount = Math.floor(bytes.byteLength / 2);
+  // HTTP chunks can split a 16-bit sample across messages; carry one byte per
+  // entry so no samples are dropped.
+  const carry = state.streamCarry.get(message.id);
+  if (carry && carry.length) {
+    const merged = new Uint8Array(carry.length + bytes.length);
+    merged.set(carry, 0);
+    merged.set(bytes, carry.length);
+    bytes = merged;
+    state.streamCarry.delete(message.id);
+  }
+  if (bytes.byteLength % 2) {
+    state.streamCarry.set(message.id, bytes.slice(-1));
+    bytes = bytes.slice(0, -1);
+  }
+  const sampleCount = bytes.byteLength / 2;
   if (!sampleCount) return;
-  const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, sampleCount);
   const samples = new Float32Array(sampleCount);
   for (let i = 0; i < sampleCount; i += 1) {
-    samples[i] = pcm[i] / 32768;
+    const lo = bytes[i * 2];
+    const hi = bytes[i * 2 + 1];
+    let value = lo | (hi << 8);
+    if (value & 0x8000) value -= 0x10000;
+    samples[i] = value / 32768;
   }
   const sampleRate = Number(message.sample_rate) || 24000;
   let buffer;
@@ -1509,7 +1548,15 @@ function scheduleStreamChunk(message) {
     return;
   }
   if (sp.ctx.state === "suspended") {
-    sp.ctx.resume().catch(() => {});
+    sp.ctx.resume().catch((err) => console.warn("resume audio context failed", err));
+  }
+  // A previous non-streaming session may have paused the hidden <audio>; make
+  // sure the MediaStreamDestination element is playing again.
+  if (sp.el.paused) {
+    sp.el.play().catch((err) => {
+      console.warn("resume stream audio element failed", err);
+      showBanner("浏览器阻止了语音播放，请点击页面后重试。", "audio");
+    });
   }
   const now = sp.ctx.currentTime;
   const start = Math.max(sp.nextTime, now + 0.03);
@@ -1534,6 +1581,7 @@ function scheduleStreamChunk(message) {
 
 function stopAudioQueue() {
   state.audioEpoch += 1;
+  state.streamCarry.clear();
   if (state.currentAudio) {
     disposeAudioItem(state.currentAudio);
     state.currentAudio = null;
@@ -1857,6 +1905,7 @@ function openSession() {
           settled = true;
           clearTimeout(timer);
           state.ttsMode = message.tts_mode || "python";
+          state.pcmStream = message.pcm_stream === true;
           resolve(ws);
           return;
         }
@@ -1960,6 +2009,7 @@ function handleMessage(message) {
       updateMeta(rec);
       state.streamActiveIds.delete(message.id);
       state.streamMutedIds.delete(message.id);
+      state.streamCarry.delete(message.id);
       updateStreamPlayback();
       break;
     }
@@ -2025,7 +2075,9 @@ async function startSession() {
   stopAllPlayback();
   state.streamMutedIds.clear();
   state.streamActiveIds.clear();
+  state.streamCarry.clear();
   state.streamAudioReady = false;
+  state.pcmStream = false;
   state.phase = "starting";
   state.vadActive = false;
   setStageStatus("正在准备音频输出…");
@@ -2058,10 +2110,10 @@ async function startSession() {
     if (state.ws !== ws || ws.readyState !== WebSocket.OPEN) {
       throw new Error("本地服务连接已断开。");
     }
-    if (state.ttsMode === "stream" && !state.streamAudioReady) {
-      throw new Error("浏览器未能初始化实时音频流。");
+    if (pcmStreamMode() && !state.streamAudioReady) {
+      throw new Error("浏览器未能初始化实时音频流，无法播放 PCM 译文。");
     }
-    if (state.ttsMode !== "stream" && state.streamAudioReady) {
+    if (!pcmStreamMode() && state.streamAudioReady) {
       await suspendStreamPlayer();
     }
     setStageStatus("正在启动音频采集…");

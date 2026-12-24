@@ -556,6 +556,7 @@ class SimulSession:
                 "speaker": None,
                 "tts": True,
                 "tts_mode": "stream",
+                "pcm_stream": True,
                 "mode": "simul",
             }
         )

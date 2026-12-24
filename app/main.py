@@ -32,6 +32,7 @@ from .cosyvoice_catalog import (
     parse_cosyvoice_target,
 )
 from .engine import AppEngine
+from .gate import SessionGate
 from .languages import (
     DIALECT_NAMES,
     E2E_TARGET_CODES,
@@ -74,7 +75,18 @@ STREAM_ASR_MODEL = os.environ.get("SIMUL_STREAM_ASR_MODEL", "confucius-r2t2")
 STREAM_ASR_HOME = Path(
     os.environ.get("SIMUL_STREAM_ASR_HOME", str(Path.home() / "Audio" / "cascade-research"))
 )
-AUDIOCPP_BIN = Path.home() / "Audio" / "audio.cpp" / "build" / "cuda-rel" / "bin" / "audiocpp_server"
+AUDIOCPP_BIN = Path(
+    os.environ.get(
+        "SIMUL_AUDIOCPP_BIN",
+        str(Path.home() / "Audio" / "audio.cpp" / "build" / "cuda-rel" / "bin" / "audiocpp_server"),
+    )
+)
+STREAM_ASR_CONFIG = Path(
+    os.environ.get(
+        "SIMUL_STREAM_ASR_CONFIG",
+        str(ROOT / "config" / "audiocpp-stream-asr.json"),
+    )
+)
 VOICE_IDS = {voice["id"] for voice in VOICES}
 TTS_BACKEND = os.environ.get("SIMUL_TTS_BACKEND", "python").strip().lower()
 CASCADE_ENABLED = os.environ.get("SIMUL_SKIP_CASCADE", "0").strip().lower() not in {
@@ -117,7 +129,7 @@ COSYVOICE_SUPPORTED = (
 COSYVOICE_ENABLED = PROFILE == "cosyvoice" or TTS_BACKEND == "cosyvoice"
 STREAM_SUPPORTED = (
     (STREAM_ASR_HOME / "weights" / "Confucius4-R2T2" / "model.safetensors").exists()
-    and (ROOT / "config" / "audiocpp-stream-asr.json").exists()
+    and STREAM_ASR_CONFIG.exists()
     and AUDIOCPP_BIN.exists()
 )
 SUPPORTED_MODES = [
@@ -534,8 +546,7 @@ async def lifespan(app: FastAPI):
         log.info("loaded %d glossary terms", len(app.state.mt_glossary))
     if TTS_LEXICON_FILE:
         log.info("loaded TTS lexicon for %s", ", ".join(app.state.tts_normalizer.lexicon) or "none")
-    app.state.session_gate = asyncio.Lock()
-    app.state.mode_switch_lock = asyncio.Lock()
+    app.state.session_gate = SessionGate()
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
         if app.state.audiocpp_client is not None
@@ -601,13 +612,27 @@ async def favicon() -> Response:
 async def login(request: Request) -> JSONResponse:
     if not auth.enabled():
         return JSONResponse({"ok": True, "auth_required": False})
+    client = auth.client_key(request)
+    allowed, retry_after = auth.LOGIN_LIMITER.allow(client)
+    if not allowed:
+        log.warning("login rate limited client=%s retry_after=%ss", client, retry_after)
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "登录尝试过于频繁，请稍后再试。"},
+            headers={"Retry-After": str(retry_after)},
+        )
     try:
         payload = await request.json()
     except Exception as exc:  # noqa: BLE001
+        auth.LOGIN_LIMITER.fail(client)
         raise HTTPException(status_code=400, detail="invalid login request") from exc
     token = str(payload.get("token") or "") if isinstance(payload, dict) else ""
     if not auth.verify_token(token):
+        auth.LOGIN_LIMITER.fail(client)
+        log.warning("login failed client=%s", client)
         raise HTTPException(status_code=401, detail="访问令牌无效")
+    auth.LOGIN_LIMITER.reset(client)
+    log.info("login accepted client=%s", client)
     response = JSONResponse({"ok": True, "auth_required": True})
     auth.set_session_cookie(response, request)
     return response
@@ -620,7 +645,7 @@ async def api_logout() -> JSONResponse:
     return response
 
 
-@app.get("/logout")
+@app.post("/logout")
 async def logout() -> RedirectResponse:
     response = RedirectResponse("/", status_code=303)
     auth.clear_session_cookie(response)
@@ -633,7 +658,7 @@ async def health() -> dict[str, Any]:
     audiocpp = await audiocpp_health(app.state.audiocpp_client)
     cosyvoice = await cosyvoice_health(app.state.cosyvoice_client)
     stream_asr = await stream_asr_health()
-    simul = await simul_available()
+    simul = bool(PROFILE == "simul" and await simul_available())
     cascade_ready = bool(
         PROFILE == "cascade" and app.state.engine.ready and mt.get("ready")
     )
@@ -801,23 +826,23 @@ async def switch_mode(request: Request) -> JSONResponse:
     mode = str(payload.get("mode") or "").strip().lower() if isinstance(payload, dict) else ""
     if mode not in MODE_PROFILE or mode not in SUPPORTED_MODES:
         raise HTTPException(status_code=400, detail=f"不支持的翻译模式：{mode or 'empty'}")
-    if app.state.session_gate.locked():
-        return JSONResponse(
-            status_code=409,
-            content={
-                "ok": False,
-                "detail": "当前有同传会话在进行；请先停止会话再切换模式。",
-            },
-        )
-    lock: asyncio.Lock = app.state.mode_switch_lock
-    if lock.locked():
+    gate: SessionGate = app.state.session_gate
+    if not gate.begin_switch():
+        if gate.locked:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "ok": False,
+                    "detail": "当前有同传会话在进行；请先停止会话再切换模式。",
+                },
+            )
         return JSONResponse(
             status_code=409,
             content={"ok": False, "detail": "模式正在切换中，请稍候。"},
         )
-    await lock.acquire()
     try:
         if await mode_available(mode):
+            gate.end_switch()
             return JSONResponse(
                 {
                     "ok": True,
@@ -829,6 +854,7 @@ async def switch_mode(request: Request) -> JSONResponse:
         systemd_run = shutil.which("systemd-run")
         script = ROOT / "scripts" / MODE_SWITCH_SCRIPTS[mode]
         if not systemd_run or not script.exists():
+            gate.end_switch()
             return JSONResponse(
                 status_code=503,
                 content={"ok": False, "detail": f"无法启动模式切换脚本：{script}"},
@@ -856,10 +882,13 @@ async def switch_mode(request: Request) -> JSONResponse:
         returncode = await process.wait()
         if returncode != 0:
             log.error("systemd-run failed for mode switch (rc=%s)", returncode)
+            gate.end_switch()
             return JSONResponse(
                 status_code=503,
                 content={"ok": False, "detail": "无法启动模式切换任务。"},
             )
+        # Leave the gate in "switching" state: this old gateway is about to be
+        # stopped by the switch script and must not accept a new session.
         return JSONResponse(
             {
                 "ok": True,
@@ -869,8 +898,9 @@ async def switch_mode(request: Request) -> JSONResponse:
                 "mode": mode,
             }
         )
-    finally:
-        lock.release()
+    except Exception:
+        gate.end_switch()
+        raise
 
 
 @app.get("/api/preview")
@@ -938,16 +968,27 @@ async def preview(
 
 @app.websocket("/ws/stream")
 async def stream(websocket: WebSocket) -> None:
-    await websocket.accept()
-    if not auth.websocket_authenticated(websocket):
-        metrics.SESSION_STATUS.labels(status="unauthorized").inc()
-        await websocket.send_json(
-            {"type": "error", "message": "未授权：请先登录。"}
-        )
+    # Validate Origin and authentication before accepting the upgrade.  Browsers
+    # cannot bypass this with a cross-site WebSocket handshake.
+    if not auth.origin_allowed(websocket.headers):
+        metrics.SESSION_STATUS.labels(status="rejected").inc()
+        log.warning("websocket rejected: origin=%s", websocket.headers.get("origin"))
         await websocket.close(code=1008)
         return
-    gate: asyncio.Lock = app.state.session_gate
-    if gate.locked():
+    if not auth.websocket_authenticated(websocket):
+        metrics.SESSION_STATUS.labels(status="unauthorized").inc()
+        await websocket.close(code=1008)
+        return
+    await websocket.accept()
+    gate: SessionGate = app.state.session_gate
+    if gate.switching:
+        metrics.SESSION_STATUS.labels(status="rejected").inc()
+        await websocket.send_json(
+            {"type": "error", "message": "模式正在切换中，请稍候再开始。"}
+        )
+        await websocket.close(code=1013)
+        return
+    if not gate.try_acquire():
         metrics.SESSION_STATUS.labels(status="rejected").inc()
         await websocket.send_json(
             {
@@ -957,7 +998,6 @@ async def stream(websocket: WebSocket) -> None:
         )
         await websocket.close(code=1013)
         return
-    await gate.acquire()
     engine: AppEngine = app.state.engine
     counted = False
     try:
@@ -977,6 +1017,15 @@ async def stream(websocket: WebSocket) -> None:
         if mode not in {"cascade", "e2e", "simul", "cosyvoice", "cascade-stream"}:
             await websocket.send_json(
                 {"type": "error", "message": f"不支持的翻译模式：{mode}"}
+            )
+            await websocket.close(code=1002)
+            return
+        if not await mode_available(mode):
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "message": "当前服务栈不支持该模式或服务尚未就绪，请切换模式或稍候重试。",
+                }
             )
             await websocket.close(code=1002)
             return
@@ -1313,6 +1362,13 @@ def main() -> None:
 
     host = os.environ.get("SIMUL_HOST", "127.0.0.1")
     port = int(os.environ.get("SIMUL_PORT", "8765"))
+    if host not in {"127.0.0.1", "localhost", "::1"} and not auth.enabled():
+        log.error(
+            "refusing to bind SIMUL_HOST=%s without SIMUL_ACCESS_TOKEN; "
+            "set a token in ~/.config/simul-interpreter.env",
+            host,
+        )
+        raise SystemExit(2)
     uvicorn.run(
         app,
         host=host,

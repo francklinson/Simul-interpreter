@@ -5,7 +5,18 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from datetime import date
 from pathlib import Path
+
+_MONEY = r"(\d+(?:,\d{3})*(?:\.\d+)?)"
+
+
+def _valid_date(year: str, month: str, day: str) -> bool:
+    try:
+        date(int(year), int(month), int(day))
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 class TTSTextNormalizer:
@@ -44,12 +55,24 @@ class TTSTextNormalizer:
         other target languages.
         """
         if lang in {"zh", "yue"}:
+            def _cn_date(match: re.Match[str]) -> str:
+                year, month, day = match.group(1), match.group(2), match.group(3)
+                if not _valid_date(year, month, day):
+                    return match.group(0)
+                return f"{year}年{int(month)}月{int(day)}日"
+
+            def _cn_time(match: re.Match[str]) -> str:
+                hour, minute = int(match.group(1)), int(match.group(2))
+                if not (0 <= hour <= 23 and 0 <= minute <= 59):
+                    return match.group(0)
+                return f"{hour}点{minute:02d}分"
+
             text = re.sub(
                 r"(?<!\d)(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)",
-                lambda m: f"{m.group(1)}年{int(m.group(2))}月{int(m.group(3))}日",
+                _cn_date,
                 text,
             )
-            text = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", lambda m: f"{int(m.group(1))}点{m.group(2)}分", text)
+            text = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", _cn_time, text)
             text = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"百分之\1", text)
             units = {
                 "km/h": "公里每小时", "km": "公里", "cm": "厘米", "mm": "毫米",
@@ -58,17 +81,24 @@ class TTSTextNormalizer:
             for unit in sorted(units, key=len, reverse=True):
                 text = re.sub(rf"(?<=\d)\s*{re.escape(unit)}(?![A-Za-z])", units[unit], text)
             text = re.sub(r"°\s*C|℃", "摄氏度", text)
-            text = re.sub(r"\$(\d+(?:\.\d+)?)", r"\1美元", text)
-            text = re.sub(r"€(\d+(?:\.\d+)?)", r"\1欧元", text)
-            text = re.sub(r"¥(\d+(?:\.\d+)?)", r"\1元", text)
-            text = re.sub(r"£(\d+(?:\.\d+)?)", r"\1英镑", text)
+            text = re.sub(rf"\${_MONEY}", r"\1美元", text)
+            text = re.sub(rf"€{_MONEY}", r"\1欧元", text)
+            text = re.sub(rf"¥{_MONEY}", r"\1元", text)
+            text = re.sub(rf"£{_MONEY}", r"\1英镑", text)
             return text
         if lang == "en":
             months = ["", "January", "February", "March", "April", "May", "June", "July",
                       "August", "September", "October", "November", "December"]
+
+            def _en_date(match: re.Match[str]) -> str:
+                year, month, day = match.group(1), match.group(2), match.group(3)
+                if not _valid_date(year, month, day):
+                    return match.group(0)
+                return f"{months[int(month)]} {int(day)}, {year}"
+
             text = re.sub(
                 r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)",
-                lambda m: f"{months[int(m.group(2))]} {int(m.group(3))}, {m.group(1)}",
+                _en_date,
                 text,
             )
             text = re.sub(r"(\d+(?:\.\d+)?)\s*%", r"\1 percent", text)
@@ -80,9 +110,9 @@ class TTSTextNormalizer:
             for unit in sorted(units, key=len, reverse=True):
                 text = re.sub(rf"(?<=\d)\s*{re.escape(unit)}(?![A-Za-z])", units[unit], text)
             text = re.sub(r"°\s*C|℃", " degrees Celsius", text)
-            text = re.sub(r"\$(\d+(?:,\d{3})*(?:\.\d+)?)", r"\1 dollars", text)
-            text = re.sub(r"€(\d+(?:\d{3})*(?:\.\d+)?)", r"\1 euros", text)
-            text = re.sub(r"£(\d+(?:\d{3})*(?:\.\d+)?)", r"\1 pounds", text)
+            text = re.sub(rf"\${_MONEY}", r"\1 dollars", text)
+            text = re.sub(rf"€{_MONEY}", r"\1 euros", text)
+            text = re.sub(rf"£{_MONEY}", r"\1 pounds", text)
             text = text.replace("&", " and ")
             text = re.sub(r"\be\.g\.", "for example", text)
             text = re.sub(r"\bi\.e\.", "that is", text)
@@ -97,8 +127,9 @@ class TTSTextNormalizer:
         normalized = unicodedata.normalize("NFKC", text)
         for char in ("\u200b", "\u200c", "\u200d", "\ufeff"):
             normalized = normalized.replace(char, "")
-        normalized = re.sub(r"\s+", " ", normalized)
         # Strip common Markdown syntax without changing the displayed subtitle.
+        # Line-start headings must be handled before whitespace is collapsed,
+        # otherwise "a\n# b" turns into "a # b" and loses the heading marker.
         normalized = re.sub(r"```.*?```", " ", normalized, flags=re.DOTALL)
         normalized = re.sub(r"`([^`]*)`", r"\1", normalized)
         normalized = re.sub(r"\*\*([^*]+)\*\*", r"\1", normalized)

@@ -7,10 +7,11 @@ The gateway talks to ``POST /synthesize`` and consumes raw 24 kHz s16le PCM.
 from __future__ import annotations
 
 import base64
-import hashlib
 import logging
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -52,10 +53,18 @@ DEFAULT_PROMPT = Path(
         "COSYVOICE_DEFAULT_PROMPT", str(REPO / "asset" / "zero_shot_prompt.wav")
     )
 ).expanduser()
-PROMPT_DIR = Path(
-    os.environ.get("COSYVOICE_PROMPT_DIR", "/tmp/simul-cosyvoice-prompts")
-).expanduser()
-PROMPT_DIR.mkdir(parents=True, exist_ok=True)
+_CONFIGURED_PROMPT_DIR = os.environ.get("COSYVOICE_PROMPT_DIR", "").strip()
+if _CONFIGURED_PROMPT_DIR:
+    PROMPT_DIR = Path(_CONFIGURED_PROMPT_DIR).expanduser()
+    PROMPT_DIR.mkdir(parents=True, exist_ok=True)
+    _OWN_PROMPT_DIR = False
+else:
+    PROMPT_DIR = Path(tempfile.mkdtemp(prefix="simul-cosyvoice-prompts-"))
+    _OWN_PROMPT_DIR = True
+try:
+    PROMPT_DIR.chmod(0o700)
+except OSError:  # pragma: no cover - best effort on unusual filesystems
+    pass
 
 # The repository must be importable for cosyvoice.* and matcha.*; the wrapper
 # script also sets PYTHONPATH so torch/transformers come from the right env.
@@ -84,12 +93,17 @@ def _to_katakana(text: str) -> str:
         return text
 
 
-def _prompt_path(prompt_audio: str | None) -> Path:
-    """Resolve the reference audio: uploaded source prompt or bundled default."""
+def _prompt_path(prompt_audio: str | None) -> tuple[Path, bool]:
+    """Resolve reference audio; uploaded prompts live only for one request.
+
+    The clone reference is written to a private 0700 directory as a 0600 file
+    and unlinked in the synthesis path's ``finally`` block.  It is never
+    reused across sessions or keyed by content in a shared directory.
+    """
     if not prompt_audio:
         if not DEFAULT_PROMPT.exists():
             raise HTTPException(status_code=503, detail=f"默认参考音频不存在：{DEFAULT_PROMPT}")
-        return DEFAULT_PROMPT
+        return DEFAULT_PROMPT, False
     if len(prompt_audio) > 16_000_000:
         raise HTTPException(status_code=413, detail="克隆参考音频过大")
     try:
@@ -98,20 +112,19 @@ def _prompt_path(prompt_audio: str | None) -> Path:
         raise HTTPException(status_code=400, detail="克隆参考音频不是有效的 base64") from exc
     if len(raw) < 256 or len(raw) > 8_000_000:
         raise HTTPException(status_code=400, detail="克隆参考音频长度不合法")
-    digest = hashlib.sha256(raw).hexdigest()
-    path = PROMPT_DIR / f"{digest}.wav"
-    if not path.exists():
-        tmp = path.with_suffix(".tmp")
-        tmp.write_bytes(raw)
-        try:
-            import soundfile as sf
+    fd, name = tempfile.mkstemp(prefix="prompt-", suffix=".wav", dir=PROMPT_DIR)
+    path = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+        os.chmod(path, 0o600)
+        import soundfile as sf
 
-            sf.info(str(tmp))
-        except Exception as exc:  # noqa: BLE001
-            tmp.unlink(missing_ok=True)
-            raise HTTPException(status_code=400, detail="克隆参考音频不是可解码的音频") from exc
-        tmp.replace(path)
-    return path
+        sf.info(str(path))
+    except Exception as exc:  # noqa: BLE001
+        path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="克隆参考音频不是可解码的音频") from exc
+    return path, True
 
 
 def _pcm_bytes(tensor: torch.Tensor) -> bytes:
@@ -188,6 +201,8 @@ async def lifespan(app: FastAPI):
         app.state.ready = False
         app.state.error = str(exc)
     yield
+    if _OWN_PROMPT_DIR:
+        shutil.rmtree(PROMPT_DIR, ignore_errors=True)
 
 
 app = FastAPI(title="Local CosyVoice3 TTS", lifespan=lifespan)
@@ -224,7 +239,7 @@ async def synthesize(request: SynthesizeRequest) -> Response:
         target_code, dialect_id = parse_cosyvoice_target(request.target_lang, request.dialect)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    prompt = _prompt_path(request.prompt_audio)
+    prompt, temporary_prompt = _prompt_path(request.prompt_audio)
     headers = {
         "X-Sample-Rate": str(SAMPLE_RATE),
         "X-Channels": "1",
@@ -255,6 +270,11 @@ async def synthesize(request: SynthesizeRequest) -> Response:
         finally:
             if acquired:
                 VAULT_LOCK.release()
+            if temporary_prompt:
+                try:
+                    prompt.unlink(missing_ok=True)
+                except OSError:
+                    log.warning("could not remove temporary clone prompt", exc_info=True)
 
     if request.stream:
         return StreamingResponse(gen(), media_type="audio/L16", headers=headers)

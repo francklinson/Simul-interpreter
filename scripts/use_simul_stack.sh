@@ -9,6 +9,8 @@
 set -euo pipefail
 
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib_env.sh
+source "$PROJECT/scripts/lib_env.sh"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$UNIT_DIR"
 for unit in \
@@ -62,12 +64,18 @@ systemctl --user --no-pager --full status \
   simul-interpreter-simul.service \
   simul-interpreter-simul-gateway.service || true
 
+READY=0
 for _ in $(seq 1 60); do
-  if curl -fsS --max-time 2 http://127.0.0.1:8765/api/config 2>/dev/null | grep -q '"available":true'; then
+  if curl "${CURL_AUTH[@]}" -fsS --max-time 2 http://127.0.0.1:8765/api/ready 2>/dev/null | grep -q '"simul":true'; then
+    READY=1
     break
   fi
   sleep 1
 done
+if [[ "$READY" != "1" ]]; then
+  echo "ERROR: SimulS2ST-Omni profile did not become ready in 60s; see journalctl --user -u simul-interpreter-simul-gateway" >&2
+  exit 1
+fi
 
 echo "Open: http://127.0.0.1:8765"
 echo "SimulS2ST mode: 翻译模式 → 端到端 SimulS2ST-Omni（中英）"

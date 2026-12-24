@@ -97,6 +97,19 @@ class E2ESession:
         if self._final_text and self._final_speech:
             self._entry_closed = True
 
+    def _append_text(self, text: str) -> str:
+        """Join streaming text chunks; CJK targets need no inserted spaces."""
+        text = text.strip()
+        if not text:
+            return self._entry_text
+        if not self._entry_text:
+            self._entry_text = text
+        elif self.target_code in {"cmn", "jpn", "kor"}:
+            self._entry_text += text
+        else:
+            self._entry_text = f"{self._entry_text.rstrip()} {text}"
+        return self._entry_text
+
     async def _on_text(self, data: dict[str, Any]) -> None:
         if self._closed:
             return
@@ -104,10 +117,7 @@ class E2ESession:
         eos = bool(data.get("eos"))
         entry_id = self._ensure_entry()
         if text:
-            if self._entry_text:
-                self._entry_text = f"{self._entry_text.rstrip()} {text}"
-            else:
-                self._entry_text = text
+            self._append_text(text)
             await self._send(
                 {
                     "type": "translation",
@@ -278,6 +288,7 @@ class E2ESession:
                 "speaker": None,
                 "tts": True,
                 "tts_mode": "stream",
+                "pcm_stream": True,
                 "mode": "e2e",
             }
         )

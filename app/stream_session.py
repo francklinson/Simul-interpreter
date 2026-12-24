@@ -415,7 +415,6 @@ class CascadeStreamSession:
                 "text": text,
                 "language": source_label,
                 "language_code": source_code if source_code != "auto" else None,
-                "speech_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             }
         )
         same_language = source_code != "auto" and source_code == target_code
@@ -518,6 +517,7 @@ class CascadeStreamSession:
                 "speaker": self.config.speaker,
                 "tts": self.config.tts_enabled,
                 "tts_mode": self.config.tts_mode,
+                "pcm_stream": bool(self.config.tts_enabled),
                 "mode": "cascade-stream",
             }
         )

@@ -216,6 +216,7 @@ HTTP 访问保护由应用自身完成，而不是 Caddy Basic Auth。原因是�
 `SIMUL_ACCESS_TOKEN` + HttpOnly 会话 cookie，页面会先显示登录框。这样 API、WS
 和静态页面使用同一套认证，令牌也不会进入 URL。
 
+示例文件见 [deploy/simul-interpreter.env.example](../deploy/simul-interpreter.env.example)。
 在服务器上生成并写入环境文件（不要提交到 Git）：
 
 ```bash
@@ -226,29 +227,39 @@ printf 'SIMUL_ACCESS_TOKEN=%s\n' "$(openssl rand -hex 32)" \
 chmod 600 ~/.config/simul-interpreter.env
 ```
 
-让网关服务加载它：
-
-```bash
-systemctl --user edit simul-interpreter.service
-```
-
-在打开的 drop-in 中写入：
-
-```ini
-[Service]
-EnvironmentFile=%h/.config/simul-interpreter.env
-```
-
-然后执行：
+**所有 profile 网关单元**（`simul-interpreter.service`、
+`simul-interpreter-simul-gateway.service`、`simul-interpreter-cosyvoice-gateway.service`、
+`simul-interpreter-stream-gateway.service`）都已内置
+`EnvironmentFile=-%h/.config/simul-interpreter.env`，不需要再为每个服务手工写 drop-in。
+切换模式后新网关会加载同一个 token，认证不会静默失效。写入后执行：
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user restart simul-interpreter.service
+systemctl --user restart simul-interpreter.service  # 或当前 profile 的网关
 ```
 
+如使用自定义路径，可用 `SIMUL_ENV_FILE` 覆盖（`use_*_stack.sh` 和
+`acceptance_check.sh` 会读取同一变量与默认文件）。
+
 访问 `https://interpreter.example.com/` 会看到令牌登录页；登录后 cookie 默认有效
-12 小时。`/logout` 可以退出登录。未配置 `SIMUL_ACCESS_TOKEN` 时不启用认证，只适合
-本机/受信网络调试，**不要这样暴露到公网**。
+12 小时。退出登录使用 `POST /logout`（或 `POST /api/logout`）；GET `/logout` 返回
+405。未配置 `SIMUL_ACCESS_TOKEN` 时不启用认证，只适合本机/受信网络调试，
+**不要这样暴露到公网**；若 `SIMUL_HOST` 绑定非回环地址且没有设置 token，网关会
+拒绝启动。
+
+安全细节：
+
+- 登录失败按客户端 IP 与全局限流（默认 5 次/60s/IP、全局 30 次/60s；环境变量
+  `SIMUL_LOGIN_WINDOW_SECONDS`、`SIMUL_LOGIN_MAX_FAILURES`、
+  `SIMUL_LOGIN_GLOBAL_MAX_FAILURES`），超限返回 429 + `Retry-After`；失败日志只记录
+  IP，不记录 token。
+- `/ws/stream` 在 accept 前校验认证与浏览器 `Origin`：默认要求与请求 `Host` 同源；
+  反向代理改写 Host 或使用额外域名时，可通过 `SIMUL_ALLOWED_ORIGINS`
+  （逗号分隔，如 `https://interpreter.example.com`）显式放行。无 `Origin` 的原生/
+  CLI 客户端允许连接。
+- 单会话门闸与模式切换使用原子状态；会话进行中或模式切换中拒绝新会话。
+- `/api/ready` 保持匿名给编排器；`/api/health`、`/metrics`、`/ws/stream` 等受保护
+  接口需要登录或 Bearer 令牌；未认证访问 `/api/health` 返回 401。
 
 `/api/ready` 为了给编排器做就绪探针而保持匿名；其他 API、`/metrics` 和
 `/ws/stream` 都需要登录或 Bearer 令牌。Prometheus 可用：
@@ -286,11 +297,15 @@ curl -H "Authorization: Bearer 你的 SIMUL_ACCESS_TOKEN" \
   https://interpreter.example.com/metrics | head
 ```
 
-服务端可运行一键验收（需在环境中提供同一个令牌）：
+服务端可运行一键验收（会自动读取 `~/.config/simul-interpreter.env` 或
+`SIMUL_ENV_FILE` 中的令牌；也可临时导出 `SIMUL_ACCESS_TOKEN`）：
 
 ```bash
-SIMUL_ACCESS_TOKEN='你的令牌' ./scripts/acceptance_check.sh
+./scripts/acceptance_check.sh
 ```
+
+启用认证时，验收会额外断言未认证访问 `/api/health` 返回 401；`/api/ready` 保持
+匿名可访问。每次切换 profile（级联 / Simul / CosyVoice / 流式）后都应重跑一次。
 
 然后用 Chrome/Chromium 打开 `https://interpreter.example.com/`，确认：
 
@@ -347,7 +362,15 @@ WebSocket 基准。
 | `SIMUL_MT_OLLAMA_URL` | URL | Ollama 地址，默认 `http://127.0.0.1:11434` |
 | `SIMUL_MT_OLLAMA_MODEL` | model 名称 | 默认 `simul-hy-mt2-7b-q4` |
 | `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
-| `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证 |
+| `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证；非回环 `SIMUL_HOST` 下缺失会拒绝启动 |
+| `SIMUL_ALLOWED_ORIGINS` | 逗号分隔 URL | 额外允许的 WebSocket Origin；默认同源（与请求 Host 比对） |
+| `SIMUL_LOGIN_WINDOW_SECONDS` | 整数 | 登录失败限流窗口，默认 60 |
+| `SIMUL_LOGIN_MAX_FAILURES` | 整数 | 每 IP 窗口内失败上限，默认 5 |
+| `SIMUL_LOGIN_GLOBAL_MAX_FAILURES` | 整数 | 全局窗口内失败上限，默认 30 |
+| `SIMUL_HOST` | 地址 | 默认 `127.0.0.1`；绑定非回环地址必须同时设置 token |
+| `SIMUL_MT_MAX_CHARS` | 整数 | MT 单次请求文本上限，默认 8000 |
+| `SIMUL_MT_TIMEOUT_SECONDS` | 秒 | MT 每请求截止时间（Ollama 超时 / transformers 逐 token 检查），默认 60 |
+| `SIMUL_MT_MAX_NEW_TOKENS` | 整数 | MT 生成上限，默认 1024 |
 | `SIMUL_SIMUL_URL` | WebSocket URL | SimulS2ST-Omni 服务地址，默认 `ws://127.0.0.1:8766` |
 | `SIMUL_SKIP_CASCADE` | `1`/`0` | Simul profile 置 `1`：不加载级联 ASR/TTS，释放约 6.4GB 显存；模式选项保留，选择级联/Seamless 时自动切回级联 profile |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
@@ -393,8 +416,9 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 
 ## 8. 当前限制与下一步
 
-- 单会话：网关的 `session_gate` 会拒绝第二个并发会话。多用户需要先完成 worker
-  池、GPU 调度和队列设计，不能简单去掉锁。
+- 单会话：网关的 `session_gate` 原子拒绝第二个并发会话，模式切换期间也拒绝新会话。
+  多用户需要先完成 worker 池、GPU 调度和队列设计，不能简单去掉锁。
+- 克隆参考音频不跨请求缓存；合成结束即删除临时文件（单次请求期间会短暂落盘）。
 - 远程网络会增加 RTT；本机基准为 P50 0.87 秒，远程应以 1–2 秒预算验收。
 - 当前只有共享访问令牌，没有用户级账号、细粒度权限、审计和配额；适合小规模
   个人/团队。要做完整账号体系需要额外认证层。

@@ -5,7 +5,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import threading
 import time
+from collections import defaultdict, deque
+from urllib.parse import urlparse
 
 from fastapi import Request, WebSocket
 from starlette.responses import Response
@@ -13,6 +16,16 @@ from starlette.responses import Response
 ACCESS_TOKEN = os.environ.get("SIMUL_ACCESS_TOKEN", "").strip()
 COOKIE_NAME = "simul_session"
 SESSION_TTL_SECONDS = 12 * 60 * 60
+LOGIN_WINDOW_SECONDS = int(os.environ.get("SIMUL_LOGIN_WINDOW_SECONDS", "60") or 60)
+LOGIN_MAX_FAILURES = int(os.environ.get("SIMUL_LOGIN_MAX_FAILURES", "5") or 5)
+LOGIN_GLOBAL_MAX_FAILURES = int(
+    os.environ.get("SIMUL_LOGIN_GLOBAL_MAX_FAILURES", "30") or 30
+)
+ALLOWED_ORIGINS = {
+    item.strip().rstrip("/")
+    for item in os.environ.get("SIMUL_ALLOWED_ORIGINS", "").split(",")
+    if item.strip()
+}
 
 
 def enabled() -> bool:
@@ -39,13 +52,23 @@ def verify_session(value: str | None) -> bool:
         return False
     if expires < int(time.time()):
         return False
-    return hmac.compare_digest(signature, _signature(expires))
+    try:
+        return hmac.compare_digest(
+            signature.encode("utf-8"), _signature(expires).encode("utf-8")
+        )
+    except (UnicodeEncodeError, TypeError):
+        return False
 
 
 def verify_token(token: str | None) -> bool:
     if not ACCESS_TOKEN or not token:
         return False
-    return hmac.compare_digest(token, ACCESS_TOKEN)
+    try:
+        return hmac.compare_digest(
+            token.encode("utf-8"), ACCESS_TOKEN.encode("utf-8")
+        )
+    except (UnicodeEncodeError, TypeError):
+        return False
 
 
 def _bearer(headers: object) -> str | None:
@@ -72,6 +95,102 @@ def websocket_authenticated(websocket: WebSocket) -> bool:
     return verify_token(
         websocket.headers.get("x-access-token") or _bearer(websocket.headers)
     )
+
+
+def origin_allowed(headers: object) -> bool:
+    """Validate the browser Origin header for WebSocket handshakes.
+
+    Browsers always send Origin for cross-origin WebSocket attempts.  Explicit
+    allow-list entries take precedence; otherwise the Origin's host must match
+    the request Host (same-origin).  Missing Origin is allowed for native/CLI
+    clients, which are not subject to browser CSRF.
+    """
+    origin = (getattr(headers, "get", lambda *_: None)("origin") or "").strip()
+    if not origin:
+        return True
+    normalized = origin.rstrip("/")
+    if ALLOWED_ORIGINS:
+        return normalized in ALLOWED_ORIGINS
+    host = (getattr(headers, "get", lambda *_: None)("host") or "").strip().lower()
+    if not host:
+        return False
+    try:
+        parsed = urlparse(normalized)
+    except Exception:  # noqa: BLE001
+        return False
+    return parsed.scheme in {"http", "https"} and parsed.netloc.lower() == host
+
+
+class LoginLimiter:
+    """Small in-memory failed-login limiter (per client IP + global)."""
+
+    def __init__(
+        self,
+        *,
+        window_seconds: int = LOGIN_WINDOW_SECONDS,
+        max_failures: int = LOGIN_MAX_FAILURES,
+        global_max_failures: int = LOGIN_GLOBAL_MAX_FAILURES,
+    ) -> None:
+        self.window = max(1, int(window_seconds))
+        self.max_failures = max(1, int(max_failures))
+        self.global_max_failures = max(1, int(global_max_failures))
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
+        self._global: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def _prune(self, now: float) -> None:
+        cutoff = now - self.window
+        for key in list(self._failures):
+            queue = self._failures[key]
+            while queue and queue[0] < cutoff:
+                queue.popleft()
+            if not queue:
+                del self._failures[key]
+        while self._global and self._global[0] < cutoff:
+            self._global.popleft()
+
+    def allow(self, key: str) -> tuple[bool, int]:
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            queue = self._failures.get(key)
+            per_ip_blocked = queue is not None and len(queue) >= self.max_failures
+            global_blocked = len(self._global) >= self.global_max_failures
+            if not per_ip_blocked and not global_blocked:
+                return True, 0
+            ages: list[float] = []
+            if per_ip_blocked and queue:
+                ages.append(now - queue[0])
+            if global_blocked and self._global:
+                ages.append(now - self._global[0])
+            retry = max(1, int(self.window - min(ages) + 0.999))
+            return False, retry
+
+    def fail(self, key: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            self._failures[key].append(now)
+            self._global.append(now)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._failures.clear()
+            self._global.clear()
+
+
+LOGIN_LIMITER = LoginLimiter()
+
+
+def client_key(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return getattr(request.client, "host", None) or "unknown"
 
 
 def _secure(request: Request) -> bool:

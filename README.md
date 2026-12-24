@@ -54,9 +54,11 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待（级联 profile）
 - 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
-  （Prometheus）。已接入会话、阶段延迟、首音、回退、错误和 GPU 显存/利用率指标
+  （Prometheus）。已接入会话、阶段延迟、首音、错误和 GPU 显存/利用率指标
 - 远程部署默认通过 **Caddy HTTPS + 应用内访问令牌** 暴露：登录页使用 HttpOnly
-  会话 cookie，API 和 WebSocket 都受保护；详见
+  会话 cookie，API 和 WebSocket 都受保护；所有 profile 网关统一加载
+  `~/.config/simul-interpreter.env`，模式切换不会丢失认证；非回环地址未设置令牌时
+  拒绝启动；登录失败有限流，WebSocket 握手校验 Origin；详见
   [docs/deployment.md](docs/deployment.md)
 - 已用开源数据建立 ASR / MT / TTS 评测基线，评测集和结果见
   [docs/evaluation.md](docs/evaluation.md)
@@ -86,6 +88,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
+- [代码评审修复记录（2026-12-24）](docs/code-review-fixes-2026-12-24.md)
 - [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、
@@ -287,7 +290,7 @@ curl http://127.0.0.1:8002/health
 curl http://127.0.0.1:8093/health
 curl http://127.0.0.1:8000/
 
-# 一键验收（远程启用访问令牌时导出 SIMUL_ACCESS_TOKEN）
+# 一键验收（自动读取 ~/.config/simul-interpreter.env 或 SIMUL_ENV_FILE 中的令牌）
 ./scripts/acceptance_check.sh
 
 # 停止
@@ -321,10 +324,15 @@ MT 7B 由系统级 `ollama.service` 承载；重装/换机器后先执行
 - `/api/ready`：就绪探针，未就绪时返回 503；
 - `/metrics`：Prometheus 指标（会话、阶段延迟、首音、TTS 模式、错误等）。
 
-默认不启用认证，适合本机使用。远程部署时设置 `SIMUL_ACCESS_TOKEN` 后，访问
-`/` 会先看到令牌登录页；登录后使用 HttpOnly 会话 cookie，API 和 WebSocket 都自动
-带认证。`/api/ready` 为编排器保持匿名，其余受保护接口也支持
-`Authorization: Bearer <token>`。
+默认不启用认证，适合本机使用。远程部署时在 `~/.config/simul-interpreter.env`
+设置 `SIMUL_ACCESS_TOKEN`；所有四个网关单元都会加载同一个文件，切换级联 / Simul /
+CosyVoice / 流式模式后认证不会丢失。访问 `/` 会先看到令牌登录页；登录后使用
+HttpOnly 会话 cookie，API 和 WebSocket 都带认证。`/api/ready` 为编排器保持匿名，
+其余受保护接口也支持 `Authorization: Bearer <token>`。`/api/health` 在启用认证后
+未登录返回 401；`/logout` 仅接受 POST（`/api/logout` 同）。登录按 IP 与全局限流
+（默认 5 次/60s/IP、全局 30 次/60s，可用 `SIMUL_LOGIN_*` 调整）；WebSocket 校验
+浏览器 `Origin`（同源或 `SIMUL_ALLOWED_ORIGINS` 白名单）。绑定非回环
+`SIMUL_HOST` 且未设置令牌时网关拒绝启动。
 
 Caddy 在这里只负责 TLS 和反向代理，不负责访问控制；完整远程部署、登录、健康
 探针和 Prometheus 示例见 [docs/deployment.md](docs/deployment.md)。
@@ -450,7 +458,8 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
   葡萄牙语和俄语使用可跨语言音色，可能带口音。
 - CosyVoice3 模式：标准语言不含葡语；方言目标是“中文译文 + 方言语音”，不是方言
   书面翻译；音色克隆只取第一段源语音、只支持单说话人，首音约 1–1.6s；该 profile
-  不加载 Seamless；克隆参考音频仅用于本会话，请确保已获说话人同意。详见
+  不加载 Seamless；克隆参考音频只在单次请求期间写入私有临时文件（目录 0700、文件
+  0600），请求结束即删除；请确保已获说话人同意。详见
   [CosyVoice3 模式](docs/cosyvoice-mode.md)。
 - 流式级联：实验模式，主要优化中英文；按标点/0.55s 稳定切分，译文可能较碎；没有
   稳定前缀重译/字幕修订；建议耳机避免 TTS 回采；Confucius4-R2T2 权重为 NetEase

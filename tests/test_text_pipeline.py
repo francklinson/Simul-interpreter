@@ -46,6 +46,28 @@ class TTSTextNormalizerTests(unittest.TestCase):
             "30 degrees Celsius, for example this.",
         )
 
+    def test_invalid_dates_are_not_rewritten(self) -> None:
+        normalizer = TTSTextNormalizer()
+        self.assertEqual(normalizer.normalize("2026-13-45 and 2026-02-30", "zh"), "2026-13-45 and 2026-02-30")
+        self.assertEqual(normalizer.normalize("2026-99-99 and 2026-02-30", "en"), "2026-99-99 and 2026-02-30")
+        self.assertEqual(normalizer.normalize("25:99 and 14:30", "zh"), "25:99 and 14点30分")
+
+    def test_currency_with_thousands(self) -> None:
+        normalizer = TTSTextNormalizer()
+        self.assertEqual(
+            normalizer.normalize("€1,234.50 £1,234.50 $1,250.50", "en"),
+            "1,234.50 euros 1,234.50 pounds 1,250.50 dollars",
+        )
+        self.assertEqual(
+            normalizer.normalize("€1,234.50 £1,234.50 ¥1,200", "zh"),
+            "1,234.50欧元 1,234.50英镑 1,200元",
+        )
+
+    def test_heading_after_newline_is_removed(self) -> None:
+        normalizer = TTSTextNormalizer()
+        self.assertEqual(normalizer.normalize("a\n# b\n## c", "en"), "a b c")
+        self.assertEqual(normalizer.normalize("a\n# b", "zh"), "a b")
+
     def test_symbol_rules_leave_other_languages_alone(self) -> None:
         normalizer = TTSTextNormalizer()
         self.assertEqual(

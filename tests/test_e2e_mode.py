@@ -34,6 +34,14 @@ class E2ESessionTests(unittest.IsolatedAsyncioTestCase):
             [m["id"] for m in ws.messages if m["type"] == "tts_end"], [1]
         )
 
+    async def test_chinese_chunks_are_joined_without_spaces(self) -> None:
+        ws = _FakeWebSocket()
+        session = E2ESession(ws, "cmn", "http://127.0.0.1:8000")
+        await session._on_text({"payload": "你好", "eos": False})
+        await session._on_text({"payload": "世界", "eos": True})
+        translations = [m for m in ws.messages if m["type"] == "translation"]
+        self.assertEqual(translations[-1]["text"], "你好世界")
+
     async def test_speech_is_encoded_as_16khz_pcm(self) -> None:
         ws = _FakeWebSocket()
         session = E2ESession(ws, "eng", "http://127.0.0.1:8000")

@@ -584,11 +584,18 @@ class LiveSession:
                 if response.status_code >= 400:
                     body = await response.aread()
                     raise RuntimeError(self._error_detail(body))
+                carry = bytearray()
                 async for chunk in response.aiter_bytes():
                     if self._closed:
                         break
                     if not chunk:
                         continue
+                    carry.extend(chunk)
+                    usable = len(carry) - (len(carry) % 2)
+                    if not usable:
+                        continue
+                    aligned = bytes(carry[:usable])
+                    del carry[:usable]
                     if not got_audio:
                         got_audio = True
                         ttft_ms = (time.perf_counter() - started) * 1000.0
@@ -600,10 +607,15 @@ class LiveSession:
                         {
                             "type": "pcm",
                             "id": item.id,
-                            "data": base64.b64encode(chunk).decode("ascii"),
+                            "data": base64.b64encode(aligned).decode("ascii"),
                             "sample_rate": 24000,
                             "channels": 1,
                         }
+                    )
+                if carry:
+                    log.warning(
+                        "dropping %d trailing byte(s) of unaligned CosyVoice PCM",
+                        len(carry),
                     )
         except asyncio.CancelledError:
             raise
@@ -681,6 +693,10 @@ class LiveSession:
                 "speaker": self.config.speaker,
                 "tts": self.config.tts_enabled,
                 "tts_mode": self.config.tts_mode,
+                "pcm_stream": bool(
+                    self.config.tts_enabled
+                    and self.config.tts_mode in {"stream", "cosyvoice"}
+                ),
             }
         )
         await self._status("listening", "正在聆听…")
