@@ -31,7 +31,7 @@ from .cosyvoice_catalog import (
 )
 from .e2e_session import E2ESession
 from .engine import AppEngine
-from .gate import SessionGate
+from .gate import SessionGate, TurnTicket
 from .languages import (
     DIALECT_NAMES,
     E2E_TARGET_CODES,
@@ -188,6 +188,13 @@ VAD_PROFILES = {
 }
 SWITCH_TIMEOUT_SECONDS = max(
     0.0, float(os.environ.get("SIMUL_SWITCH_TIMEOUT_SECONDS", "30") or 30)
+)
+QUEUE_MAX = max(0, int(os.environ.get("SIMUL_QUEUE_MAX", "8") or 8))
+QUEUE_TIMEOUT_SECONDS = max(
+    1.0, float(os.environ.get("SIMUL_QUEUE_TIMEOUT_SECONDS", "900") or 900)
+)
+MAX_SESSION_SECONDS = max(
+    0.0, float(os.environ.get("SIMUL_MAX_SESSION_SECONDS", "0") or 0)
 )
 VAD_PROFILE = os.environ.get("SIMUL_VAD_PROFILE", "fast").strip().lower()
 if VAD_PROFILE not in VAD_PROFILES:
@@ -560,7 +567,10 @@ async def lifespan(app: FastAPI):
         log.info("loaded %d glossary terms", len(app.state.mt_glossary))
     if TTS_LEXICON_FILE:
         log.info("loaded TTS lexicon for %s", ", ".join(app.state.tts_normalizer.lexicon) or "none")
-    app.state.session_gate = SessionGate(switch_timeout_seconds=SWITCH_TIMEOUT_SECONDS)
+    app.state.session_gate = SessionGate(
+        switch_timeout_seconds=SWITCH_TIMEOUT_SECONDS,
+        max_waiters=QUEUE_MAX,
+    )
     warmup_task = (
         asyncio.create_task(warmup_audiocpp(app.state.audiocpp_client, AUDIOCPP_MODEL))
         if app.state.audiocpp_client is not None
@@ -704,6 +714,12 @@ async def health() -> dict[str, Any]:
         "cascade_stream_ready": stream_ready,
         "simul": simul,
         "degraded": degraded,
+        "queue": {
+            "waiting": app.state.session_gate.queue_length,
+            "max": app.state.session_gate.max_waiters,
+            "timeout_seconds": int(QUEUE_TIMEOUT_SECONDS),
+            "max_session_seconds": int(MAX_SESSION_SECONDS),
+        },
         "asr": app.state.engine.info(),
         "mt": mt,
         "tts_backend": app.state.tts_backend,
@@ -861,12 +877,12 @@ async def switch_mode(request: Request) -> JSONResponse:
         raise HTTPException(status_code=400, detail=f"不支持的翻译模式：{mode or 'empty'}")
     gate: SessionGate = app.state.session_gate
     if not gate.begin_switch():
-        if gate.locked:
+        if gate.locked or gate.has_waiters:
             return JSONResponse(
                 status_code=409,
                 content={
                     "ok": False,
-                    "detail": "当前有同传会话在进行；请先停止会话再切换模式。",
+                    "detail": "当前有同传会话或排队用户；请等待全部结束后再切换模式。",
                 },
             )
         return JSONResponse(
@@ -999,6 +1015,180 @@ async def preview(
     )
 
 
+async def _send_queue_update(
+    websocket: WebSocket, gate: SessionGate, ticket: TurnTicket
+) -> None:
+    await websocket.send_json(
+        {
+            "type": "queued",
+            "position": ticket.position,
+            "ahead": max(0, ticket.position - 1),
+            "queue_size": gate.queue_length,
+            "max_queue": gate.max_waiters,
+            "timeout_seconds": int(QUEUE_TIMEOUT_SECONDS),
+            "message": (
+                "即将轮到您，请准备…"
+                if ticket.position <= 1
+                else f"排队中：前面还有 {ticket.position - 1} 人…"
+            ),
+        }
+    )
+
+
+async def _wait_for_turn(
+    websocket: WebSocket,
+    gate: SessionGate,
+    ticket: TurnTicket,
+    timeout_seconds: float,
+) -> bool:
+    """Wait for a queued user's turn while handling queue updates, stop and
+    disconnects.  Returns True only when the active slot has been granted
+    (ticket.event set); in that case the caller owns the slot and must release
+    it.  A cancelled/timed-out waiter is removed from the queue here.
+    """
+    started = time.monotonic()
+    deadline = started + timeout_seconds
+    metrics.QUEUE_DEPTH.set(gate.queue_length)
+    granted_metric = False
+
+    def granted() -> bool:
+        nonlocal granted_metric
+        if not granted_metric:
+            granted_metric = True
+            metrics.QUEUE_WAIT_SECONDS.observe(time.monotonic() - started)
+        return True
+
+    try:
+        await _send_queue_update(websocket, gate, ticket)
+    except Exception:  # noqa: BLE001
+        gate.cancel_waiter(ticket)
+        metrics.QUEUE_DEPTH.set(gate.queue_length)
+        return False
+
+    recv_task = asyncio.create_task(websocket.receive())
+    event_task = asyncio.create_task(ticket.event.wait())
+    last_position = ticket.position
+    try:
+        while True:
+            if ticket.event.is_set():
+                return granted()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                if ticket.event.is_set():
+                    return granted()
+                cancelled = gate.cancel_waiter(ticket)
+                metrics.QUEUE_DEPTH.set(gate.queue_length)
+                if not cancelled and ticket.event.is_set():
+                    return granted()
+                with suppress(Exception):
+                    await websocket.send_json(
+                        {
+                            "type": "error",
+                            "message": (
+                                f"排队等待超过 {int(timeout_seconds)} 秒，请稍后重新开始。"
+                            ),
+                        }
+                    )
+                    await websocket.close(code=1013)
+                return False
+            done, _pending = await asyncio.wait(
+                {recv_task, event_task},
+                timeout=min(0.5, remaining),
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if ticket.event.is_set():
+                return granted()
+            if recv_task in done:
+                try:
+                    message = recv_task.result()
+                except Exception:  # noqa: BLE001
+                    gate.cancel_waiter(ticket)
+                    metrics.QUEUE_DEPTH.set(gate.queue_length)
+                    return False
+                if message.get("type") == "websocket.disconnect":
+                    gate.cancel_waiter(ticket)
+                    metrics.QUEUE_DEPTH.set(gate.queue_length)
+                    return False
+                text = message.get("text")
+                if text:
+                    try:
+                        data = json.loads(text)
+                    except json.JSONDecodeError:
+                        data = {}
+                    kind = data.get("type")
+                    if kind == "stop":
+                        cancelled = gate.cancel_waiter(ticket)
+                        metrics.QUEUE_DEPTH.set(gate.queue_length)
+                        with suppress(Exception):
+                            await websocket.send_json(
+                                {
+                                    "type": "cancelled",
+                                    "message": "已取消排队。",
+                                    "queue_size": gate.queue_length,
+                                }
+                            )
+                        with suppress(Exception):
+                            await websocket.close(code=1000)
+                        log.info(
+                            "queued user cancelled ticket=%s queue=%s",
+                            cancelled,
+                            gate.queue_length,
+                        )
+                        return False
+                    if kind == "ping":
+                        with suppress(Exception):
+                            await websocket.send_json({"type": "pong"})
+                    elif kind == "start":
+                        with suppress(Exception):
+                            await websocket.send_json(
+                                {
+                                    "type": "error",
+                                    "message": "会话已在排队中，请等待轮到后自动开始。",
+                                }
+                            )
+                recv_task = asyncio.create_task(websocket.receive())
+            if ticket.position > 0 and ticket.position != last_position:
+                last_position = ticket.position
+                with suppress(Exception):
+                    await _send_queue_update(websocket, gate, ticket)
+            if time.monotonic() >= deadline and not ticket.event.is_set():
+                # Loop back to the deadline branch on the next iteration.
+                continue
+    finally:
+        for task in (recv_task, event_task):
+            if not task.done():
+                task.cancel()
+        for task in (recv_task, event_task):
+            with suppress(BaseException):
+                await task
+
+
+async def _run_session(session: Any, websocket: WebSocket) -> None:
+    """Run a session with an optional per-turn wall-clock cap."""
+    if MAX_SESSION_SECONDS <= 0:
+        await session.run()
+        return
+    try:
+        await asyncio.wait_for(session.run(), timeout=MAX_SESSION_SECONDS)
+    except asyncio.TimeoutError:
+        log.warning(
+            "session reached max duration %.0fs; ending turn",
+            MAX_SESSION_SECONDS,
+        )
+        with suppress(Exception):
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "message": (
+                        f"单次会话已达到 {int(MAX_SESSION_SECONDS)} 秒上限，已自动结束；"
+                        "如需继续请重新开始。"
+                    ),
+                }
+            )
+        with suppress(Exception):
+            await websocket.close(code=1000)
+
+
 @app.websocket("/ws/stream")
 async def stream(websocket: WebSocket) -> None:
     # Validate Origin and authentication before accepting the upgrade.  Browsers
@@ -1021,18 +1211,10 @@ async def stream(websocket: WebSocket) -> None:
         )
         await websocket.close(code=1013)
         return
-    if not gate.try_acquire():
-        metrics.SESSION_STATUS.labels(status="rejected").inc()
-        await websocket.send_json(
-            {
-                "type": "error",
-                "message": "已有一个同传会话正在进行。请先停止另一个标签页中的会话。",
-            }
-        )
-        await websocket.close(code=1013)
-        return
     engine: AppEngine = app.state.engine
     counted = False
+    own_turn = False
+    ticket: TurnTicket | None = None
     try:
         try:
             hello = await asyncio.wait_for(websocket.receive_json(), timeout=20.0)
@@ -1064,6 +1246,58 @@ async def stream(websocket: WebSocket) -> None:
             await websocket.close(code=1002)
             return
 
+        outcome, ticket = gate.request_turn()
+        if outcome == "switching":
+            metrics.SESSION_STATUS.labels(status="rejected").inc()
+            await websocket.send_json(
+                {"type": "error", "message": "模式正在切换中，请稍候再开始。"}
+            )
+            await websocket.close(code=1013)
+            return
+        if outcome == "full":
+            metrics.SESSION_STATUS.labels(status="rejected").inc()
+            await websocket.send_json(
+                {
+                    "type": "error",
+                    "message": (
+                        f"排队人数已达上限（{gate.max_waiters} 人），请稍后再试。"
+                    ),
+                }
+            )
+            await websocket.close(code=1013)
+            return
+        if outcome == "queued":
+            assert ticket is not None
+            metrics.SESSION_STATUS.labels(status="queued").inc()
+            log.info(
+                "session queued position=%s queue=%s max=%s",
+                ticket.position,
+                gate.queue_length,
+                gate.max_waiters,
+            )
+            granted = await _wait_for_turn(
+                websocket, gate, ticket, QUEUE_TIMEOUT_SECONDS
+            )
+            metrics.QUEUE_DEPTH.set(gate.queue_length)
+            if not granted:
+                return
+            own_turn = True
+            if not await mode_available(mode, tts_required=requested_tts):
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": "轮到时会话服务已不可用，请重新开始。",
+                    }
+                )
+                await websocket.close(code=1002)
+                return
+            log.info(
+                "queued session granted; remaining waiters=%s",
+                gate.queue_length,
+            )
+        else:
+            own_turn = True
+
         session: Any
         if mode == "e2e":
             if not await e2e_available():
@@ -1091,7 +1325,7 @@ async def stream(websocket: WebSocket) -> None:
                 tts_enabled="true",
             ).inc()
             counted = True
-            await session.run()
+            await _run_session(session, websocket)
             log.info("session end mode=e2e")
             return
 
@@ -1133,7 +1367,7 @@ async def stream(websocket: WebSocket) -> None:
                 tts_enabled="true",
             ).inc()
             counted = True
-            await session.run()
+            await _run_session(session, websocket)
             log.info("session end mode=simul")
             return
 
@@ -1217,7 +1451,7 @@ async def stream(websocket: WebSocket) -> None:
                 tts_enabled=str(tts_enabled).lower(),
             ).inc()
             counted = True
-            await session.run()
+            await _run_session(session, websocket)
             log.info("session end mode=cosyvoice")
             return
 
@@ -1292,7 +1526,7 @@ async def stream(websocket: WebSocket) -> None:
                 tts_enabled=str(tts_enabled).lower(),
             ).inc()
             counted = True
-            await session.run()
+            await _run_session(session, websocket)
             log.info("session end mode=cascade-stream")
             return
 
@@ -1380,7 +1614,7 @@ async def stream(websocket: WebSocket) -> None:
             tts_enabled=str(tts_enabled).lower(),
         ).inc()
         counted = True
-        await session.run()
+        await _run_session(session, websocket)
         log.info("session end")
     except WebSocketDisconnect:
         log.info("session disconnected")
@@ -1397,7 +1631,17 @@ async def stream(websocket: WebSocket) -> None:
         if counted:
             metrics.SESSIONS_ACTIVE.dec()
             metrics.SESSION_STATUS.labels(status="finished").inc()
-        gate.release()
+        if own_turn:
+            promoted = gate.release()
+            metrics.QUEUE_DEPTH.set(gate.queue_length)
+            if promoted is not None:
+                log.info(
+                    "queue promoted next waiter; remaining waiters=%s",
+                    gate.queue_length,
+                )
+        elif ticket is not None:
+            if gate.cancel_waiter(ticket):
+                metrics.QUEUE_DEPTH.set(gate.queue_length)
         try:
             await websocket.close()
         except Exception:  # noqa: BLE001

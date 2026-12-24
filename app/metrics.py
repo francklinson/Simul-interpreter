@@ -55,3 +55,13 @@ GPU_UTILIZATION_PERCENT = Gauge(
     "simul_gpu_utilization_percent",
     "GPU 0 utilization percent, from nvidia-smi",
 )
+
+QUEUE_DEPTH = Gauge(
+    "simul_queue_depth",
+    "Users waiting in the turn queue",
+)
+QUEUE_WAIT_SECONDS = Histogram(
+    "simul_queue_wait_seconds",
+    "Time spent waiting in the turn queue",
+    buckets=(1, 5, 15, 30, 60, 120, 300, 600, 900),
+)

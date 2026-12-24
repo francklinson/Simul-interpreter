@@ -17,8 +17,9 @@ Caddy（公网 TLS；应用内访问令牌）
   └── audio.cpp Qwen3-TTS 127.0.0.1:8093
 ```
 
-当前版本仍然是**单会话**：同一时间只允许一个同传会话。它适合一台服务器供一个人
-或少量人依次使用。多人同时使用的队列、worker 池和配额属于后续容量改造。
+当前版本同一时间只允许一个**活跃**同传会话；多人可以通过 FIFO 排队**轮流使用**
+（见 [多人排队模式](multi-user.md)），但不是多人同时说话的并发。它适合一台服务器供
+一个人或少量人**依次**使用；多人同时使用的 worker 池、并发调度和配额属于后续容量改造。
 
 ## 1. 服务器前置条件
 
@@ -261,6 +262,9 @@ systemctl --user restart simul-interpreter.service  # 或当前 profile 的网�
   反向代理改写 Host 或使用额外域名时，可通过 `SIMUL_ALLOWED_ORIGINS`
   （逗号分隔，如 `https://interpreter.example.com`）显式放行。无 `Origin` 的原生/
   CLI 客户端允许连接。
+- 单活跃会话 + FIFO 等待队列（默认最多 8 人等待、等待 900s、单次会话不限；可用
+  `SIMUL_QUEUE_MAX` / `SIMUL_QUEUE_TIMEOUT_SECONDS` / `SIMUL_MAX_SESSION_SECONDS` 调整）。
+  会话进行中或排队期间禁止切换 profile；排队/取消/超时/轮转行为见 [多人排队模式](multi-user.md)。
 - 单会话门闸与模式切换使用原子状态；会话进行中或模式切换中拒绝新会话。模式切换
   成功后旧网关保持 switching；若切换脚本在停掉旧网关前失败，该状态默认 30 秒后
   自动过期（`SIMUL_SWITCH_TIMEOUT_SECONDS` 可调），避免旧网关永久拒绝新会话。
@@ -319,7 +323,8 @@ curl -H "Authorization: Bearer 你的 SIMUL_ACCESS_TOKEN" \
 2. 页面里的设备下拉能看到麦克风和耳机；
 3. 选择真实耳机输出后点「试听」；
 4. 点「开始同传」，说话并确认浏览器收到译文和 TTS 音频；
-5. 第二个标签页尝试开始会话时应收到“已有会话”的提示（当前单会话限制）。
+5. 第二个标签页点击开始时显示「排队中：前面还有 N 人…」且按钮为「取消排队」；
+   停止第一个会话后第二个自动进入 active；或直接测试「取消排队」。
 
 本地验证记录（2026-12-21）：用 Caddy 2.11.9 的 `tls internal` 站点、临时
 `SIMUL_ACCESS_TOKEN` 和 headless Chrome 假麦克风走完整链路；登录页、会话 cookie、
@@ -379,6 +384,9 @@ WebSocket 基准。
 | `SIMUL_MT_MAX_NEW_TOKENS` | 整数 | MT 生成上限（transformers `max_new_tokens` 与 Ollama `num_predict` 共用），默认 1024 |
 | `SIMUL_TRUST_PROXY` | `1`/`0` | 是否信任 `X-Forwarded-For`；默认仅在直连回环地址时信任（Caddy 本机反代） |
 | `SIMUL_SWITCH_TIMEOUT_SECONDS` | 秒 | 模式切换后旧网关 switching 状态自动过期时间，默认 30 |
+| `SIMUL_QUEUE_MAX` | 整数 | 轮流排队最大等待人数，默认 8；满则拒绝 |
+| `SIMUL_QUEUE_TIMEOUT_SECONDS` | 秒 | 排队最长等待时间，默认 900；超时发 error 并关闭 |
+| `SIMUL_MAX_SESSION_SECONDS` | 秒 | 单次会话最长时间，默认 0（不限）；多人轮流建议设 600 |
 | `SIMUL_SIMUL_URL` | WebSocket URL | SimulS2ST-Omni 服务地址，默认 `ws://127.0.0.1:8766` |
 | `SIMUL_SKIP_CASCADE` | `1`/`0` | Simul profile 置 `1`：不加载级联 ASR/TTS，释放约 6.4GB 显存；模式选项保留，选择级联/Seamless 时自动切回级联 profile |
 | `SIMUL_COOKIE_SECURE` | `1`/`0` | 可选；默认根据 HTTPS/`X-Forwarded-Proto` 判断 |
@@ -424,8 +432,8 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 
 ## 8. 当前限制与下一步
 
-- 单会话：网关的 `session_gate` 原子拒绝第二个并发会话，模式切换期间也拒绝新会话。
-  多用户需要先完成 worker 池、GPU 调度和队列设计，不能简单去掉锁。
+- 单活跃会话：同一时间只有 1 人说话；多人通过 FIFO 排队轮流（[多人排队模式](multi-user.md)）。
+  真正的并发多用户仍需 worker 池、GPU 调度、服务层并发化/压测；不能简单去掉锁。
 - 克隆参考音频不跨请求缓存；合成结束即删除临时文件（单次请求期间会短暂落盘）。
 - 远程网络会增加 RTT；本机基准为 P50 0.87 秒，远程应以 1–2 秒预算验收。
 - 当前只有共享访问令牌，没有用户级账号、细粒度权限、审计和配额；适合小规模

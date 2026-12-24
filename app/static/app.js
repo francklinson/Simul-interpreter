@@ -91,6 +91,8 @@ const state = {
   mode: "cascade",
   profile: "cascade",
   switching: { active: false, target: null },
+  queuePosition: null,
+  cancelRequested: false,
   e2eAvailable: false,
   e2eTargets: [],
   e2eTargetMap: new Map(),
@@ -298,7 +300,12 @@ function updateLiveDot() {
 function updateMicState() {
   let text = "未开启";
   if (state.phase === "starting") {
-    text = state.micStream ? "正在采集" : "等待授权";
+    text =
+      state.queuePosition != null
+        ? "排队中"
+        : state.micStream
+          ? "正在采集"
+          : "等待授权";
   } else if (state.phase === "active") {
     text = state.vadActive ? "检测到语音" : "正在采集";
   } else if (state.phase === "stopping") {
@@ -355,7 +362,14 @@ function refreshUi() {
   if (phase === "active") {
     setServerPill("active", "同传中");
   } else if (phase === "starting" || phase === "stopping") {
-    setServerPill("busy", phase === "starting" ? "启动中" : "收尾中");
+    setServerPill(
+      "busy",
+      phase === "starting"
+        ? state.queuePosition != null
+          ? "排队中"
+          : "启动中"
+        : "收尾中"
+    );
   } else if (state.bootFailed) {
     setServerPill("error", "连接中断");
   } else if (switching) {
@@ -380,9 +394,15 @@ function refreshUi() {
     els.startBtnText.textContent = "停止同传";
     els.startIcon.innerHTML = STOP_ICON;
   } else if (phase === "starting") {
-    els.startBtn.disabled = true;
-    els.startBtnText.textContent = "正在启动…";
-    els.startIcon.innerHTML = MIC_ICON;
+    if (state.queuePosition != null) {
+      els.startBtn.disabled = false;
+      els.startBtnText.textContent = "取消排队";
+      els.startIcon.innerHTML = STOP_ICON;
+    } else {
+      els.startBtn.disabled = true;
+      els.startBtnText.textContent = "正在启动…";
+      els.startIcon.innerHTML = MIC_ICON;
+    }
   } else {
     els.startBtn.disabled = true;
     els.startBtnText.textContent = "正在收尾…";
@@ -1921,9 +1941,32 @@ function openSession() {
         return;
       }
       if (!settled) {
+        if (message.type === "queued") {
+          // The server accepted the start request but another session is
+          // active.  Keep this WebSocket open; the server will send ready
+          // when it is our turn.
+          clearTimeout(timer);
+          state.queuePosition = Number(message.position) || 1;
+          const ahead = Math.max(0, state.queuePosition - 1);
+          setStageStatus(
+            ahead === 0
+              ? "排队中：即将轮到您，请准备…"
+              : `排队中：前面还有 ${ahead} 人…`
+          );
+          refreshUi();
+          return;
+        }
+        if (message.type === "cancelled") {
+          settled = true;
+          clearTimeout(timer);
+          state.queuePosition = null;
+          reject(new Error(message.message || "已取消排队。"));
+          return;
+        }
         if (message.type === "ready") {
           settled = true;
           clearTimeout(timer);
+          state.queuePosition = null;
           state.ttsMode = message.tts_mode || "python";
           state.pcmStream = message.pcm_stream === true;
           resolve(ws);
@@ -1932,6 +1975,7 @@ function openSession() {
         if (message.type === "error") {
           settled = true;
           clearTimeout(timer);
+          state.queuePosition = null;
           reject(new Error(message.message || "本地服务拒绝了连接。"));
           return;
         }
@@ -1946,6 +1990,7 @@ function openSession() {
       }
     };
     ws.onclose = (event) => {
+      state.queuePosition = null;
       if (!settled) {
         settled = true;
         clearTimeout(timer);
@@ -1959,6 +2004,15 @@ function openSession() {
 
 function handleMessage(message) {
   switch (message.type) {
+    case "queued":
+      state.queuePosition = Number(message.position) || 1;
+      setStageStatus(
+        state.queuePosition <= 1
+          ? "排队中：即将轮到您，请准备…"
+          : `排队中：前面还有 ${state.queuePosition - 1} 人…`
+      );
+      refreshUi();
+      break;
     case "status":
       if (state.phase === "active" || state.phase === "starting") {
         setStageStatus(message.message || "正在处理…");
@@ -2100,6 +2154,8 @@ async function startSession() {
   state.pcmStream = false;
   state.phase = "starting";
   state.vadActive = false;
+  state.queuePosition = null;
+  state.cancelRequested = false;
   setStageStatus("正在准备音频输出…");
   refreshUi();
 
@@ -2114,27 +2170,36 @@ async function startSession() {
       );
     }
   }
-  setStageStatus("正在请求麦克风权限…");
+  setStageStatus("正在连接本地服务…");
   refreshUi();
 
   try {
-    const stream = await acquireMic();
-    state.micStream = stream;
-    setStageStatus("正在连接本地服务…");
-    await refreshDevices();
-    refreshUi();
-    if (state.phase !== "starting") {
-      throw new Error("已取消启动。");
-    }
+    // Queue first, then request the microphone only when it is our turn.
+    // This avoids holding an open mic (and permission prompt) while waiting.
     const ws = await openSession();
     if (state.ws !== ws || ws.readyState !== WebSocket.OPEN) {
       throw new Error("本地服务连接已断开。");
+    }
+    if (state.phase !== "starting") {
+      throw new Error("已取消启动。");
     }
     if (pcmStreamMode() && !state.streamAudioReady) {
       throw new Error("浏览器未能初始化实时音频流，无法播放 PCM 译文。");
     }
     if (!pcmStreamMode() && state.streamAudioReady) {
       await suspendStreamPlayer();
+    }
+    setStageStatus("正在请求麦克风权限…");
+    refreshUi();
+    const stream = await acquireMic();
+    state.micStream = stream;
+    await refreshDevices();
+    refreshUi();
+    if (state.phase !== "starting") {
+      throw new Error("已取消启动。");
+    }
+    if (state.ws !== ws || ws.readyState !== WebSocket.OPEN) {
+      throw new Error("本地服务连接已断开。");
     }
     setStageStatus("正在启动音频采集…");
     resetTranscript();
@@ -2143,12 +2208,20 @@ async function startSession() {
       throw new Error("本地服务连接已断开。");
     }
     state.phase = "active";
+    state.queuePosition = null;
     refreshUi();
     saveSettings();
   } catch (err) {
-    console.error("start failed", err);
+    const cancelled = state.cancelRequested;
+    state.cancelRequested = false;
     cleanupFailedStart();
-    showBanner(err.message || String(err), "start");
+    if (cancelled) {
+      // User pressed "取消排队": closing the socket rejects openSession by design.
+      hideBanner();
+    } else {
+      console.error("start failed", err);
+      showBanner(err.message || String(err), "start");
+    }
   }
 }
 
@@ -2169,9 +2242,27 @@ function cleanupFailedStart() {
     }
   }
   state.vadActive = false;
+  state.queuePosition = null;
   state.phase = "idle";
   refreshUi();
   void suspendStreamPlayer();
+}
+
+function cancelStarting() {
+  if (state.phase !== "starting") return;
+  state.cancelRequested = true;
+  const ws = state.ws;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    try {
+      ws.close(1000);
+    } catch {
+      /* ignore */
+    }
+  } else {
+    cleanupFailedStart();
+    state.cancelRequested = false;
+    hideBanner();
+  }
 }
 
 async function stopSession() {
@@ -2209,6 +2300,7 @@ function finishStop(timedOut) {
     }
   }
   state.vadActive = false;
+  state.queuePosition = null;
   state.phase = "idle";
   refreshUi();
   if (timedOut) {
@@ -2226,6 +2318,8 @@ function bindEvents() {
       stopSession();
     } else if (state.phase === "idle") {
       startSession();
+    } else if (state.phase === "starting" && state.queuePosition != null) {
+      cancelStarting();
     }
   });
 

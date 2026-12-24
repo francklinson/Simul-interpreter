@@ -96,6 +96,18 @@ class GatewaySecurityTests(unittest.TestCase):
             self.assertEqual(response.status_code, 409)
             self.assertIn("切换中", response.json()["detail"])
             gate.end_switch()
+
+            # A queued user also blocks profile switching.
+            _outcome, waiter = gate.request_turn()  # active
+            _outcome2, queued = gate.request_turn()
+            self.assertIsNotNone(queued)
+            response = self.client.post(
+                "/api/mode", json={"mode": "cascade-stream"}, headers=headers
+            )
+            self.assertEqual(response.status_code, 409)
+            self.assertIn("排队", response.json()["detail"])
+            gate.cancel_waiter(queued)
+            gate.release()
         finally:
             if previous is None:
                 delattr(app.state, "session_gate")

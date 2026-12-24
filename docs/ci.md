@@ -12,7 +12,7 @@ RUN_FRONTEND_SMOKE=1 CHROME_BIN=/opt/google/chrome/chrome ./scripts/ci_check.sh
 
 1. `ruff check app tests scripts`（配置见 `pyproject.toml`：`E4/E7/E9/F/I`，line-length 120）
 2. `mypy app`（增量配置；`ignore_missing_imports=true`，第三方/旧模块未强制 strict）
-3. `python -m unittest discover -s tests`（60 tests）
+3. `python -m unittest discover -s tests`（64 tests）
 4. `node --check app/static/app.js`
 5. 所有 `scripts/*.sh` 的 `bash -n`
 6. 可选：`scripts/frontend_smoke.py`（无模型依赖的浏览器冒烟）
@@ -47,12 +47,15 @@ RUN_FRONTEND_SMOKE=1 CHROME_BIN=/opt/google/chrome/chrome ./scripts/ci_check.sh
   - 无 pageerror / console error。
 - 不覆盖：真实麦克风/WebSocket/服务端模式切换；那些由运行态 CDP 验收与
   `tests/test_gateway_security.py` 等覆盖。P1-7（音频队列失败）仍无自动化浏览器用例。
+- 排队 UI 的实机冒烟单独提供：`CHROME_BIN=... .venv/bin/python
+  scripts/frontend_queue_smoke.py`（需要运行中的 `cascade-stream` 网关、假麦克风；
+  验证 A active、B 排队/取消、A 停止后 B 自动轮转；不放入 GitHub CI 的 stub job）。
 
 ## 当前检查结果（2026-12-25）
 
 - `ruff check app tests scripts` → All checks passed
 - `mypy app` → Success: no issues found
-- `unittest discover -s tests` → **60 passed**
+- `unittest discover -s tests` → **64 passed**
 - `node --check app/static/app.js`、`bash -n scripts/*.sh` → 通过
 - `scripts/frontend_smoke.py`（系统 Chrome）→ `FRONTEND_SMOKE_OK`
 - `.github/workflows/ci.yml` → 本地 YAML 解析通过；未在 GitHub 执行

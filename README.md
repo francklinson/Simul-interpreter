@@ -54,8 +54,10 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   历史 0.87s / 0.92s 基线与用例重建说明见 [docs/performance.md](docs/performance.md)
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待（级联 profile）
-- 观测接口：`/api/health`（组件状态）、`/api/ready`（就绪探针）、`/metrics`
-  （Prometheus）。已接入会话、阶段延迟、首音、错误和 GPU 显存/利用率指标
+- **多人轮流用**：同一时间 1 个活跃会话 + FIFO 排队；排队显示位置/可取消，轮到时
+  自动进入；有会话或队列时禁止切 profile；详见 [多人排队模式](docs/multi-user.md)
+- 观测接口：`/api/health`（组件状态 + `queue`）、`/api/ready`（就绪探针）、`/metrics`
+  （Prometheus）。已接入会话、排队深度/等待、阶段延迟、首音、错误和 GPU 显存/利用率指标
 - 远程部署默认通过 **Caddy HTTPS + 应用内访问令牌** 暴露：登录页使用 HttpOnly
   会话 cookie，API 和 WebSocket 都受保护；所有 profile 网关统一加载
   `~/.config/simul-interpreter.env`，模式切换不会丢失认证；非回环地址未设置令牌时
@@ -93,6 +95,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [Caddy + token 远程形态验收（2026-12-25）](docs/remote-caddy-acceptance-2026-12-25.md)
 - [模型、许可与路径清单（2026-12-25）](docs/model-manifest.md)
 - [CI、ruff / mypy 与前端冒烟](docs/ci.md)
+- [多人轮流用：FIFO 排队模式](docs/multi-user.md)
 - [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、
@@ -326,7 +329,8 @@ MT 7B 由系统级 `ollama.service` 承载；重装/换机器后先执行
 
 - `/api/health`：组件级健康信息，包含 `ready` / `degraded`；
 - `/api/ready`：就绪探针，未就绪时返回 503；
-- `/metrics`：Prometheus 指标（会话、阶段延迟、首音、TTS 模式、错误等）。
+- `/metrics`：Prometheus 指标（会话、排队深度/等待、阶段延迟、首音、TTS 模式、错误等）；
+  `/api/health` 含 `queue` 字段（等待人数/上限/超时/单次会话上限）。
 
 默认不启用认证，适合本机使用。远程部署时在 `~/.config/simul-interpreter.env`
 设置 `SIMUL_ACCESS_TOKEN`；所有四个网关单元都会加载同一个文件，切换级联 / Simul /
@@ -444,7 +448,9 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 
 ## 已知限制
 
-- 单会话、单人说话；不支持说话人分离和多人重叠语音。
+- 同一时间只有 1 个活跃会话、1 人说话；多人可 **FIFO 排队轮流**（见
+  [多人排队模式](docs/multi-user.md)），不支持同时说话/说话人分离/重叠语音；
+  认证仍是共享 token，没有每用户账号和独立配额。
 - 句子级同传，没有逐字流式字幕，也没有边识别边增量翻译；流式的是 TTS 音频。
 - 级联模式目标语言只有 10 种，受本机 TTS 模型能力限制；端到端模式支持
   SeamlessStreaming 的 36 个语音目标，但没有源文字幕和可选择音色，中文方言仅支持
@@ -481,4 +487,5 @@ Qwen3-ASR 的 22 种中文方言、Hy-MT2 的 33 个语种及 5 种民汉/方言
 - 为了保留回退路径，Python Qwen3-TTS 和 audio.cpp TTS 会同时加载同一组权重，
   显存占用高于只运行一条 TTS 路径。
 - 每段语音输入最多约 5.5 秒，超过会强制切段；这会影响长句的翻译完整性。
-- 这不是面向公网的多人服务；默认只绑定本机回环地址。
+- 默认只绑定本机回环地址；共享 token + FIFO 排队面向小团队轮流使用，不是公网多租户
+  服务（无每用户账号/配额/审计，也不支持同时说话）。
