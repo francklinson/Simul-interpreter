@@ -1,10 +1,15 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 import sys, os, io, json, time, random, statistics
 from pathlib import Path
 import pyarrow.parquet as pq, soundfile as sf
-ROOT=Path('/home/zhouchenghao/Audio/cascade-research')
+ROOT=_RESEARCH
 sys.path.insert(0,str(ROOT/'repos/FireRedASR2S/fireredasr2s'))
 from fireredasr2.asr import FireRedAsr2, FireRedAsr2Config
-DATA=Path('/home/zhouchenghao/Audio/simul-interpreter/data/eval/fleurs')
+DATA=_EVAL/'fleurs'
 LANGS={'cmn_hans_cn':('Chinese',True,'cer'),'en_us':('English',False,'wer'),'yue_hant_hk':('Cantonese',True,'cer')}
 LIMIT=int(sys.argv[1]) if len(sys.argv)>1 else 50
 SEED=20261221

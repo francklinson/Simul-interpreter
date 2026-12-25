@@ -400,10 +400,13 @@ sudo loginctl enable-linger "$USER"
 ./scripts/acceptance_check.sh
 ```
 
-> 说明：`install_envs.sh` 目前不含 `modelscope`；`download_models.py` 未固定 upstream
-> revision；`config/audiocpp-stream-asr.json` 的权重路径是本机绝对路径。新机器部署需
-> 按 [model-manifest.md](../model-manifest.md) 的缺口清单调整；这些已知问题不影响本机
-> 已验证部署，但影响"一条命令在干净机器复现"。
+> 说明（2026-12-25 晚更新）：`install_envs.sh` 现已安装 `modelscope`、cmake、ninja；
+> `download_models.py` 支持 `--revision` 与 `download_manifest.json`（upstream revision
+> 仍待确认）；`config/audiocpp-stream-asr.json` 已改为相对路径；新增
+> [REPRODUCING.md](../../REPRODUCING.md)、`scripts/preflight_check.sh`、
+> `scripts/build_audiocpp.sh`。**仍不能"一条命令在干净机器复现"**：外部工作区
+> （Cosy/Confucius/Seamless/Simul）与权重、许可、完整 lockfile、真实 3/8 卡验收仍需人工/目标硬件；
+> 详见 [deployment.md §9](../deployment.md) 与 [model-manifest.md](../model-manifest.md)。
 
 ### 4.5 Profile 与切换
 
@@ -650,7 +653,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 | 方案 | 特点 | 优点 | 缺点 / 缺口 | 当前状态 |
 |---|---|---|---|---|
-| **A. 当前手动 + 外部工作区** | 本机环境 + `models/` + `~/Audio/cascade-research` + `~/Audio/audio.cpp` + `e2e-repro` | 已验证、灵活；可按需装单模式 | 新机器需手工准备；路径绝对；未 pin revision；`install_envs.sh` 缺 modelscope；外部权重许可/版本需人工确认 | **当前**；最快能跑 |
+| **A. 手动 + 外部工作区 + 自检/构建脚本** | 本机环境 + `models/` + 外部工作区；`download_models.py`/`build_audiocpp.sh`/`preflight_check.sh`/`REPRODUCING.md` | 已验证、灵活；单卡级联与 P1/P2 可按文档复现；路径/modelscope/构建脚本已修 | 外部工作区/权重需手工准备；upstream revision 未固定；无 lockfile；外部权重许可/版本需人工确认 | **当前**；最快能跑；全量/多卡仍非一键 |
 | **B. 固定版本离线安装器** | 固定模型 revision/哈希、依赖锁、生成配置模板、许可归档 | 可复现、可交付、可审计；适合对外 | 需要把外部工作区/补丁/许可收口；工作量大；模型/环境更新需重建 | 未做；清单/哈希已部分准备（`docs/model-manifest.md`） |
 | **C. Docker/Compose** | 镜像内置网关/服务；GPU 挂载；Caddy compose | 环境一致、易部署；适合团队/CI | GPU/audio.cpp/Seamless/模型体积；多运行时容器化复杂；镜像分发/许可 | 有 `deploy/compose.caddy.yaml`；**未完整验证** |
 | **D. 多机/多卡部署** | 每台一套栈 + LB/VPN | 容量/可用性；可跨机扩展 | 硬件成本；状态/队列/证书/监控分布式；运维复杂 | 未做（§5.4 C） |
@@ -688,7 +691,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | 内网 Caddy | tls internal 8443 | 无域名也可 HTTPS | 需信任 CA、仅内网 | localhost 已验证 |
 | Docker | 容器化 Caddy+网关 | 环境一致、易分发 | GPU/外部权重/未完整验证 | 可选，待验证 |
 | VPN/SSH | 隧道访问 | 不暴露公网、安全 | 接入成本、粒度粗 | 可加固 |
-| 当前手动交付 | 外部工作区+本机 env | 已验证、灵活 | 不可复现、路径绝对、未 pin | 当前 |
+| 当前手动交付 + 自检脚本 | 外部工作区+本机 env+REPRODUCING/preflight | 已验证、灵活；单卡级联/门户可复现 | 外部工作区/权重仍需手工；未 pin revision/无 lockfile；真实多卡未验 | 当前 |
 | 固定离线安装 | 固定 revision/哈希/许可 | 可复现、可交付 | 工作量大、未做 | 下一步交付 |
 | VAD/提交调参 | 更快/更早提交 | 首音省 50–400ms | 质量/碎片风险 | 优先 A/B |
 | 懒加载回退 | 按需加载 Python TTS | 省 2–3GB | 回退首次变慢 | 显存优化 |
@@ -1144,8 +1147,9 @@ flowchart LR
   远程客户端待实测。
 - **不要写**："Confucius Apache-2.0" → NetEase Model Use License；Seamless 是
   CC-BY-NC-4.0；CosyVoice 权重许可需复核。
-- **不要写**："模型已固定版本、可完全离线复现" → download 未 pin revision、依赖外部
-  工作区、install envs 缺 modelscope、stream 配置绝对路径；这些是已知缺口。
+- **不要写**："模型已固定版本、可完全离线复现" → 现在支持 `--revision` 并记录 manifest，
+  但 upstream revision 未确认；仍依赖外部工作区/权重/许可，无完整 lockfile；真实多卡未验。
+  （`modelscope`、stream 配置绝对路径、audio.cpp 构建脚本、自检脚本已补；见 REPRODUCING.md。）
 - **不要写**："131 个测试覆盖所有路径" → 131 单测 + GitHub Actions 已通过；前端/排队/门户是
   浏览器冒烟；VAD/LiveSession、真实多卡等仍有盲区。
 - **不要写**："8×4090 / 3 卡已经实测通过" → P1 只在单卡 3090 上实测；3/8 卡调度由测试用
@@ -1196,12 +1200,13 @@ flowchart LR
   是下一步产品化方向（见 2026-12-25 讨论）。
 - 模型供应链：未 pin upstream revision；`trust_remote_code=True`；外部工作区；
   CosyVoice/Confucius 许可以及权重目录缺独立 LICENSE 需复核。
-- 部署复现：`install_envs.sh` 缺 modelscope；stream ASR 配置绝对路径；TTS 回退重复
-  加载；启动/切换 6–20s。
+- 部署复现：`modelscope`、stream 配置相对路径、audio.cpp 构建脚本、自检脚本已补；
+  upstream revision 未固定、外部工作区/权重/许可仍需手工、无完整 lockfile；TTS 回退重复
+  加载；启动/切换 6–20s；真实 3/8 卡未验收。
 - 质量：流式译文碎片；CosyVoice 方言/MOS；Seamless 日语；Simul 仅中英；VAD fast
   更大回归集；MT context 的多段 A/B 未在当前基准覆盖。
 - 测试/CI：前端 P1-7 等仍无自动化；VAD、LiveSession fake 端到端测试缺失；GitHub
-  Actions 尚未实际运行；mypy 为增量非 strict。
+  Actions 已运行并通过（含 preflight code 级）；mypy 为增量非 strict。
 
 **可能的下一步（按性价比）**
 
@@ -1218,6 +1223,7 @@ flowchart LR
 
 ## 13. 参考与原始资料
 
+- 复现：[REPRODUCING.md](../../REPRODUCING.md)、[deployment.md §9](../deployment.md)
 - 部署：[deployment.md](../deployment.md)、[remote-caddy-acceptance-2026-12-25.md](../remote-caddy-acceptance-2026-12-25.md)
 - 性能：[performance.md](../performance.md)、[benchmarks/](../benchmarks/)、
   [scripts/fixtures/benchmark/README.md](../../scripts/fixtures/benchmark/README.md)

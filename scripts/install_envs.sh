@@ -30,6 +30,10 @@ echo "[1/2] Qwen3-ASR + Qwen3-TTS environment"
 python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -q -U pip setuptools wheel
 .venv/bin/pip install -q "qwen-asr==0.0.6"
+# Needed by scripts/download_models.py (run it with .venv/bin/python).
+.venv/bin/pip install -q "modelscope==1.15.0"
+# Build tools for the optional external audio.cpp server (see scripts/build_audiocpp.sh).
+.venv/bin/pip install -q "cmake==4.5.1" "ninja==1.13.2"
 # qwen-tts pins transformers==4.57.3 while qwen-asr pins 4.57.6.  The package
 # works with 4.57.6; install it without dependencies and keep qwen-asr's pin.
 .venv/bin/pip install -q --no-deps "qwen-tts==0.1.1"
@@ -44,4 +48,4 @@ python3 -m venv --system-site-packages .venv-mt
 .venv-mt/bin/pip install -q "accelerate" "safetensors" "sentencepiece" \
   "websockets" "httpx" "uvicorn[standard]"
 
-echo "Environments ready. Next: python3 scripts/download_models.py all"
+echo "Environments ready. Next: .venv/bin/python scripts/download_models.py all"

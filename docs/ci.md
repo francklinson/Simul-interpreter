@@ -16,6 +16,7 @@ RUN_FRONTEND_SMOKE=1 CHROME_BIN=/opt/google/chrome/chrome ./scripts/ci_check.sh
 4. `node --check app/static/app.js`
 5. 所有 `scripts/*.sh` 的 `bash -n`
 6. 可选：`scripts/frontend_smoke.py`（无模型依赖的浏览器冒烟）
+7. `scripts/preflight_check.sh --level code`（代码/环境自检 code 级；见 REPRODUCING.md）
 
 本地工具版本：ruff 0.17.8、mypy 2.5.0、Playwright 1.66.1（`.venv` 中安装；
 见 `requirements-dev.txt`）。CI 依赖见 `requirements-ci.txt` + 单独安装 CPU torch。
@@ -27,8 +28,8 @@ RUN_FRONTEND_SMOKE=1 CHROME_BIN=/opt/google/chrome/chrome ./scripts/ci_check.sh
 - Ubuntu + Python 3.12 + Node 22；
 - 安装 CPU `torch==2.7.1`（避免拉 CUDA wheel）、`requirements-ci.txt`、
   `requirements-dev.txt`、`playwright install --with-deps chromium`；
-- 分步运行与 `scripts/ci_check.sh` 等价的检查（ruff、mypy、单测、JS、Shell、前端冒烟），
-  任一步失败时 Actions 步骤名可直接定位；本地仍可用一键 `ci_check.sh`。
+- 分步运行与 `scripts/ci_check.sh` 等价的检查（ruff、mypy、单测、JS、Shell、前端冒烟、
+  preflight code 级），任一步失败时 Actions 步骤名可直接定位；本地仍可用一键 `ci_check.sh`。
 
 **状态**：首次推送（`1d34a28`）的 Actions 检查步骤失败；定位到无模型/外部工作区时
 `test_gateway_security` 依赖 `cascade-stream` 已安装的旧假设，已改为 patch `SUPPORTED_MODES`；
@@ -71,8 +72,12 @@ workflow 也拆成与 `ci_check.sh` 等价的分步检查。后续推送 **`7420
   token 登录、alice 二次启动被配额拒绝、bob 排队并在 alice 停止后自动 active 通过
 - P2 共享推理层实测（单卡）：stream+cosy 同时 ready 共置（约 21.1GB）；cascade shared 正常；
   TTL 后 infra 停止、GPU 回到 1.3GB；管理面板 5 卡；3 卡装箱由 scheduler 模拟测试覆盖
-- GitHub Actions：`74208f1` → checks **success**（run 51799511297）
-- `.github/workflows/ci.yml` → 本地 YAML 解析通过；未在 GitHub 执行
+- 复现自检：`preflight_check.sh --level code` PASS；`--level cascade` / `--level all` PASS
+  （当前机器有 2–3 个 WARN：cmake 未装、download_manifest 未生成、env 文件缺失；
+  `--level multi-gpu` 在单卡上按预期 FAIL）
+- GitHub Actions：`74208f1` → run 51799511297 **success**；`f6eaaae` → run 51799751944
+  **success**；`878690c` → run 51800960089 **success**；本轮新增 preflight 步骤后的最新 run 以
+  实际结果为准。
 
 ## 后续
 

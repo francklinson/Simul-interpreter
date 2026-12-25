@@ -12,7 +12,7 @@ if ! command -v ollama >/dev/null 2>&1; then
 fi
 if [[ ! -f "$GGUF" ]]; then
   echo "GGUF not found: $GGUF" >&2
-  echo "Download it first with: python3 scripts/download_models.py mt_quality" >&2
+  echo "Download it first with: .venv/bin/python scripts/download_models.py mt_quality" >&2
   exit 1
 fi
 

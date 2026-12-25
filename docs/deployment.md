@@ -7,7 +7,8 @@
 > **完全复现前必读**：本页 §9 列出环境、模型下载、库版本、外部工作区、数据与许可等
 > 复现边界。结论：**代码/测试/CI 可完全复现；单卡标准级联与多卡门户 P1/P2 按本页 +
 > README 可复现（需自行准备资产并改少量路径）；五种模式全量与精确性能数字不能只靠
-> 仓库一键复现。**
+> 仓库一键复现。** 操作手册见 [REPRODUCING.md](../REPRODUCING.md)，自检脚本：
+> `./scripts/preflight_check.sh --level code|cascade|all|multi-gpu`。
 目标形态：
 
 ```
@@ -60,7 +61,7 @@ GPU。
 
 ```bash
 cd ~/Audio/simul-interpreter
-python3 scripts/download_models.py all
+.venv/bin/python scripts/download_models.py all
 ./scripts/install_envs.sh
 # 需要先安装并启动 Ollama；随后把官方 7B GGUF 导入 Ollama：
 ./scripts/install_ollama_mt.sh
@@ -470,7 +471,7 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 | 等级 | 目标 | 结论 |
 |---|---|---|
 | **A. 代码/测试/CI** | clone 后跑单测、ruff、mypy、前端 stub 冒烟 | **完全可复现**；GitHub Actions 已通过；131 tests，无模型/无 GPU 时 2 项自动 skip |
-| **B. 单卡标准级联 + 门户 P1** | 24GB NVIDIA 卡上跑级联/流式级联/Simul/Cosy/P1 多卡门户 | **按本页 + README 可复现，但非一键**：需自备模型、audio.cpp、Ollama、可选外部工作区，并处理绝对路径/版本差异 |
+| **B. 单卡标准级联 + 门户 P1** | 24GB NVIDIA 卡上跑级联/流式级联/Simul/Cosy/P1 多卡门户 | **按本页 + README 可复现，但非一键**：需自备模型、audio.cpp、Ollama、可选外部工作区，并处理外部路径/版本差异 |
 | **C. 五种模式全量** | 同时具备 cascade/stream/Cosy/Seamless/Simul 及 P2 共享层 | **不能仅靠本仓库**：Seamless/Simul/Cosy/Confucius 的代码、环境、权重在研究外部工作区，需按文档手工重建并确认许可 |
 | **D. 8×4090 / 3 卡真实多卡** | P1/P2 多卡共置、动态删卡、OOM | **未验证**；只有单卡 3090 实测 + 3/8 卡调度/装箱模拟测试；3 卡全热为预算推算 |
 | **E. 精确历史数字** | 逐毫秒/逐条复现 2026-12-21 基准与评测 | **不能保证**；受 GPU/驱动/模型 revision/负载影响；部分原始非真人音频已丢失（现有为重建） |
@@ -482,7 +483,7 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 | 项 | 已验证值 |
 |---|---|
 | GPU / 驱动 | NVIDIA GeForce RTX 3090 24GB，驱动 **570.211.01**，CUDA **12.8** |
-| CPU/OS 工具 | Python **3.12.3**；系统默认 GCC 9.5，audio.cpp 用 **gcc-13 13.3.0**；README 记录构建用 CMake 4.x + Ninja（当前 shell PATH 未含 cmake/ninja，重建前先确认） |
+| CPU/OS 工具 | Python **3.12.3**；系统默认 GCC 9.5，audio.cpp 用 **gcc-13 13.3.0**；`install_envs.sh` 在 `.venv` 安装 **CMake 4.5.1 + Ninja 1.13.2**（`build_audiocpp.sh` 会自动找到） |
 | Ollama | **0.11.7**（系统服务，7B GGUF 导入为 `simul-hy-mt2-7b-q4`） |
 | Caddy | 远程验收时版本 **2.11.9**（当前 shell PATH 未找到 caddy；按 Caddy 官方安装即可） |
 | 多卡 | 本机**仅 1 张 3090**；8×4090 / 3 卡未实测；4090 为 `sm_89`，audio.cpp 需按架构重建 |
@@ -507,7 +508,7 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 | `asr` / `asr_quality` | Qwen3-ASR-0.6B / 1.7B | 1.8 / 4.4GB | 是 |
 | `tts` / `tts_quality` | Qwen3-TTS-12Hz-0.6B / 1.7B | 2.4 / 3.6GB | 是 |
 | `mt` / `mt_quality` | Hy-MT2-1.8B / Hy-MT2-7B-GGUF（Q4_K_M） | 3.9 / 4.6GB | 是 |
-| 全部 | `python3 scripts/download_models.py all` | ~21GB | 是 |
+| 全部 | `.venv/bin/python scripts/download_models.py all`（可加 `--revision <commit>`） | ~21GB | 是（支持 `--revision` + `models/download_manifest.json`） |
 
 **未覆盖的资产**（不在 `models/`、不在 Git；`download_models.py` 不会下载）：
 
@@ -536,13 +537,14 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 | CosyVoice 外部 env | 3.12.3 | **transformers 4.51.3**（5.x 乱码）；其余依赖随 `~/Audio/cascade-research/envs/cosyvoice`，仓库未锁定；`scripts/run_cosyvoice_server.sh` 还注入 `PYTHONPATH`/用户 site |
 | Seamless 外部 env | **3.9.25** | torch 2.2.2+cu118、fairseq2 0.2.1；与网关 transformers 栈隔离 |
 | Simul 外部 env | 3.12.3 | torch 2.7.1+cu128、transformers 4.52.3；官方推理环境 |
-| 构建工具 | — | audio.cpp 需 GCC 13、CMake 4.x、Ninja、CUDA 12.8；驱动/CUDA 版本随机器，未在代码中校验 |
+| 构建工具 | — | audio.cpp 需 GCC 13、CMake 4.x、Ninja、CUDA 12.8；`install_envs.sh` 安装 cmake 4.5.1/ninja 1.13.2 到 `.venv`；构建脚本也接受系统/`~/.local/bin` 的工具；驱动/CUDA 版本随机器，未在代码中校验 |
 | CI | 3.12 | GitHub runner + CPU torch 2.7.1 + `requirements-ci.txt`（aiohttp/fastapi/httpx/numpy/pydantic/prometheus-client/python-socketio/silero-vad/websockets）+ `requirements-dev.txt`（ruff 0.17.8、mypy 2.5.0、playwright 1.66.1）；**无 GPU/模型**，只验证代码与 stub 前端 |
 
 已知库版本风险：
 
-- `install_envs.sh` **未安装 `modelscope`**，而 `download_models.py` 依赖它；新机器需先手动
-  `pip install modelscope`（或补脚本）。
+- `install_envs.sh` 现已安装 `modelscope==1.15.0`；`download_models.py` 缺依赖时会给出明确提示，
+  并支持 `--revision` 与 `models/download_manifest.json`（记录 repo/revision/时间；未固定时
+  `revision_pinned=false`）。
 - 网关/MT/Cosy/Seamless/Simul 各用独立环境，**没有统一 lockfile**；`pip install` 的结果
   可能随上游发布时间漂移；当前版本来自本机实际安装记录。
 - `qwen-tts==0.1.1` 以 `--no-deps` 安装以保留 qwen-asr 的 transformers 4.57.6；换版本前
@@ -554,11 +556,16 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 
 - **目录布局**：systemd 单元/脚本大量使用 `%h/Audio/...` 与 `$HOME/Audio/...`；换用户名、
   项目目录或工作区位置时，除 `SIMUL_*` env 外，还需改单元/脚本；不是全参数化。
-- **`config/audiocpp-stream-asr.json` 的 `path` 是绝对路径**
-  `/home/zhouchenghao/Audio/cascade-research/weights/Confucius4-R2T2`：
-  - 传统单卡 stream 路径需手动改这个 JSON 或设 `SIMUL_STREAM_ASR_CONFIG` 指向自己的配置；
+- **`config/audiocpp-stream-asr.json` 的 `path` 已改为相对路径**
+  `../../cascade-research/weights/Confucius4-R2T2`（相对 `config/` 解析，默认等价于
+  `~/Audio/cascade-research/...`）：
+  - 换机器/自定义工作区时，设 `SIMUL_STREAM_ASR_CONFIG` 指向自己的配置，或设
+    `SIMUL_STREAM_ASR_HOME`/`SIMUL_STREAM_ASR_MODEL_PATH`；自检脚本会验证解析；
   - 门户 P2/P1 的 stream runtime 会用 `SIMUL_STREAM_ASR_MODEL_PATH`/默认 `~/Audio/...` 生成
-    新配置，不直接用这个文件，但外部权重仍需放到默认路径或改 env（`SIMUL_STREAM_ASR_MODEL_PATH`）。
+    新配置，不直接用这个文件。
+- **研究脚本绝对路径已清理**：`scripts/research/*.py` 使用 `SIMUL_PROJECT_ROOT` /
+  `SIMUL_RESEARCH_ROOT` / `SIMUL_EVAL_DATA_ROOT`（默认 `~/Audio/...`）；历史研究报告中保留的
+  本地路径仅为当时记录，不是运行依赖。`docs/benchmarks/*.json` 的历史路径已归一为 `~/Audio`。
 - **`SIMUL_GPU_POOL` / `SIMUL_GPU_POOL_FILE`**：多卡允许列表/动态卡需在 env 或文件配置；
   默认 auto 探测；不在 Git。
 - **认证/Caddy**：`SIMUL_ACCESS_TOKEN`、`SIMUL_USER_TOKENS`、`SIMUL_SESSION_SECRET`、
@@ -613,16 +620,20 @@ python -m unittest discover -s tests       # 无模型时 131 tests，2 skipped
 
 **B. 标准级联 + 单卡/门户 P1（24GB GPU）**
 
-1. 装系统依赖：NVIDIA 驱动/CUDA（当前 12.8）、Ollama、Python 3.12、GCC 13、CMake 4.x、
-   Ninja；`pip install modelscope`（当前 `install_envs.sh` 缺）。
-2. `python3 scripts/download_models.py all`（或按 group；建议替换为固定 revision 后下载）。
-3. `./scripts/install_envs.sh`；`./scripts/install_ollama_mt.sh`（系统 Ollama 已运行）。
-4. 构建 audio.cpp（TTS 用 `-DAUDIOCPP_MODELS=qwen3_asr,qwen3_tts`；如需流式级联再加
-   `confucius4_r2t2`；4090 改 `CMAKE_CUDA_ARCHITECTURES=89`）。
-5. 按 `~/Audio` 布局放模型/工作区；改 `config/audiocpp-stream-asr.json` 的绝对路径
-   （若用 stream）；确认 `AUDIOCPP_BIN`/`STREAM_ASR_HOME` 路径。
-6. 传统单卡：`./scripts/install_services.sh` + `./scripts/use_cascade_stack.sh --enable`；
+1. 装系统依赖：NVIDIA 驱动/CUDA（当前 12.8）、Ollama、Python 3.12、GCC 13。
+2. `./scripts/install_envs.sh`（含 `modelscope==1.15.0`、cmake 4.5.1、ninja 1.13.2）。
+3. `.venv/bin/python scripts/download_models.py all`（可加 `--revision <commit>`；写
+   `models/download_manifest.json`）。
+4. 构建 audio.cpp：克隆 audio.cpp 到 `~/Audio/audio.cpp` 并 checkout `11937ed`，运行
+   `./scripts/build_audiocpp.sh`（默认含 TTS + `confucius4_r2t2`；`--tts-only` 可只要 TTS；
+   自动探测架构；先 `--dry-run` 看计划）。
+5. `./scripts/install_ollama_mt.sh`（系统 Ollama 已运行）；或门户 P2 首次启动自动导入用户级
+   Ollama；回退 `SIMUL_MT_BACKEND=transformers` + Hy-MT2-1.8B。
+6. 按 `~/Audio` 布局放模型/工作区；stream 配置已为相对路径，必要时设
+   `SIMUL_STREAM_ASR_CONFIG`/`SIMUL_STREAM_ASR_MODEL_PATH`。
+7. 传统单卡：`./scripts/install_services.sh` + `./scripts/use_cascade_stack.sh --enable`；
    门户：`./scripts/use_multi_gpu_stack.sh`；`./scripts/acceptance_check.sh` 验收。
+8. 自检：`./scripts/preflight_check.sh --level cascade`（或 `--level all` / `multi-gpu`）。
 7. 期望：`/api/ready`=200、`ready=true`；级联首音约 0.7s 级（本机）；131 tests 通过；无模型
    的 CI 不覆盖此级。
 
@@ -640,38 +651,47 @@ audio.cpp 重建含 `confucius4_r2t2`；逐模式跑 `acceptance_check.sh` 与 `
 
 | 优先级 | 缺口 | 影响 | 建议 |
 |---|---|---|---|
-| **P0** | 关键资产无仓库下载/安装脚本（audio.cpp/Confucius/Cosy/Seamless/Simul） | C 级不可一键复现 | 增加 `scripts/prepare_external.sh` 或分模式 setup 脚本；记录外部 repo commit/权重 revision/哈希 |
-| **P0** | 模型 revision 未固定、无自动哈希校验 | 模型可能漂移；结果不可比 | `download_models.py` 加 `revision`/sha256 校验，或写入 lock/manifest |
-| **P0** | `install_envs.sh` 缺 `modelscope`；无 lockfile；system-site-packages | 新机器安装失败/版本漂移 | 补 modelscope；导出 `requirements.lock`；记录 CUDA/torch 组合 |
-| **P1** | `config/audiocpp-stream-asr.json` 绝对路径 | 换机器 stream/P1 legacy 失败 | 模板化/环境变量占位；文档明确门户会覆盖路径 |
-| **P1** | 基准原始用例丢失、历史数字不可逐毫秒复现 | 旧数字对照误导 | 固定 fixtures（已做）并标注历史口径；保留真人同源 A/B；补充重建说明 |
+**本次已修（2026-12-25，与 REPRODUCING.md/自检脚本/构建脚本一起）**
+
+- `config/audiocpp-stream-asr.json` 改为相对路径；自检验证可解析；
+- `scripts/research/*.py` 绝对路径改为 env/默认；`docs/benchmarks` 历史路径归一为 `~/Audio`；
+- `install_envs.sh` 补 `modelscope==1.15.0`；`download_models.py` 支持 `--revision` + manifest；
+- 新增 `scripts/build_audiocpp.sh`（audio.cpp 构建，自动架构/CUDA/编译器，TTS/全量，`--dry-run`）；
+- 新增 `scripts/preflight_check.sh`（code/cascade/all/multi-gpu 四级自检，接入 CI 的 code 级）；
+- 新增 [REPRODUCING.md](../REPRODUCING.md)。
+
+**仍需补齐（按优先级）**
+
+| 优先级 | 缺口 | 影响 | 建议 |
+|---|---|---|---|
+| **P0** | 外部工作区无仓库内安装脚本（Confucius/Cosy/Seamless/Simul） | C 级不可一键复现 | 增加分模式 setup 脚本/离线包；记录外部 repo commit/权重 revision/哈希 |
+| **P0** | 模型 revision 未固定（脚本支持 `--revision`，但上游 commit 待确认）；无自动哈希校验 | 模型可能漂移；结果不可比 | 确认上游 commit 后固定下载并校验 sha256；写入发布记录 |
+| **P0** | 无完整 lockfile；system-site-packages；多套环境 | 版本漂移 | 导出网关/MT/Cosy/Seamless/Simul 的 lock；记录 CUDA/torch 组合 |
+| **P1** | 基准原始用例丢失、历史数字不可逐毫秒复现 | 旧数字对照误导 | 固定 fixtures（已做）并标注历史口径；保留真人同源 A/B |
 | **P1** | 许可归档不完整（Confucius/Cosy/项目 LICENSE） | 对外分发/合规风险 | 归档 `MODEL_LICENSE`/上游许可；补项目 LICENSE 与第三方声明 |
-| **P2** | 无 GPU 集成 CI；多卡真实验收缺失 | 不能证明真实多卡/OOM | 增加可选的 GPU runner 验收脚本；记录 3/8 卡验收报告 |
-| **P2** | 外部目录布局硬编码 `~/Audio` | 迁移成本 | 统一 `SIMUL_HOME`/路径 env 与配置模板 |
+| **P2** | 无 GPU 集成 CI；多卡真实验收缺失 | 不能证明真实多卡/OOM | 增加可选 GPU runner 验收；记录 3/8 卡验收报告 |
+| **P2** | 外部目录布局仍默认 `~/Audio`（部分脚本/systemd 假设） | 迁移成本 | 统一 `SIMUL_HOME`/路径 env 与配置模板 |
 
 ### 9.10 上机前自检清单
 
 ```bash
-# 硬件/驱动/CUDA/工具
-nvidia-smi
-nvcc --version; gcc-13 --version; cmake --version; ninja --version
+# 一键自检（推荐；逐项 PASS/WARN/FAIL，不打印 token）
+./scripts/preflight_check.sh --level code        # 代码/Python
+./scripts/preflight_check.sh --level cascade     # 单卡级联 + P1 资产
+./scripts/preflight_check.sh --level all         # 五模式全量（含外部工作区）
+./scripts/preflight_check.sh --level multi-gpu   # 3/8 卡目标（单卡会 FAIL）
+./scripts/preflight_check.sh --level cascade --run-tests
+
+# 等价手工核对（脚本已覆盖，便于排障）
+nvidia-smi; nvcc --version; gcc-13 --version; cmake --version; ninja --version
 ollama --version; systemctl is-active ollama || true
-python3 --version
-# 资产
-du -sh models ~/Audio/audio.cpp ~/Audio/cascade-research ~/Audio/e2e-repro 2>/dev/null
-test -f models/Hy-MT2-7B-GGUF/Hy-MT2-7B-Q4_K_M.gguf
-test -x ~/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server
-test -f ~/Audio/cascade-research/weights/Confucius4-R2T2/model.safetensors
-test -x ~/Audio/cascade-research/envs/cosyvoice/bin/python
-test -x ~/Audio/e2e-repro/seamless_streaming/.venv/bin/uvicorn
-test -x ~/Audio/e2e-repro/simuls2st/envs/inference/bin/python
-# 运行时
+.venv/bin/python -c "import torch,transformers,modelscope; print(torch.__version__, transformers.__version__)"
+.venv/bin/python -c "import json; print(json.load(open('models/download_manifest.json')))"
 curl -fsS http://127.0.0.1:8765/api/ready
-curl -fsS -H "Authorization: Bearer $SIMUL_ACCESS_TOKEN" http://127.0.0.1:8765/api/health
 ./scripts/acceptance_check.sh
-# 多卡门户（如启用）
 curl -fsS http://127.0.0.1:8765/api/multi-gpu/status
 ```
 
-逐项核对：模型/外部工作区是否齐全、库版本是否与本页 §9.4 一致或已重新验证、绝对路径是否
-已替换、许可是否允许使用/分发、目标 GPU 架构是否已重建 audio.cpp、测试/验收输出是否保存。
+逐项核对：模型/外部工作区是否齐全、库版本是否与本页 §9.4 一致或已重新验证、许可是否允许
+使用/分发、目标 GPU 架构是否已重建 audio.cpp、测试/验收输出是否保存。自检通过后仍需跑
+`acceptance_check.sh`、`frontend_smoke.py` / `frontend_portal_smoke.py` 与真实会话。

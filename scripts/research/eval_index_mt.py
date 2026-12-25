@@ -1,10 +1,15 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 import sys, json, time, random, statistics, re
 from pathlib import Path
 import pyarrow.parquet as pq
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
-ROOT=Path('/home/zhouchenghao/Audio/cascade-research')
-DATA=Path('/home/zhouchenghao/Audio/simul-interpreter/data/eval/flores200')
+ROOT=_RESEARCH
+DATA=_EVAL/'flores200'
 LANG_NAMES={'en':'英语','zh':'中文','ja':'日语','fr':'法语'}
 def load_flores():
     files={'en-zh':('en','zh'),'en-ja':('en','ja'),'en-fr':('en','fr')}

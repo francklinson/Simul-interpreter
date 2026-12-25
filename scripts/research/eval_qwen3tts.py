@@ -1,10 +1,15 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 import sys, os, time, json, subprocess
 import numpy as np, torch, soundfile as sf
-sys.path.insert(0,'/home/zhouchenghao/Audio/simul-interpreter')
+sys.path.insert(0,str(_PROJECT))
 from qwen_tts import Qwen3TTSModel
 from qwen_asr import Qwen3ASRModel
 from app.languages import LANGUAGES
-ROOT='/home/zhouchenghao/Audio/cascade-research'
+ROOT=str(_RESEARCH)
 LANGS = [
  ('zh','委员会在长时间讨论后批准了新预算。'),
  ('en','The committee approved the new budget after a long discussion.'),
@@ -20,7 +25,7 @@ def vram():
     out=subprocess.check_output(['nvidia-smi','--query-gpu=memory.used,memory.free','--format=csv,noheader,nounits']).decode().strip()
     a,b=[int(x) for x in out.split(',')]; return {'used_mib':a,'free_mib':b}
 print('loading tts...',flush=True)
-tts=Qwen3TTSModel.from_pretrained('/home/zhouchenghao/Audio/simul-interpreter/models/Qwen3-TTS-12Hz-0.6B-CustomVoice', dtype=torch.bfloat16, device_map='cuda:0')
+tts=Qwen3TTSModel.from_pretrained(str(_PROJECT/'models'/'Qwen3-TTS-12Hz-0.6B-CustomVoice'), dtype=torch.bfloat16, device_map='cuda:0')
 print('tts loaded',vram(),flush=True)
 # warmup
 tts.generate_custom_voice(text='你好，这是一次预热测试。', speaker='Vivian', language='Chinese')
@@ -37,7 +42,7 @@ for code,text in LANGS:
     r={'name':f'lang_{code}','text':text,'out':path,'wall_ms':round(wall*1000,1),'audio_dur_s':round(dur,2),'rtf':round(wall/dur,3),'vram':vram()}
     results.append(r); print('DONE',code,round(wall*1000),r['rtf'],flush=True)
 print('loading asr...',flush=True)
-asr=Qwen3ASRModel.from_pretrained('/home/zhouchenghao/Audio/simul-interpreter/models/Qwen3-ASR-1.7B', dtype=torch.bfloat16, device_map='cuda:0', max_inference_batch_size=1, max_new_tokens=512)
+asr=Qwen3ASRModel.from_pretrained(str(_PROJECT/'models'/'Qwen3-ASR-1.7B'), dtype=torch.bfloat16, device_map='cuda:0', max_inference_batch_size=1, max_new_tokens=512)
 for r in results:
     wav,sr=sf.read(r['out'],dtype='float32'); t=time.perf_counter()
     out=asr.transcribe(audio=(wav,sr),language=None)[0]

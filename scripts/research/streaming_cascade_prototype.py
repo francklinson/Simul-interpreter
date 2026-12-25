@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 """Offline replay of a streaming cascade: Confucius4-R2T2 (LSP) -> Hy-MT2 -> Qwen3-TTS.
 Measures partial text, incremental commit, first MT, first audio, and final quality.
 """
@@ -5,7 +10,7 @@ import base64, json, os, select, subprocess, sys, time, unicodedata
 from pathlib import Path
 import httpx, numpy as np, soundfile as sf
 
-ROOT=Path('/home/zhouchenghao/Audio/cascade-research')
+ROOT=_RESEARCH
 WAV=Path(sys.argv[1] if len(sys.argv)>1 else '/tmp/stream_zh.wav')
 REF_PATH=Path(sys.argv[2] if len(sys.argv)>2 else '/tmp/stream_zh.txt')
 REF=REF_PATH.read_text().strip() if REF_PATH.exists() else ''

@@ -110,6 +110,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [实时性能实测](docs/performance.md)：方法、分用例结果、原始数据
 - [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
+- [复现指南 REPRODUCING.md](REPRODUCING.md)：分层复现步骤、自检脚本、audio.cpp 构建、外部资产与仍存缺口
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针、排障，以及**完全复现的环境/模型/库版本/许可边界（§9）**
 - [多卡弹性门户（P1）](docs/multi-gpu.md)：GPU 池/动态允许卡、bundle 租约、LRU 压力驱逐、空闲 TTL、队列/loading、3/8 卡与验收
 - [代码评审修复记录（2026-12-24）](docs/code-review-fixes-2026-12-24.md)
@@ -384,14 +385,18 @@ Caddy 在这里只负责 TLS 和反向代理，不负责访问控制；完整远
 ```bash
 cd ~/Audio/simul-interpreter
 ./scripts/install_envs.sh
-python3 scripts/download_models.py all
+.venv/bin/python scripts/download_models.py all   # 固定上游可加 --revision <commit>
+./scripts/build_audiocpp.sh                        # 首次/换卡时构建 audio.cpp
 ./scripts/install_ollama_mt.sh
+./scripts/preflight_check.sh --level cascade       # 逐项自检
 ```
 
 `install_envs.sh` 会复用系统 Python 中已有的 CUDA PyTorch 和音频依赖（两个 venv
-都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。**新机器/同事复现前请先读
+都带 `--system-site-packages`），并安装 `modelscope==1.15.0` 以及构建 audio.cpp 用的
+`cmake==4.5.1`、`ninja==1.13.2`。GPU 需要驱动和 CUDA 正常。
+**新机器/同事复现前请先读 [REPRODUCING.md](REPRODUCING.md) 与
 [docs/deployment.md §9](docs/deployment.md#9-完全复现的边界环境模型下载库版本与外部资产)**：
-其中列出未随仓库提供的模型/外部工作区、库版本、绝对路径、数据与许可缺口。
+其中列出分层步骤、自检脚本、未随仓库提供的模型/外部工作区、库版本、数据与许可缺口。
 
 网关的端到端适配器额外使用 `python-socketio`/`aiohttp`，已写入
 `scripts/install_envs.sh`。SeamlessStreaming 服务位于独立工作区
@@ -405,7 +410,8 @@ Ollama 导入，首次执行 `install_ollama_mt.sh` 即可。
 
 audio.cpp 不在本仓库内。本次构建位于 `~/Audio/audio.cpp`，提交 `11937ed`，TTS
 服务直接加载现有的 safetensors 权重，不需要 GGUF。构建需要 GCC 13、CMake 4.x、
-Ninja 和 CUDA 12.8；本次在 RTX 3090（`sm_86`）上构建：
+Ninja 和 CUDA 12.8；本次在 RTX 3090（`sm_86`）上构建。**推荐直接用脚本**（自动探测
+显卡架构/CUDA/编译器，默认包含流式所需的 `confucius4_r2t2`）：
 
 ```bash
 cd ~/Audio/audio.cpp
@@ -421,7 +427,18 @@ cmake -S . -B build/cuda-rel -G Ninja \
 cmake --build build/cuda-rel --target audiocpp_server -j"$(nproc)"
 ```
 
-如果显卡架构不是 `sm_86`，请调整 `CMAKE_CUDA_ARCHITECTURES`。`config/audiocpp-server.json`
+等价脚本（推荐）：
+
+```bash
+git clone https://gitcode.com/gh_mirrors/au/audio.cpp.git ~/Audio/audio.cpp
+git -C ~/Audio/audio.cpp checkout 11937ed
+./scripts/build_audiocpp.sh                # TTS + 流式 ASR；--tts-only 只构建 TTS
+./scripts/build_audiocpp.sh --dry-run      # 只打印构建计划
+```
+
+如果显卡架构不是 `sm_86`，脚本会自动按当前 GPU 的 compute capability 设置；也可以
+`--arch 89`（4090）等。手动构建时请相应调整 `CMAKE_CUDA_ARCHITECTURES`，且流式级联必须把
+`confucius4_r2t2` 加进 `-DAUDIOCPP_MODELS`（脚本默认已包含）。`config/audiocpp-server.json`
 里指向模型目录和端口。本项目只启用其中的 TTS 模型；ASR 仍由 Python 网关运行。
 如果不需要低延迟 TTS，可以不构建或停止 audio.cpp（长期关闭可用
 `systemctl --user disable --now simul-interpreter-audiocpp.service`），网关会回退到

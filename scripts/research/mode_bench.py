@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 import argparse, asyncio, base64, json, time, wave
 from pathlib import Path
 import librosa, numpy as np, websockets
@@ -70,5 +75,5 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('audio'); ap.add_argument('--mode',default='cascade',choices=['cascade','e2e','simul'])
     ap.add_argument('--source',default='zh'); ap.add_argument('--target',default='en'); ap.add_argument('--speaker',default=None)
-    ap.add_argument('--url',default='ws://127.0.0.1:8765/ws/stream'); ap.add_argument('--out-dir',default='/home/zhouchenghao/Audio/cascade-research/outputs/mode_compare')
+    ap.add_argument('--url',default='ws://127.0.0.1:8765/ws/stream'); ap.add_argument('--out-dir',default=str(_RESEARCH/'outputs'/'mode_compare'))
     asyncio.run(run(ap.parse_args()))

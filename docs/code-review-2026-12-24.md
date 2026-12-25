@@ -208,7 +208,7 @@ audio.cpp 二进制路径、流式 ASR 配置、模型目录都写死在 `app/ma
 5. **测试盲区**：`app/main.py`（认证中间件、登录、cookie 属性、`/api/ready`、模式切换、WebSocket 门闸）、`app/vad.py`、`app/session.py` 主流程、`app/engine.py` 均无直接测试。现有 36 个测试集中在纯函数与两个协议适配器，质量不错但覆盖不到最易出问题的网关层。建议先补：TestClient 的认证开/关、登录成功失败、401/匿名 ready、WS 未授权与单会话门闸；VAD 分段/最大长度/停止 flush；LiveSession 用 fake engine/MT/TTS 跑通 ASR→MT→TTS、失败继续、mt 重试。
 6. **`install_envs.sh` 不可从干净机器复现**：没有安装 `modelscope`（`download_models.py` 需要它，`scripts/download_models.py:6`），`.venv-mt` 不装 transformers、依赖系统 site-packages（`scripts/install_envs.sh:29-45`），其余依赖基本未固定版本。
 7. **模型供应链**：`snapshot_download` 不固定 revision（`scripts/download_models.py:48-51`），MT 后端 `trust_remote_code=True`（`app/mt_server.py:154-162`）。建议固定 revision + 校验文件哈希，并审查远程代码。
-8. **硬编码路径**：`config/audiocpp-stream-asr.json` 里是 `/home/zhouchenghao/...`；`app/main.py:77` 硬编码 audio.cpp 二进制路径（README 称 TTS 配置用相对路径便于迁移，流式 ASR 配置却是绝对路径）。建议改为环境变量/模板。
+8. **硬编码路径**（**2026-12-25 已修**：stream 配置改为相对路径；`scripts/research/*.py` 改为 env/默认；仍可用 `SIMUL_STREAM_ASR_CONFIG`/`SIMUL_AUDIOCPP_BIN` 覆盖；见 [REPRODUCING.md](../REPRODUCING.md)）：原 `config/audiocpp-stream-asr.json` 里是 `/home/zhouchenghao/...`；`app/main.py:77` 硬编码 audio.cpp 二进制路径（README 称 TTS 配置用相对路径便于迁移，流式 ASR 配置却是绝对路径）。建议改为环境变量/模板。
 9. **profile 脚本状态不一致**：`stop_services.sh` 没有停 `simul-interpreter-seamless.service`；`use_cosyvoice_stack.sh --enable` 没有禁用 stream 两个单元，可能与 stream profile 同时 enable。建议所有脚本从同一张 profile→units 表生成。
 10. **脚本健壮性细节**：`use_simul_stack.sh` 轮询需要认证的 `/api/config`（认证开启后永远 401，最后仍打印成功）；其余 `use_*` 超时也不返回非零。`acceptance_check.sh` 用固定 `/tmp` 文件名，并把 token 放进 curl argv（`scripts/acceptance_check.sh:8-11,56,86`）。
 11. **README 与实现漂移**：README 说 `/metrics` 包含“回退”指标，`app/metrics.py` 中没有 fallback 计数器。

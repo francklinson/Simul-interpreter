@@ -51,7 +51,7 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
 - CosyVoice 运行环境：Python 3.12 + 固定 `transformers==4.51.3`、`wetext==0.0.4`、
   `soundfile==0.12.1`、`pykakasi==2.3.0`，torch 来自用户站点 2.7.1；5.x 会输出乱码。
 - `~/Audio/cascade-research/config/audiocpp-confucius.json` 为研究时配置；生产配置是
-  仓库内 `config/audiocpp-stream-asr.json`（权重仍为绝对路径，见 §6）。
+  仓库内 `config/audiocpp-stream-asr.json`（权重已改为相对路径 `../../cascade-research/...`，见 §6）。
 
 ## 4. 原生二进制
 
@@ -75,21 +75,28 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
 > 部署视角的完整复现边界（环境/下载/库版本/许可/自检）见
 > [deployment.md §9](deployment.md#9-完全复现的边界环境模型下载库版本与外部资产)。
 
-1. `scripts/download_models.py` 使用 `snapshot_download(repo)`，未固定 revision；本地
-   仅以 sha256 锁定。后续建议加 `revision=<commit>` + 文件哈希校验，并记录在
-   `docs/benchmarks` 或本清单。
-2. `scripts/install_envs.sh` 未安装 `modelscope`，`.venv-mt` 依赖系统 site-packages；
-   依赖版本未完全固定。CosyVoice 环境用 4.51.3，网关用 4.57.6，须用独立环境。
+1. `scripts/download_models.py` 现已支持 `--revision <commit>` 并写
+   `models/download_manifest.json`（记录 repo/revision/时间）；**上游 commit 仍待确认**，
+   未指定时 manifest 标记 `revision_pinned: false`；文件级 sha256 自动校验仍待补。
+   操作手册见 [REPRODUCING.md](../REPRODUCING.md)。
+2. `scripts/install_envs.sh` 现安装 `modelscope==1.15.0`；`.venv-mt` 仍依赖系统
+   site-packages；依赖版本未完全固定（无 lockfile）。CosyVoice 环境用 4.51.3、网关用
+   4.57.6，须用独立环境。
 3. Hy-MT2 加载使用 `trust_remote_code=True`（模型卡要求），应对模型代码来源做审查
    并固定 revision；上游 `Hy-MT2` 仓库的远程代码是主要供应链面。
-4. `config/audiocpp-stream-asr.json` 的 `path` 是 `/home/zhouchenghao/...` 绝对路径；
-   `app/main.py` 的 `AUDIOCPP_BIN`、`STREAM_ASR_HOME` 可用 env 覆盖，但配置文件本身
-   没有模板化。新机器部署需改该 JSON，或先用 `SIMUL_STREAM_ASR_HOME` 校验并手工
-   修改 `path`。
+4. **已修**：`config/audiocpp-stream-asr.json` 的 `path` 改为相对路径
+   `../../cascade-research/weights/Confucius4-R2T2`（相对 `config/` 解析）；仍可用
+   `SIMUL_STREAM_ASR_CONFIG`/`SIMUL_STREAM_ASR_HOME`/`SIMUL_STREAM_ASR_MODEL_PATH`
+   覆盖；`scripts/research/*.py` 的绝对路径也改为 env/默认；`scripts/preflight_check.sh`
+   会验证该路径可解析。历史研究报告中保留的 `/home/zhouchenghao` 仅作记录。
 5. 研究权重 `Confucius4-R2T2` 的 `MODEL_LICENSE` 未随权重目录落盘（README 指向 GitHub
    URL）；对外提供前请下载并归档许可原文。CosyVoice 权重目录亦无独立 LICENSE。
 6. 本次仅记录本地权重哈希；上游 HF/ModelScope API 在测试时网络超时，未核对上游
    commit/sha。本清单中的“来源”来自本地下载日志、README、模型卡和 `download_models.py`。
+7. audio.cpp 构建命令已沉淀为 `scripts/build_audiocpp.sh`（自动架构/CUDA/GCC13 检测，
+   默认含 `confucius4_r2t2`，支持 `--tts-only`/`--dry-run`）；源码 commit `11937ed` 与
+   二进制 sha256 见上表。本次验证了 dry-run 与独立目录的 CMake configure/编译启动
+   （完整 553 目标编译未在本次会话内等待完成），未重新编译覆盖现有二进制。
 
 ## 7. 本轮清理记录（2026-12-25）
 

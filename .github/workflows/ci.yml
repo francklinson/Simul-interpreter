@@ -53,3 +53,6 @@ jobs:
 
       - name: Frontend browser smoke
         run: python scripts/frontend_smoke.py
+
+      - name: Preflight self-check (code level)
+        run: bash scripts/preflight_check.sh --level code

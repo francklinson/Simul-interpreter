@@ -105,8 +105,12 @@ cd ~/Audio/simul-interpreter
 - 模型与许可证：Confucius4-R2T2 权重为 **NetEase Model Use License**（非 Apache）；
   上线/对外使用前需确认许可。权重、配置和环境位于
   `~/Audio/cascade-research/weights/Confucius4-R2T2`；缺失时模式自动禁用。
-- audio.cpp 必须包含 `confucius4_r2t2` 家族；重建命令见
-  [scripts/research/README.md](../scripts/research/README.md)。
+- audio.cpp 必须包含 `confucius4_r2t2` 家族；用
+  [`scripts/build_audiocpp.sh`](../scripts/build_audiocpp.sh) 重建（默认包含该家族，
+  自动探测 GPU 架构），环境说明见 [scripts/research/README.md](../scripts/research/README.md)。
+- `config/audiocpp-stream-asr.json` 的模型路径已改为相对路径（相对 `config/`），换机器可
+  用 `SIMUL_STREAM_ASR_CONFIG` 或 `SIMUL_STREAM_ASR_HOME` 覆盖；自检：
+  `./scripts/preflight_check.sh --level all`。
 - 网络/远程部署时，流式级联使用同一条 WebSocket；无需额外暴露 8093/8094/8002。
 
 ## 相关

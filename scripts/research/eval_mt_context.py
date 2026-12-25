@@ -1,12 +1,17 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 import sys, json, random, statistics, time
 from pathlib import Path
-sys.path.insert(0,'/home/zhouchenghao/Audio/simul-interpreter')
-sys.path.insert(0,'/home/zhouchenghao/Audio/simul-interpreter/scripts')
+sys.path.insert(0,str(_PROJECT))
+sys.path.insert(0,str(_PROJECT/'scripts'))
 import httpx, sacrebleu
 from eval_glossary import language_aliases, score_terms
 from app.languages import LANGUAGES
-ROOT=Path('/home/zhouchenghao/Audio/cascade-research')
-DATA=Path('/home/zhouchenghao/Audio/simul-interpreter/data/eval/ifmtbench/data/test_multi_constraint.jsonl')
+ROOT=_RESEARCH
+DATA=_EVAL/'ifmtbench'/'data'/'test_multi_constraint.jsonl'
 LIMIT=15; SEED=20261221
 aliases=language_aliases(); items=[]
 for line in DATA.read_text().splitlines():

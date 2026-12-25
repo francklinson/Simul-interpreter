@@ -287,7 +287,7 @@ SIMUL_MT_BACKEND=transformers SIMUL_MT_PORT=8004 \
   --name hy-mt2-1.8b-flores --limit 100 --seed 20261221
 
 # 7B：导入官方 GGUF，并临时启动一个 8003 的 wrapper
-python3 scripts/download_models.py mt_quality
+.venv/bin/python scripts/download_models.py mt_quality
 ./scripts/install_ollama_mt.sh
 SIMUL_MT_BACKEND=ollama SIMUL_MT_PORT=8003 \
   .venv-mt/bin/python -m app.mt_server &

@@ -1,6 +1,11 @@
+import os
+from pathlib import Path
+_PROJECT = Path(os.environ.get("SIMUL_PROJECT_ROOT", str(Path(__file__).resolve().parents[2])))
+_RESEARCH = Path(os.environ.get("SIMUL_RESEARCH_ROOT", str(Path.home() / "Audio" / "cascade-research")))
+_EVAL = Path(os.environ.get("SIMUL_EVAL_DATA_ROOT", str(_PROJECT / "data" / "eval")))
 import sys, os, time, json, subprocess, math
 import numpy as np, torch, torchaudio
-ROOT='/home/zhouchenghao/Audio/cascade-research'
+ROOT=str(_RESEARCH)
 sys.path.insert(0, f'{ROOT}/repos/CosyVoice')
 sys.path.insert(0, f'{ROOT}/repos/CosyVoice/third_party/Matcha-TTS')
 from cosyvoice.cli.cosyvoice import AutoModel

@@ -2,7 +2,7 @@
   "tts_url": "http://127.0.0.1:8094",
   "tts_model": "qwen3-tts-stream-06b",
   "name": "qwen3-tts-0.6b-50",
-  "asr_model": "/home/zhouchenghao/Audio/simul-interpreter/models/Qwen3-ASR-0.6B",
+  "asr_model": "~/Audio/simul-interpreter/models/Qwen3-ASR-0.6B",
   "limit_per_language": 50,
   "seed": 20261221,
   "load_seconds": 0.92,

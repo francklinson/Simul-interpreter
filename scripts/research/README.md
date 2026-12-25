@@ -17,4 +17,11 @@ Key environment notes:
   for the comparison.
 - The streaming prototype needs audio.cpp built with the `confucius4_r2t2`
   family (`-DAUDIOCPP_MODELS=qwen3_asr,qwen3_tts,confucius4_r2t2`), Hy-MT2 on
-  :8002, Qwen3-TTS on :8093, and Confucius4-R2T2 on :8094.
+  :8002, Qwen3-TTS on :8093, and Confucius4-R2T2 on :8094.  Use
+  `./scripts/build_audiocpp.sh` (default includes `confucius4_r2t2`) instead of
+  running cmake by hand.
+- Paths in these scripts are now overridable: `SIMUL_PROJECT_ROOT` (default repo
+  root), `SIMUL_RESEARCH_ROOT` (default `~/Audio/cascade-research`),
+  `SIMUL_EVAL_DATA_ROOT` (default `<repo>/data/eval`).  Research weights/outputs
+  are still external and not committed.  See [REPRODUCING.md](../../REPRODUCING.md)
+  and [docs/deployment.md §9](../../docs/deployment.md).
