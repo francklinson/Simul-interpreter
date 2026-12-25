@@ -662,6 +662,104 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | VAD/提交调参 | 更快/更早提交 | 首音省 50–400ms | 质量/碎片风险 | 优先 A/B |
 | 懒加载回退 | 按需加载 Python TTS | 省 2–3GB | 回退首次变慢 | 显存优化 |
 | 模型降档 | 换小模型 | 省十几–二十几 ms | 质量明显下降 | 不建议 |
+| GPU 池动态调度 | 允许列表 + 租约 + 驱逐/排队 | 多卡弹性利用、避免显存浪费 | 需管理器/模型 worker/租约；冷启动 | 规划中，未实现 |
+| 闲时 TTL 卸载 | 空闲超时/压力驱逐释放显存 | 闲时不占卡、可让给其他任务 | 冷启动变慢；需 refcount/防误杀 | 规划中，未实现 |
+
+### 5.9 多卡弹性调度与闲时卸载（规划方案，未实现）
+
+> 场景：8×4090 服务器，但某一时段**只允许使用其中 3 张卡**，且可用卡会动态变化；
+> 闲时不能长期占着显存；同时仍要支持五种模式/多人。当前单卡 profile 切换只是
+> "1 张卡、粗粒度、无 TTL" 的特例；多卡需要升级成 **GPU 池 + 模型租约 + 空闲回收**。
+
+**目标与约束**
+
+- 允许卡不是固定 `0..7`：从白名单 / cgroup / 平台接口发现，按空闲显存和外部占用
+  分配；无法独占时按"可用余量"做预算（但 4090 不支持 MIG，MPS/time-slicing 不能
+  可靠隔离显存，**优先独占整卡或按已知 footprint 规划共置**）。
+- 需要同时满足：多模式共存（能热启动的尽量热）、3 卡容量下的公平排队/驱逐、
+  闲时 TTL 卸载、不杀活跃会话、冷启动可观测、GPU 被回收时可 drain。
+- 4090 之间无 NVLink；模型按"一个服务固定一张卡"放，不做跨卡 tensor parallel；
+  预留 CUDA/激活/碎片余量（例如 1–2GB），不要把 24GB 排满。
+
+**四种实现路线**
+
+| 路线 | 特点 | 优点 | 缺点 | 适用 |
+|---|---|---|---|---|
+| **当前：单网关粗粒度切栈** | `use_*_stack.sh --enable` 停旧栈、启新栈；无 TTL | 简单、已验证；单卡够用 | 不能共存；切换 6–20s；闲时仍占显存（Ollama `keep_alive=-1`）；无 GPU 池概念 | 单卡/当前版本 |
+| **A. 门户 + GPU Manager + 粗粒度 bundle** | 独立 portal 8765 + `gpu-manager`；每个 profile 仍是一套 bundle（gateway+模型），绑一张卡；manager 负责租约、启动/停止、LRU/压力驱逐、TTL、排队；portal 不重载页面，按模式路由到热/冷 bundle | 复用现有 profile 代码；改动可控；3 卡可跑 3 套热 bundle，第 4 套排队/驱逐；TTL/压力回收直观；故障隔离 | 粗粒度共置差（cascade 19–21GB 独占一卡）；3 卡最多 3 套热；冷启动仍需加载；portal 需要代理 WS/队列/loading 状态 | **推荐先做**：3–8 卡、五模式共存 |
+| **B. 模型 worker 池 + 共享服务** | 把 ASR/TTS/MT/Cosy 等拆成独立 worker（每 GPU 可放多个）；统一路由器按模式组合 worker；共享 MT/TTS；细粒度 TTL/驱逐 | 显存利用最高；可把 MT/TTS/ASR 放不同卡；可支持更多并发/副本；统一页面无重载 | 需要拆当前 in-process engine、改会话路由/锁/端口；调度/共置/碎片/故障处理复杂；工作量大 | **目标平台形态**（8 卡/多用户） |
+| **C. 容器编排** | Kubernetes + GPU Operator / 设备插件 / time-slicing / MPS / Slurm | 多机/多租户、声明式、弹性伸缩 | 单节点 8 卡过重；4090 无 MIG；time-slicing/MPS 不是可靠显存隔离；模型权重/镜像/许可复杂 | 多节点/已有集群时再考虑 |
+
+**参考控制面（A/B 共用）**
+
+```mermaid
+flowchart LR
+    U["浏览器"] --> P["门户 / 路由 8765<br/>鉴权 / 模式选择 / 队列 / 状态"]
+    P --> M["GPU Manager<br/>允许卡发现 / 租约 / 调度 / TTL / 驱逐"]
+    M --> G0["GPU0: cascade bundle"]
+    M --> G1["GPU1: stream bundle"]
+    M --> G2["GPU2: cosy / simul bundle"]
+    M -.-> GQ["队列 / cold start"]
+    P --> S["模型 worker 健康 / 指标"]
+```
+
+- **状态机**：`cold → loading → warm/ready → draining → stopped`；GPU `free/reserved/draining/revoked`；
+  会话 `queued_for_gpu → loading → active → stopping`。
+- **租约（lease/refcount）**：会话开始向 manager 申请 mode lease；manager 返回绑定 GPU/worker
+  和 endpoint；会话结束/断开 release；manager 记录 `last_used`、`idle_since`、`refcount`。
+- **GPU 发现**：`SIMUL_GPU_POOL` 白名单 + 定期探测（`nvidia-smi`/NVML，检测外部进程与
+  空闲显存）；不假设卡号连续；卡被回收时标记 `draining`，不再发新 lease；活跃会话允许
+  完成或按超时结束；空闲的立即卸载。
+- **队列**：租约不足时排入等待队列（可按模式/全局），显示"等待 GPU / 正在加载模型"、
+  位置与超时；活跃会话不被抢占；空闲会话/模式可被驱逐。
+
+**调度与 TTL 策略**
+
+| 机制 | 规则 | 说明 |
+|---|---|---|
+| 热命中 | 模式/服务已 ready 且 GPU 绑定有效 | 直接 lease，零冷启动 |
+| 冷启动 | 无热实例时选卡 → 预留显存 → 启动/加载 → ready 后放行 | 页面显示加载中；超时/取消要释放预留；profile 级冷启动约 6–20s，Cosy 约 8–10s，Ollama 首次 ~2.8s（实测） |
+| 压力驱逐 | 新需求放不下 → 驱逐**空闲** bundle（LRU/最低优先级/释放量最大）→ 仍放不下则排队 | 绝不驱逐 active/queued；先驱逐 idle 再考虑冷启动 |
+| 空闲 TTL | 无 active、无排队需求持续 `SIMUL_IDLE_TTL_SECONDS`（如 600s）后卸载 | 共享 MT/TTS 可设更长 TTL（如 1800s）或单独 warm 池；队列等待中的模式不算 idle |
+| 卸载方式 | Ollama `keep_alive`/`ollama stop`；audio.cpp/Cosy/Seamless/Simul 停 unit；Python engine 需 worker 化或停 bundle | 进程退出最可靠释放显存；卸载后校验 `nvidia-smi`；记录 unload 耗时/失败 |
+| 预留/余量 | 每卡留 1–2GB；按 footprint + 峰值估算；不做不可控共置 | 避免 OOM 杀掉活跃会话 |
+| 防误杀 | lease/refcount + 代际号；TTL reaper 与 lease 请求原子化 | 防止"刚释放又被卸载"或卸载中接新请求 |
+| 可观测 | `gpu_pool_total/allowed/used`、`mode_state`、`idle_seconds`、`load_seconds`、`evictions_total{reason}`、`queue_wait_seconds` | 页面可显示热/冷/加载中/排队位置；告警：TTL 频繁抖动、OOM、卸载失败 |
+
+**3 张卡/8 张卡下的容量直觉**
+
+- 当前粗粒度 bundle：cascade+Seamless ≈ 19–21GB、stream ≈ 13GB、Cosy ≈ 14.5GB、
+  Simul ≈ 15GB；一张 4090 放一套。
+- **3 张卡**：最多 3 套热 bundle；第 4 套需等空闲驱逐或排队。例如 GPU0 cascade、
+  GPU1 stream、GPU2 Cosy；Simul 请求到来时若 Cosy 空闲则驱逐 Cosy 加载 Simul；
+  若 3 套都在活跃，第 4 位排队/超时。共享 MT/TTS 或细粒度 worker 池有机会把
+  4 种模式更紧凑地装进 3 张卡，但需要 B 路线改造与实测，**不要假设开箱即得**。
+- **8 张卡**：4 套热 bundle + 副本/并发/冗余；仍建议保留 TTL 与压力驱逐，避免闲时
+  占显存/功耗，也方便把卡让给其他任务；动态可用卡只需调整白名单/探测。
+- 若只允许 3 张卡且要求"任何模式随时秒开"，要么把 4 套常驻（资源上更紧/需要共置
+  设计），要么接受"从未使用模式冷启动 6–20s"；这是 TTL/容量/体验的三角取舍。
+
+**实施路线（建议不要一步到位）**
+
+1. **P1 粗粒度**：portal + `gpu-manager` + 现有 profile bundle；支持 3 卡白名单、lease、
+   队列/loading 状态、LRU/压力驱逐、TTL、指标；验证"不杀活跃、不泄漏显存、冷启动可
+   观测"。改动集中在编排层，不动模型服务锁。
+2. **P2 细粒度**：拆 worker、共享 MT/TTS、统一路由；无页面重载；per-service TTL；
+   去掉/改造 `_lock`；按 footprint 共置；可做多会话副本。
+3. **P3 平台化**：多副本/多用户配额/每用户 token；若跨节点再评估 Kubernetes/Slurm。
+
+**主要风险**
+
+- TTL 太短 → 冷启动抖动/频繁加载；太长 → 显存被占、别人没卡用；用**双阈值**（压力驱逐优先于
+  TTL）+ 真实冷启动耗时分档。
+- 显存"释放"不彻底：CUDA 缓存、僵尸进程、Ollama 模型驻留；以进程级停止/重启为兜底，
+  并校验 `nvidia-smi`。
+- TTL reaper 与租约竞争；必须 refcount + 锁 + 代际号，不能只看时间戳。
+- Python 网关内 ASR/TTS 无法单独卸载；P1 只能用 bundle 级，P2 必须拆 worker。
+- GPU 被平台收回：要有 drain/超时；不能强杀活跃用户；需要提前通知与排队重试。
+- 共置/碎片/OOM：预留余量、按已知 footprint 部署，不用"总显存够"做激进假设。
+
+---
 
 ---
 
@@ -962,7 +1060,9 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 2. 只读旁听 + 字幕条/二维码（会议室同传站，单卡多听众）；
 3. VAD/提交策略 A/B + 多段 backlog 测量；
 4. 模型 revision/哈希固定 + 许可归档 + 一条命令离线部署；
-5. 真并发 2 人 stream profile 压测（如果确有同时说话需求）。
+5. 真并发 2 人 stream profile 压测（如果确有同时说话需求）；
+6. 多卡弹性调度（3/8 卡 GPU 池、租约、压力驱逐）与闲时 TTL 卸载（§5.9）；先做粗粒度
+   portal+manager，再拆模型 worker/共享池。
 
 ---
 
