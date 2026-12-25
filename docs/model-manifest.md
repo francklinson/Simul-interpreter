@@ -72,6 +72,9 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
 
 ## 6. 可复现性缺口与建议
 
+> 部署视角的完整复现边界（环境/下载/库版本/许可/自检）见
+> [deployment.md §9](deployment.md#9-完全复现的边界环境模型下载库版本与外部资产)。
+
 1. `scripts/download_models.py` 使用 `snapshot_download(repo)`，未固定 revision；本地
    仅以 sha256 锁定。后续建议加 `revision=<commit>` + 文件哈希校验，并记录在
    `docs/benchmarks` 或本清单。

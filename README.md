@@ -110,7 +110,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [实时性能实测](docs/performance.md)：方法、分用例结果、原始数据
 - [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
-- [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
+- [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针、排障，以及**完全复现的环境/模型/库版本/许可边界（§9）**
 - [多卡弹性门户（P1）](docs/multi-gpu.md)：GPU 池/动态允许卡、bundle 租约、LRU 压力驱逐、空闲 TTL、队列/loading、3/8 卡与验收
 - [代码评审修复记录（2026-12-24）](docs/code-review-fixes-2026-12-24.md)
 - [Caddy + token 远程形态验收（2026-12-25）](docs/remote-caddy-acceptance-2026-12-25.md)
@@ -389,7 +389,9 @@ python3 scripts/download_models.py all
 ```
 
 `install_envs.sh` 会复用系统 Python 中已有的 CUDA PyTorch 和音频依赖（两个 venv
-都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。
+都带 `--system-site-packages`）。GPU 需要驱动和 CUDA 正常。**新机器/同事复现前请先读
+[docs/deployment.md §9](docs/deployment.md#9-完全复现的边界环境模型下载库版本与外部资产)**：
+其中列出未随仓库提供的模型/外部工作区、库版本、绝对路径、数据与许可缺口。
 
 网关的端到端适配器额外使用 `python-socketio`/`aiohttp`，已写入
 `scripts/install_envs.sh`。SeamlessStreaming 服务位于独立工作区
