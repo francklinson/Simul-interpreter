@@ -34,7 +34,7 @@
 | 管理与多用户（P1 增补） | 管理面板/状态 API、事件/统计/TTL、手动预加载/卸载；可选每用户 token + 会话数配额 + 公平排队 |
 | 模式说明/后端图示 | 页面模式下拉下方摘要 + 「模式说明」抽屉：五模式流程图/后端/首音/语言/代价，当前模式高亮 |
 | P2 共享推理层（opt-in） | `SIMUL_SHARED_INFRA=1`：Ollama/MT/TTS 抽成 7.5GB 共享 infra，同卡共置；单卡 stream+cosy 同时 active（21.1GB）；3 卡预算可装 4 套（模拟测试） |
-| 自动化检查 | **131 tests**；ruff + mypy + 前端冒烟 + 队列/门户 UI 冒烟；首个 GitHub Actions 已触发（in_progress） |
+| 自动化检查 | **131 tests**；ruff + mypy + 前端冒烟 + 队列/门户 UI 冒烟；GitHub Actions 已通过（run 51799511297） |
 
 **方案全景**：部署、认证、多用户、模型选型、监控与优化等每条线上的备选方案、当前选择
 与不选原因，统一见 **§5 方案全景**；每条方案都列出 **特点 / 优点 / 缺点**，§5.8 是
@@ -938,8 +938,9 @@ flowchart LR
 - 模型清单：记录路径/来源/许可/哈希；清理 1.7GB `.incomplete` 权重与临时文件；
   明确未固定 upstream revision、`trust_remote_code`、绝对路径等缺口。
 - CI：131 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队/门户 UI 冒烟；
-  GitHub Actions workflow 已写但尚未在 GitHub 实际运行；多卡门户另有
-  `frontend_portal_smoke.py` 真门户冒烟（单卡实测通过，不放入 stub CI）。
+  GitHub Actions 已实际运行并通过（`74208f1` / run `51799511297`，步骤：ruff/mypy/单测/
+  JS/Shell/前端冒烟）；多卡门户另有 `frontend_portal_smoke.py` 真门户冒烟（单卡实测通过，
+  不放入 stub CI）。
 
 ---
 
@@ -1145,8 +1146,8 @@ flowchart LR
   CC-BY-NC-4.0；CosyVoice 权重许可需复核。
 - **不要写**："模型已固定版本、可完全离线复现" → download 未 pin revision、依赖外部
   工作区、install envs 缺 modelscope、stream 配置绝对路径；这些是已知缺口。
-- **不要写**："131 个测试覆盖所有路径 / CI 已通过 GitHub" → 131 单测；前端/排队/门户是
-  浏览器冒烟；首个 GitHub Actions 已触发但结果以实际为准；VAD/LiveSession、真实多卡等仍有盲区。
+- **不要写**："131 个测试覆盖所有路径" → 131 单测 + GitHub Actions 已通过；前端/排队/门户是
+  浏览器冒烟；VAD/LiveSession、真实多卡等仍有盲区。
 - **不要写**："8×4090 / 3 卡已经实测通过" → P1 只在单卡 3090 上实测；3/8 卡调度由测试用
   模拟 GPU 池覆盖；真实多卡、OOM、显存释放、跨卡行为待验收。
 - **不要写**："多卡门户已经把所有模型共享起来" → 默认 P1 每 bundle 自带 Ollama/MT/TTS；

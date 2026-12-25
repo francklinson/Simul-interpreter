@@ -30,10 +30,11 @@ RUN_FRONTEND_SMOKE=1 CHROME_BIN=/opt/google/chrome/chrome ./scripts/ci_check.sh
 - 分步运行与 `scripts/ci_check.sh` 等价的检查（ruff、mypy、单测、JS、Shell、前端冒烟），
   任一步失败时 Actions 步骤名可直接定位；本地仍可用一键 `ci_check.sh`。
 
-**状态**：首次推送（`1d34a28`）触发过一轮 Actions，检查步骤失败；由于无模型/外部工作区，
-`test_gateway_security` 中依赖 `cascade-stream` 已安装的旧假设是已定位并修复的问题之一
-（测试改为 patch `SUPPORTED_MODES`，不依赖本机权重/外部工作区）。workflow 已拆分为分步检查，
-后续推送可直接从步骤名定位是否还有 runner 环境差异（例如 CPU torch/Playwright）。
+**状态**：首次推送（`1d34a28`）的 Actions 检查步骤失败；定位到无模型/外部工作区时
+`test_gateway_security` 依赖 `cascade-stream` 已安装的旧假设，已改为 patch `SUPPORTED_MODES`；
+workflow 也拆成与 `ci_check.sh` 等价的分步检查。后续推送 **`74208f1` 的 Actions 已通过**
+（run `51799511297`，checks: success；无步骤失败）。无模型/外部工作区的单测模拟（隐藏
+`models/`、`~/Audio/cascade-research`、`~/Audio/e2e-repro`）本地也通过（131 tests，2 skipped）。
 
 ## 前端冒烟 `scripts/frontend_smoke.py`
 
@@ -70,6 +71,7 @@ RUN_FRONTEND_SMOKE=1 CHROME_BIN=/opt/google/chrome/chrome ./scripts/ci_check.sh
   token 登录、alice 二次启动被配额拒绝、bob 排队并在 alice 停止后自动 active 通过
 - P2 共享推理层实测（单卡）：stream+cosy 同时 ready 共置（约 21.1GB）；cascade shared 正常；
   TTL 后 infra 停止、GPU 回到 1.3GB；管理面板 5 卡；3 卡装箱由 scheduler 模拟测试覆盖
+- GitHub Actions：`74208f1` → checks **success**（run 51799511297）
 - `.github/workflows/ci.yml` → 本地 YAML 解析通过；未在 GitHub 执行
 
 ## 后续
