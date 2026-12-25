@@ -18,7 +18,7 @@
 | **流式级联** Confucius4-R2T2 | **ModelScope** `netease-youdao/Confucius4-R2T2`（是） | `56211a5a…` | audio.cpp（GitCode/GitHub，**否**）+ 本仓库 | 权重 **NetEase**；代码 Apache-2.0 |
 | **CosyVoice 方言/克隆** Fun-CosyVoice3-0.5B-2512 | **ModelScope** `FunAudioLLM/Fun-CosyVoice3-0.5B-2512`（是） | `9f9c56f2…` | CosyVoice（GitHub，**否**）+ 本地补丁 | Apache-2.0（权重仓库仅 README，需复核） |
 | **SeamlessStreaming** | **ModelScope** `facebook/seamless-streaming`（是） | `45e8cae8…` | seamless_communication（GitHub，**否**） | CC-BY-NC-4.0（非商用） |
-| **SimulS2ST-Omni** | **HuggingFace** `HA-SA-ki/SimulS2ST-Omni`（**ModelScope 无，404**） | 无 ModelScope revision；权重 `MANIFEST.sha256` | SimulS2ST-Omni（GitHub，**否**） | 权重 Apache-2.0；代码 MIT |
+| **SimulS2ST-Omni** | **HuggingFace** `HA-SA-ki/SimulS2ST-Omni`（**ModelScope 无，404**）；构建机可走 **hf-mirror** | HF commit `3985b55bec99d2069a6c0860cbb4311989724768`；权重 `MANIFEST.sha256` 36 文件 | SimulS2ST-Omni（GitHub，**否**） | 权重 Apache-2.0；代码 MIT |
 | **audio.cpp（TTS/流式 ASR 框架）** | 无权重；由源码构建 | — | `gitcode.com/gh_mirrors/au/audio.cpp`（上游 GitHub `0xShug0/audio.cpp`，**否**）@ `11937ed` | Apache-2.0 |
 | **Seamless 代码** | — | — | `facebookresearch/seamless_communication` @ `bbef466f`（**否**） | CC-BY-NC-4.0 + MIT / Seamless Licensing Agreement |
 | **CosyVoice 代码** | — | — | `FunAudioLLM/CosyVoice` @ `06becc8`（**否**） | Apache-2.0 |
@@ -45,11 +45,13 @@
 
 **ModelScope 不提供、必须离线带入或内部镜像**
 
-1. **SimulS2ST-Omni 权重**（HF-only，源目录约 18GB；排除 `.cache` 后压缩约 15GB）：用
-   `scripts/pack_external_bundle.sh` 打成 `simul-weights.tar.gz`（默认排除 `.cache` 367MB），
-   目标机 `--simul-bundle`；或上传到你们内部的 ModelScope 模型仓库，目标机
-   `--simul-model ORG/REPO [--simul-file simul-weights.tar.gz]`。源目录：
-   `~/Audio/e2e-repro/simuls2st/cache/weights`，必须带 `MANIFEST.sha256`。
+1. **SimulS2ST-Omni 权重**（HF-only，源目录约 18GB；排除 `.cache` 后压缩约 15GB）：
+   - **首选（目标能访问 hf-mirror）**：`--simul-hf` 从 `https://hf-mirror.com` 按固定 HF
+     commit `3985b55b…` 下载并校验 36 个文件；不需要网盘。构建机已验证 hf-mirror API 与小文件
+     按该 revision 下载；HF 直连在构建机不可达。
+   - 或 `pack_external_bundle.sh` 打成 `simul-weights.tar.gz`，目标机 `--simul-bundle`；
+   - 或上传到内部 ModelScope 模型仓库，目标机 `--simul-model ORG/REPO [--simul-file ...]`。
+   源目录：`~/Audio/e2e-repro/simuls2st/cache/weights`，必须带 `MANIFEST.sha256`。
 2. **四个代码仓库**（audio.cpp、CosyVoice、seamless_communication、SimulS2ST-Omni）：
    `pack_external_bundle.sh --code-only` 生成 `external-code.tar.gz`（约 141MB，含 MANIFEST 与
    CosyVoice 补丁后的工作树）；目标机 `--code-bundle`，或上传内部 ModelScope 仓库后用 `--code-model`。
@@ -102,7 +104,9 @@ cd ~/Audio/simul-interpreter
 .venv/bin/python scripts/prepare_external.py \
   --code-model ORG/simul-external \
   --simul-model ORG/simul-external --simul-file simul-weights.tar.gz
-# 方式 B：文件带入
+# 方式 B：目标能访问 hf-mirror（不需要 Simul 权重网盘）
+# .venv/bin/python scripts/prepare_external.py --only simul --simul-hf --allow-git
+# 方式 C：文件带入
 # .venv/bin/python scripts/prepare_external.py \
 #   --code-bundle /path/external-code.tar.gz --simul-bundle /path/simul-weights.tar.gz
 ./scripts/build_audiocpp.sh

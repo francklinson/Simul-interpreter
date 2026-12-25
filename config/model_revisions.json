@@ -20,6 +20,9 @@
     ],
     "python_deps_not_on_modelscope": [
       "PyPI packages, PyTorch CUDA wheels, CUDA toolkit, system packages"
+    ],
+    "simul_hf_mirror": [
+      "SimulS2ST-Omni weights can be fetched from hf-mirror: HA-SA-ki/SimulS2ST-Omni @ 3985b55b (prepare_external.py --simul-hf)"
     ]
   },
   "project_models": [
@@ -213,9 +216,9 @@
       "revision": null,
       "destination": "${SIMUL_HOME}/cache/weights",
       "upstream_hf": "https://huggingface.co/HA-SA-ki/SimulS2ST-Omni",
-      "source": "HuggingFace HA-SA-ki/SimulS2ST-Omni (local download used hf-mirror)",
+      "source": "HuggingFace HA-SA-ki/SimulS2ST-Omni (hf-mirror tested; HF direct unreachable from build machine)",
       "modelscope_available": false,
-      "modelscope_note": "ModelScope repo HA-SA-ki/SimulS2ST-Omni returned HTTP 404 on 2026-12-25; weights are NOT on ModelScope. Use --simul-bundle (offline) or upload/mirror them to an internal ModelScope repo and pass --simul-model.",
+      "modelscope_note": "ModelScope repo HA-SA-ki/SimulS2ST-Omni returned HTTP 404 on 2026-12-25; weights are NOT on ModelScope. Use --simul-hf (hf-mirror by default), --simul-bundle (offline), or an internal ModelScope mirror via --simul-model.",
       "license": "Apache-2.0 (weights); MIT (code)",
       "license_evidence": "cache/weights/README.md license: apache-2.0; cache/weights/LICENSE Apache-2.0; repo LICENSE MIT",
       "license_archive": [
@@ -263,7 +266,11 @@
         "w2v/preprocessor_config.json": "8e6281aad64f97e40534135a59dcc5d33571efae376f2a25adf5551951897ab4"
       },
       "local_matches_revision": true,
-      "patterns": null
+      "patterns": null,
+      "hf_repo": "HA-SA-ki/SimulS2ST-Omni",
+      "hf_revision": "3985b55bec99d2069a6c0860cbb4311989724768",
+      "hf_endpoint_tested": "https://hf-mirror.com",
+      "hf_direct_tested": "https://huggingface.co unreachable from build machine on 2026-12-25"
     }
   ],
   "external_code": [

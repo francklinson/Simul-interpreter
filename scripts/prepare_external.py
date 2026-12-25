@@ -6,8 +6,10 @@ ModelScope-first design (target servers may only reach ModelScope):
 * Weights available on ModelScope (CosyVoice3, Confucius4-R2T2,
   SeamlessStreaming) are downloaded with pinned revisions from
   ``config/model_revisions.json`` and verified by key-file SHA-256.
-* ``SimulS2ST-Omni`` weights are NOT on ModelScope (HuggingFace only).  Supply
-  them as an offline bundle (``--simul-bundle``) or mirror them to an internal
+* ``SimulS2ST-Omni`` weights are NOT on ModelScope (HuggingFace only).  Fetch
+  them through hf-mirror with ``--simul-hf`` (default endpoint
+  ``https://hf-mirror.com``; HF direct is unreachable from the build machine),
+  supply an offline bundle (``--simul-bundle``), or mirror them to an internal
   ModelScope repo and pass ``--simul-model OWNER/REPO``.
 * Code repositories (audio.cpp, CosyVoice, seamless_communication,
   SimulS2ST-Omni) are NOT on ModelScope.  Stage them with
@@ -409,10 +411,49 @@ def prepare_simul(args: argparse.Namespace, lock: dict, paths: dict[str, Path]) 
             print(f"[present] SimulS2ST-Omni weights: {dest} ({checked} files match lock)")
             return True
         print(f"[refresh] SimulS2ST-Omni weights: {len(bad)} mismatched/missing files; will reinstall")
+    if args.simul_hf and not args.simul_bundle and not args.simul_model:
+        repo = args.simul_hf_repo or item.get("hf_repo") or "HA-SA-ki/SimulS2ST-Omni"
+        revision = args.simul_revision or item.get("hf_revision")
+        endpoint = args.simul_hf_endpoint
+        print(f"[plan] SimulS2ST-Omni weights from {endpoint}/{repo}@{revision} -> {dest}")
+        if args.dry_run:
+            return True
+        try:
+            from huggingface_hub import snapshot_download as _hf_snapshot_download
+        except ImportError:
+            print(
+                "[FAIL] huggingface_hub not installed. Install it from your internal PyPI/offline wheels,\n"
+                "       or use --simul-bundle / --simul-model instead.",
+                file=sys.stderr,
+            )
+            return False
+        dest.mkdir(parents=True, exist_ok=True)
+        try:
+            _hf_snapshot_download(
+                repo_id=repo,
+                revision=revision,
+                local_dir=str(dest),
+                endpoint=endpoint,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"[FAIL] hf-mirror download failed: {exc}", file=sys.stderr)
+            print(
+                "       hf-mirror is a third-party mirror; verify target network/proxy, or use --simul-bundle.\n"
+                "       Resume is supported by huggingface_hub; re-run after fixing the network.",
+                file=sys.stderr,
+            )
+            return False
+        ok, checked, bad = verify_key_files(dest, key_files)
+        if not ok:
+            print(f"[FAIL] SimulS2ST-Omni verification failed: {bad[:5]}", file=sys.stderr)
+            return False
+        print(f"[done] SimulS2ST-Omni weights -> {dest} ({checked} files verified, revision {str(revision)[:12]})")
+        return True
     if not (args.simul_bundle or args.simul_model):
         print(
             "[FAIL] SimulS2ST-Omni weights are NOT on ModelScope (HA-SA-ki/SimulS2ST-Omni is HuggingFace-only).\n"
             "       Supply one of:\n"
+            "         --simul-hf                                  (download from hf-mirror, pinned HF revision)\n"
             "         --simul-bundle /path/simul-weights.tar.gz   (made by scripts/pack_external_bundle.sh)\n"
             "         --simul-model OWNER/REPO                    (internal ModelScope mirror; optional --simul-file)\n"
             "       or re-run with --skip-simul to intentionally omit Simul (preflight --level all will then fail).",
@@ -478,7 +519,9 @@ def list_sources(lock: dict) -> None:
     for item in lock["external_models"]:
         avail = "ModelScope" if item.get("modelscope_available") else "NOT on ModelScope"
         rev = item.get("revision") or "-"
-        print(f"  - {item['id']:<28} {avail:<18} {item.get('repo') or item.get('upstream_hf')} @ {rev[:12]}  [{item['license']}]")
+        hf = item.get("hf_revision")
+        revs = f"ms={rev[:12]}" if item.get("modelscope_available") else f"hf={str(hf)[:12]}"
+        print(f"  - {item['id']:<28} {avail:<18} {item.get('repo') or item.get('upstream_hf')} @ {revs}  [{item['license']}]")
     print("\nExternal code (NOT on ModelScope; use code bundle / internal ModelScope mirror):")
     for item in lock["external_code"]:
         print(f"  - {item['id']:<28} {item['repo']} @ {item.get('commit_short')}  [{item['license']}]")
@@ -504,6 +547,9 @@ def main() -> int:
     parser.add_argument("--code-model", help="internal ModelScope repo holding the code bundle")
     parser.add_argument("--code-file", default="external-code.tar.gz", help="bundle filename inside --code-model")
     parser.add_argument("--code-revision", default=None)
+    parser.add_argument("--simul-hf", action="store_true", help="download SimulS2ST-Omni weights via hf-mirror (pinned HF revision)")
+    parser.add_argument("--simul-hf-endpoint", default="https://hf-mirror.com", help="HF endpoint (default hf-mirror)")
+    parser.add_argument("--simul-hf-repo", default=None, help="override HF repo id (default HA-SA-ki/SimulS2ST-Omni)")
     parser.add_argument("--simul-bundle", help="offline SimulS2ST-Omni weights tar.gz/dir")
     parser.add_argument("--simul-model", help="internal ModelScope repo holding Simul weights/bundle")
     parser.add_argument("--simul-file", default=None, help="optional weight bundle filename inside --simul-model")
