@@ -657,6 +657,7 @@ audio.cpp 重建含 `confucius4_r2t2`；逐模式跑 `acceptance_check.sh` 与 `
 - `scripts/research/*.py` 绝对路径改为 env/默认；`docs/benchmarks` 历史路径归一为 `~/Audio`；
 - `install_envs.sh` 补 `modelscope==1.15.0`；`download_models.py` 支持 `--revision` + manifest；
 - 新增 `scripts/build_audiocpp.sh`（audio.cpp 构建，自动架构/CUDA/编译器，TTS/全量，`--dry-run`）；
+  已在独立目录实际构建 553 目标成功并加载 `confucius4_r2t2`（产物 sha256 `23ca2209…`，未覆盖现有二进制）；
 - 新增 `scripts/preflight_check.sh`（code/cascade/all/multi-gpu 四级自检，接入 CI 的 code 级）；
 - 新增 [REPRODUCING.md](../REPRODUCING.md)。
 

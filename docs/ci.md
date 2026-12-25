@@ -76,8 +76,8 @@ workflow 也拆成与 `ci_check.sh` 等价的分步检查。后续推送 **`7420
   （当前机器有 2–3 个 WARN：cmake 未装、download_manifest 未生成、env 文件缺失；
   `--level multi-gpu` 在单卡上按预期 FAIL）
 - GitHub Actions：`74208f1` → run 51799511297 **success**；`f6eaaae` → run 51799751944
-  **success**；`878690c` → run 51800960089 **success**；本轮新增 preflight 步骤后的最新 run 以
-  实际结果为准。
+  **success**；`878690c` → run 51800960089 **success**；`979c53d`（含 preflight 步骤）→
+  run 51802413788 **success**（14 个检查步骤，含 `Preflight self-check (code level)`）。
 
 ## 后续
 

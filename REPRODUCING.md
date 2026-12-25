@@ -94,11 +94,13 @@ git -C ~/Audio/audio.cpp checkout 11937ed
   默认构建两者都包含。
 - `install_envs.sh` 已安装 cmake 4.5.1/ninja 1.13.2；若用系统工具或自定义版本，请先确认
   `cmake --version` / `ninja --version` 与脚本提示。
-- 本次提交验证了 `--dry-run`，并在独立构建目录 `/tmp/audiocpp-build-verify` 跑通了
-  CMake configure 与实际编译启动（`-DAUDIOCPP_MODELS=qwen3_asr,qwen3_tts,confucius4_r2t2`，
-  CMake 4.5.1 / Ninja / nvcc / gcc-13）；完整 553 个目标的编译与链接耗时较长，**本次会话
-  未等待其完成**，也未覆盖现有 `~/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server`；
-  现有二进制 sha256 `29d66563…` 见 `docs/model-manifest.md`，其源码 commit 为 `11937ed`。
+- 本次提交已实际验证构建：`--dry-run` 通过；在独立构建目录 `/tmp/audiocpp-build-verify`
+  用 CMake 4.5.1 / Ninja / nvcc / gcc-13 完整编译 553 个目标（链接成功，exit 0），产物
+  `bin/audiocpp_server`（76MB，sha256 `23ca2209…`）；用 `config/audiocpp-stream-asr.json`
+  启动后 `/health` 返回 `status=ok, git=11937ed, models=1`，GPU 约 6.2GB，说明相对路径
+  与 `confucius4_r2t2` 家族均工作。**未覆盖**现有
+  `~/Audio/audio.cpp/build/cuda-rel/bin/audiocpp_server`（sha256 `29d66563…`，旧构建环境
+  产物）；两者源码 commit 均为 `11937ed`，见 `docs/model-manifest.md`。
 
 ### 4.3 Ollama / MT
 

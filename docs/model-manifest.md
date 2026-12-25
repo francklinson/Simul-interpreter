@@ -95,8 +95,10 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
    commit/sha。本清单中的“来源”来自本地下载日志、README、模型卡和 `download_models.py`。
 7. audio.cpp 构建命令已沉淀为 `scripts/build_audiocpp.sh`（自动架构/CUDA/GCC13 检测，
    默认含 `confucius4_r2t2`，支持 `--tts-only`/`--dry-run`）；源码 commit `11937ed` 与
-   二进制 sha256 见上表。本次验证了 dry-run 与独立目录的 CMake configure/编译启动
-   （完整 553 目标编译未在本次会话内等待完成），未重新编译覆盖现有二进制。
+   二进制 sha256 见上表。本次在独立目录 `/tmp/audiocpp-build-verify` 实际完成 553 目标
+   完整构建（exit 0，产物 sha256 `23ca2209…`，`/health` 加载 `confucius4_r2t2` 成功，
+   GPU 约 6.2GB），**未覆盖**现有二进制 `29d66563…`。两者 commit 均为 `11937ed`；差异
+   来自构建工具链/环境，故换工具链后请重新记录产物 sha256。
 
 ## 7. 本轮清理记录（2026-12-25）
 
