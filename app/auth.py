@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import os
@@ -14,6 +15,7 @@ from fastapi import Request, WebSocket
 from starlette.responses import Response
 
 ACCESS_TOKEN = os.environ.get("SIMUL_ACCESS_TOKEN", "").strip()
+SESSION_SECRET = os.environ.get("SIMUL_SESSION_SECRET", "").strip()
 COOKIE_NAME = "simul_session"
 SESSION_TTL_SECONDS = 12 * 60 * 60
 LOGIN_WINDOW_SECONDS = int(os.environ.get("SIMUL_LOGIN_WINDOW_SECONDS", "60") or 60)
@@ -28,47 +30,190 @@ ALLOWED_ORIGINS = {
 }
 
 
+def _parse_user_tokens(raw: str) -> dict[str, str]:
+    """Parse ``alice:tokenA,bob:tokenB`` into token -> user."""
+    mapping: dict[str, str] = {}
+    for item in raw.split(","):
+        entry = item.strip()
+        if not entry:
+            continue
+        name, sep, token = entry.partition(":")
+        name = name.strip()
+        token = token.strip()
+        if not sep or not name or not token:
+            continue
+        mapping[token] = name
+    return mapping
+
+
+USER_TOKENS: dict[str, str] = _parse_user_tokens(
+    os.environ.get("SIMUL_USER_TOKENS", "")
+)
+
+
 def enabled() -> bool:
-    return bool(ACCESS_TOKEN)
+    return bool(ACCESS_TOKEN or USER_TOKENS)
 
 
-def _signature(expires: int) -> str:
+def user_names() -> list[str]:
+    """Configured named users (for quotas / management status)."""
+    return sorted(set(USER_TOKENS.values()))
+
+
+def _secret() -> bytes:
+    if ACCESS_TOKEN:
+        return ACCESS_TOKEN.encode("utf-8")
+    if SESSION_SECRET:
+        return SESSION_SECRET.encode("utf-8")
+    if USER_TOKENS:
+        # Stable fallback so sessions survive restarts when only user tokens
+        # are configured.  Set SIMUL_SESSION_SECRET to rotate independently.
+        material = "|".join(sorted(USER_TOKENS))
+        return hashlib.sha256(material.encode("utf-8")).hexdigest().encode("utf-8")
+    return b""
+
+
+def _v1_signature(expires: int) -> str:
     message = f"simul-session-v1:{expires}".encode()
-    return hmac.new(ACCESS_TOKEN.encode(), message, hashlib.sha256).hexdigest()
+    return hmac.new(_secret(), message, hashlib.sha256).hexdigest()
 
 
-def issue_session() -> str:
+def _v2_signature(expires: int, user_b64: str) -> str:
+    message = f"simul-session-v2:{expires}:{user_b64}".encode()
+    return hmac.new(_secret(), message, hashlib.sha256).hexdigest()
+
+
+def _encode_user(user: str) -> str:
+    return base64.urlsafe_b64encode(user.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def _decode_user(encoded: str) -> str | None:
+    try:
+        padding = "=" * (-len(encoded) % 4)
+        return base64.urlsafe_b64decode(encoded + padding).decode("utf-8")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def issue_session(user: str | None = None) -> str:
+    """Issue a signed cookie value; named users get a v2 payload."""
     expires = int(time.time()) + SESSION_TTL_SECONDS
-    return f"{expires}.{_signature(expires)}"
+    secret = _secret()
+    if user and user not in {"shared", "anonymous"} and secret:
+        user_b64 = _encode_user(user)
+        return f"{expires}.{user_b64}.{_v2_signature(expires, user_b64)}"
+    return f"{expires}.{_v1_signature(expires)}"
+
+
+def session_identity(value: str | None) -> str | None:
+    """Return the user identity stored in a valid cookie, else ``None``."""
+    if not value:
+        return None
+    secret = _secret()
+    if not secret:
+        return None
+    parts = value.split(".")
+    if len(parts) == 2:
+        expires_text, signature = parts
+        try:
+            expires = int(expires_text)
+        except ValueError:
+            return None
+        if expires < int(time.time()):
+            return None
+        try:
+            ok = hmac.compare_digest(
+                signature.encode("utf-8"), _v1_signature(expires).encode("utf-8")
+            )
+        except (UnicodeEncodeError, TypeError):
+            return None
+        return "shared" if ok else None
+    if len(parts) == 3:
+        expires_text, user_b64, signature = parts
+        try:
+            expires = int(expires_text)
+        except ValueError:
+            return None
+        if expires < int(time.time()):
+            return None
+        try:
+            ok = hmac.compare_digest(
+                signature.encode("utf-8"),
+                _v2_signature(expires, user_b64).encode("utf-8"),
+            )
+        except (UnicodeEncodeError, TypeError):
+            return None
+        if not ok:
+            return None
+        return _decode_user(user_b64)
+    return None
 
 
 def verify_session(value: str | None) -> bool:
-    if not value:
-        return False
+    return session_identity(value) is not None
+
+
+def identity_for_token(token: str | None) -> str | None:
+    """Map a shared or per-user token to ``shared``/username, or ``None``."""
+    if not token or not enabled():
+        return None
     try:
-        expires_text, signature = value.split(".", 1)
-        expires = int(expires_text)
-    except (TypeError, ValueError):
-        return False
-    if expires < int(time.time()):
-        return False
-    try:
-        return hmac.compare_digest(
-            signature.encode("utf-8"), _signature(expires).encode("utf-8")
-        )
-    except (UnicodeEncodeError, TypeError):
-        return False
+        raw = token.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    if ACCESS_TOKEN:
+        try:
+            if hmac.compare_digest(raw, ACCESS_TOKEN.encode("utf-8")):
+                return "shared"
+        except (UnicodeEncodeError, TypeError):
+            pass
+    for candidate, name in USER_TOKENS.items():
+        try:
+            if hmac.compare_digest(raw, candidate.encode("utf-8")):
+                return name
+        except (UnicodeEncodeError, TypeError):
+            continue
+    return None
 
 
 def verify_token(token: str | None) -> bool:
-    if not ACCESS_TOKEN or not token:
-        return False
-    try:
-        return hmac.compare_digest(
-            token.encode("utf-8"), ACCESS_TOKEN.encode("utf-8")
-        )
-    except (UnicodeEncodeError, TypeError):
-        return False
+    return identity_for_token(token) is not None
+
+
+def _token_from_headers(headers: object) -> str | None:
+    value = getattr(headers, "get", lambda *_: None)
+    token = value("x-access-token")
+    if token:
+        return str(token)
+    return _bearer(headers)
+
+
+def request_user(request: Request) -> str | None:
+    """Authenticated identity for HTTP: ``shared``, a username, or ``anonymous``."""
+    if not enabled():
+        return "anonymous"
+    identity = session_identity(request.cookies.get(COOKIE_NAME))
+    if identity is not None:
+        return identity
+    return identity_for_token(_token_from_headers(request.headers))
+
+
+def websocket_user(websocket: WebSocket) -> str | None:
+    """Authenticated identity for WebSocket handshakes."""
+    if not enabled():
+        return "anonymous"
+    identity = session_identity(websocket.cookies.get(COOKIE_NAME))
+    if identity is not None:
+        return identity
+    return identity_for_token(_token_from_headers(websocket.headers))
+
+
+def request_authenticated(request: Request) -> bool:
+    return request_user(request) is not None
+
+
+def websocket_authenticated(websocket: WebSocket) -> bool:
+    return websocket_user(websocket) is not None
 
 
 def _bearer(headers: object) -> str | None:
@@ -76,25 +221,6 @@ def _bearer(headers: object) -> str | None:
     if not value.lower().startswith("bearer "):
         return None
     return value[7:].strip() or None
-
-
-def request_authenticated(request: Request) -> bool:
-    if not enabled():
-        return True
-    if verify_session(request.cookies.get(COOKIE_NAME)):
-        return True
-    token = request.headers.get("x-access-token") or _bearer(request.headers)
-    return verify_token(token)
-
-
-def websocket_authenticated(websocket: WebSocket) -> bool:
-    if not enabled():
-        return True
-    if verify_session(websocket.cookies.get(COOKIE_NAME)):
-        return True
-    return verify_token(
-        websocket.headers.get("x-access-token") or _bearer(websocket.headers)
-    )
 
 
 def origin_allowed(headers: object) -> bool:
@@ -216,10 +342,12 @@ def _secure(request: Request) -> bool:
     return proto.split(",")[0].strip().lower() == "https"
 
 
-def set_session_cookie(response: Response, request: Request) -> None:
+def set_session_cookie(
+    response: Response, request: Request, user: str | None = None
+) -> None:
     response.set_cookie(
         COOKIE_NAME,
-        issue_session(),
+        issue_session(user),
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
         secure=_secure(request),

@@ -651,14 +651,17 @@ async def login(request: Request) -> JSONResponse:
         auth.LOGIN_LIMITER.fail(client)
         raise HTTPException(status_code=400, detail="invalid login request") from exc
     token = str(payload.get("token") or "") if isinstance(payload, dict) else ""
-    if not auth.verify_token(token):
+    identity = auth.identity_for_token(token)
+    if identity is None:
         auth.LOGIN_LIMITER.fail(client)
         log.warning("login failed client=%s", client)
         raise HTTPException(status_code=401, detail="访问令牌无效")
     auth.LOGIN_LIMITER.reset(client)
-    log.info("login accepted client=%s", client)
-    response = JSONResponse({"ok": True, "auth_required": True})
-    auth.set_session_cookie(response, request)
+    log.info("login accepted client=%s user=%s", client, identity)
+    response = JSONResponse(
+        {"ok": True, "auth_required": True, "user": identity}
+    )
+    auth.set_session_cookie(response, request, identity)
     return response
 
 

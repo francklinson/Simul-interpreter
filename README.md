@@ -61,8 +61,13 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   历史 0.87s / 0.92s 基线与用例重建说明见 [docs/performance.md](docs/performance.md)
 - 网关启动时会在后台预热 ASR、MT 和 audio.cpp TTS（整段与流式），减少首次使用
   时的冷启动等待（级联 profile）
-- **多人轮流用**：同一时间 1 个活跃会话 + FIFO 排队；排队显示位置/可取消，轮到时
-  自动进入；有会话或队列时禁止切 profile；详见 [多人排队模式](docs/multi-user.md)
+- **多人轮流用**：每个模式/bundle 同一时间 1 个活跃会话 + FIFO 排队；排队显示位置/可取消，
+  轮到时自动进入；有会话或队列时禁止切 profile；详见 [多人排队模式](docs/multi-user.md)
+- **多卡门户增补**：页面右上角「多卡调度」面板显示 GPU 池、bundle 热/冷/加载、TTL 剩余、
+  队列、调度事件与手动预加载/卸载；`GET /api/multi-gpu/status`、`POST /api/multi-gpu/{prewarm,unload}`。
+  可选 `SIMUL_USER_TOKENS=alice:tokenA,bob:tokenB` 启用每用户 token/身份；命名用户跨模式最多
+  `SIMUL_USER_MAX_SESSIONS`（默认 1）个活跃/排队会话，共享 token 视为管理员不限；详见
+  [多卡弹性门户（P1）](docs/multi-gpu.md)。
 - 观测接口：`/api/health`（组件状态 + `queue` + 门户 bundle/GPU 池）、`/api/ready`（就绪探针）、
   `/metrics`（Prometheus）。传统路径含会话/排队/阶段延迟/首音/错误/GPU 指标；门户额外暴露
   `simul_multi_gpu_bundle_state`、`simul_multi_gpu_bundle_gpu`、`simul_multi_gpu_allowed_gpus` 等

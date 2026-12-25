@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from prometheus_client import Gauge
+from prometheus_client import Counter, Gauge
 
 GPU_POOL_ALLOWED = Gauge(
     "simul_multi_gpu_allowed_gpus",
@@ -31,6 +31,31 @@ MODE_QUEUE_WAITERS = Gauge(
     "simul_multi_gpu_queue_waiters",
     "Waiting sessions per bundle queue",
     ["bundle"],
+)
+GPU_ALLOCATED_MB = Gauge(
+    "simul_multi_gpu_gpu_allocated_mb",
+    "Sum of bundle memory budgets placed on the GPU",
+    ["gpu"],
+)
+BUNDLE_TTL_REMAINING = Gauge(
+    "simul_multi_gpu_bundle_ttl_remaining_seconds",
+    "Seconds until an idle bundle is unloaded by TTL (0 when not idle)",
+    ["bundle"],
+)
+EVENTS_TOTAL = Counter(
+    "simul_multi_gpu_events_total",
+    "Scheduler lifecycle events",
+    ["type", "bundle", "reason"],
+)
+BUNDLE_LOADS_TOTAL = Counter(
+    "simul_multi_gpu_bundle_loads_total",
+    "Bundle cold starts by result",
+    ["bundle", "result"],
+)
+BUNDLE_UNLOADS_TOTAL = Counter(
+    "simul_multi_gpu_bundle_unloads_total",
+    "Bundle unloads by reason",
+    ["bundle", "reason"],
 )
 
 _STATES = ("stopped", "loading", "ready", "stopping", "failed")
@@ -61,5 +86,31 @@ def update_from_snapshot(
             BUNDLE_IDLE_SECONDS.labels(bundle=name).set(
                 float(idle) if isinstance(idle, (int, float)) else 0.0
             )
+            ttl_remaining = raw.get("ttl_remaining_seconds")
+            BUNDLE_TTL_REMAINING.labels(bundle=name).set(
+                float(ttl_remaining)
+                if isinstance(ttl_remaining, (int, float))
+                else 0.0
+            )
+    allocated = snapshot.get("gpu_allocated_mb") or {}
+    if isinstance(allocated, dict):
+        for gpu, value in allocated.items():
+            GPU_ALLOCATED_MB.labels(gpu=str(gpu)).set(
+                float(value) if isinstance(value, (int, float)) else 0.0
+            )
     for name, count in queue_waiters.items():
         MODE_QUEUE_WAITERS.labels(bundle=name).set(float(count))
+
+
+def record_event(event: dict[str, object]) -> None:
+    """Update counters from a scheduler event."""
+    kind = str(event.get("type") or "unknown")
+    bundle = str(event.get("bundle") or "-")
+    reason = str(event.get("reason") or "-")
+    EVENTS_TOTAL.labels(type=kind, bundle=bundle, reason=reason).inc()
+    if kind == "bundle_ready":
+        BUNDLE_LOADS_TOTAL.labels(bundle=bundle, result="ready").inc()
+    elif kind == "load_failed":
+        BUNDLE_LOADS_TOTAL.labels(bundle=bundle, result="failed").inc()
+    elif kind == "bundle_stopped":
+        BUNDLE_UNLOADS_TOTAL.labels(bundle=bundle, reason=reason).inc()

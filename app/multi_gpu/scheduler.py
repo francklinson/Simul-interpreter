@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -38,6 +39,10 @@ class BundleTimeoutError(BundleError):
 
 class BundleStartError(BundleError):
     """Raised when the backend fails to start a bundle."""
+
+
+class BundleBusyError(BundleError):
+    """Raised when a manual unload target still has active/queued users."""
 
 
 class BundleBackend(Protocol):
@@ -103,6 +108,8 @@ class BundleScheduler:
         gpu_memory_mb: Mapping[int, int] | Callable[[], Mapping[int, int]] | None = None,
         clock: Callable[[], float] = time.monotonic,
         reaper_interval: float = DEFAULT_REAPER_INTERVAL_SECONDS,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
+        event_history: int = 200,
     ) -> None:
         self._specs: dict[str, BundleSpec] = dict(specs)
         self._backend = backend
@@ -117,6 +124,19 @@ class BundleScheduler:
         self._gpu_memory = gpu_memory_mb
         self._clock = clock
         self._reaper_interval = max(0.1, float(reaper_interval))
+        self._on_event = on_event
+        self._events: deque[dict[str, Any]] = deque(maxlen=max(10, int(event_history)))
+        self._stats: dict[str, int] = {
+            "loads": 0,
+            "load_failures": 0,
+            "stops": 0,
+            "evictions": 0,
+            "ttl_unloads": 0,
+            "gpu_removed": 0,
+            "manual_unloads": 0,
+            "timeouts": 0,
+            "prewarm_requests": 0,
+        }
         self._cond = asyncio.Condition()
         self._runtime: dict[str, _BundleRuntime] = {
             name: _BundleRuntime() for name in self._specs
@@ -167,9 +187,28 @@ class BundleScheduler:
         refreshed = self._read_allowed()
         if refreshed == self._allowed:
             return False
+        removed = sorted(set(self._allowed) - set(refreshed))
+        added = sorted(set(refreshed) - set(self._allowed))
         log.info("GPU allow-list changed: %s -> %s", self._allowed, refreshed)
         self._allowed = refreshed
+        self._emit_locked(
+            "gpu_pool_changed",
+            allowed=list(refreshed),
+            removed=removed,
+            added=added,
+        )
         return True
+
+    def _emit_locked(self, event_type: str, **fields: Any) -> None:
+        """Record a scheduler event and invoke the optional observer callback."""
+        event: dict[str, Any] = {"ts": time.time(), "type": event_type, **fields}
+        self._events.append(event)
+        callback = self._on_event
+        if callback is not None:
+            try:
+                callback(event)
+            except Exception:  # noqa: BLE001
+                log.exception("scheduler event callback failed for %s", event_type)
 
     def _active_gpus_locked(self) -> set[int]:
         used: set[int] = set()
@@ -216,6 +255,8 @@ class BundleScheduler:
         runtime.load_started_at = now
         runtime.failed_at = None
         runtime.task = asyncio.create_task(self._run_load(name, gpu))
+        self._stats["loads"] += 1
+        self._emit_locked("load_started", bundle=name, gpu=gpu)
         self._cond.notify_all()
 
     async def _run_load(self, name: str, gpu: int) -> None:
@@ -235,6 +276,10 @@ class BundleScheduler:
                     runtime.failed_at = self._clock()
                     runtime.task = None
                     runtime.idle_since = None
+                    self._stats["load_failures"] += 1
+                    self._emit_locked(
+                        "load_failed", bundle=name, gpu=gpu, error=runtime.error
+                    )
                     self._cond.notify_all()
             return
         async with self._cond:
@@ -247,6 +292,17 @@ class BundleScheduler:
                 runtime.task = None
                 if runtime.refcount == 0 and runtime.demand == 0:
                     runtime.idle_since = now
+                elapsed = (
+                    now - runtime.load_started_at
+                    if runtime.load_started_at is not None
+                    else None
+                )
+                self._emit_locked(
+                    "bundle_ready",
+                    bundle=name,
+                    gpu=gpu,
+                    load_seconds=round(elapsed, 2) if elapsed is not None else None,
+                )
                 self._cond.notify_all()
                 log.info("bundle %s ready on GPU %s", name, gpu)
 
@@ -257,6 +313,18 @@ class BundleScheduler:
         runtime.state = "stopping"
         runtime.last_stop_reason = reason
         runtime.task = asyncio.create_task(self._run_stop(name, reason))
+        self._stats["stops"] += 1
+        if reason == "pressure":
+            self._stats["evictions"] += 1
+        elif reason == "ttl":
+            self._stats["ttl_unloads"] += 1
+        elif reason == "gpu_removed":
+            self._stats["gpu_removed"] += 1
+        elif reason == "manual":
+            self._stats["manual_unloads"] += 1
+        self._emit_locked(
+            "unload_started", bundle=name, gpu=runtime.gpu, reason=reason
+        )
         self._cond.notify_all()
 
     async def _run_stop(self, name: str, reason: str) -> None:
@@ -271,6 +339,7 @@ class BundleScheduler:
             log.exception("bundle %s failed to stop cleanly", name)
         async with self._cond:
             runtime = self._runtime[name]
+            stopped_gpu = runtime.gpu
             runtime.state = "stopped"
             runtime.gpu = None
             runtime.refcount = 0
@@ -280,6 +349,13 @@ class BundleScheduler:
             runtime.task = None
             runtime.error = error
             runtime.last_stop_reason = reason
+            self._emit_locked(
+                "bundle_stopped",
+                bundle=name,
+                gpu=stopped_gpu,
+                reason=reason,
+                error=error,
+            )
             self._cond.notify_all()
         log.info("bundle %s stopped reason=%s", name, reason)
 
@@ -387,6 +463,8 @@ class BundleScheduler:
                 # state or allow-list change, or until the deadline.
                 remaining = deadline - now
                 if remaining <= 0:
+                    self._stats["timeouts"] += 1
+                    self._emit_locked("acquire_timeout", bundle=name)
                     raise BundleTimeoutError(
                         f"等待可用 GPU 超时（{name}）；当前 GPU 池：{self._allowed}"
                     )
@@ -396,6 +474,8 @@ class BundleScheduler:
                 except asyncio.TimeoutError:
                     if self._waiting > 0:
                         self._waiting -= 1
+                    self._stats["timeouts"] += 1
+                    self._emit_locked("acquire_timeout", bundle=name)
                     raise BundleTimeoutError(
                         f"等待可用 GPU 超时（{name}）；当前 GPU 池：{self._allowed}"
                     ) from None
@@ -488,6 +568,8 @@ class BundleScheduler:
             victim = self._pick_victim_locked(exclude=name)
             if gpu is None and victim is None:
                 return "busy"
+            self._stats["prewarm_requests"] += 1
+            self._emit_locked("prewarm_requested", bundle=name)
             self._prewarm_tasks[name] = asyncio.create_task(
                 self._run_prewarm(name)
             )
@@ -512,6 +594,17 @@ class BundleScheduler:
             bundles: dict[str, Any] = {}
             for name, runtime in self._runtime.items():
                 spec = self._specs[name]
+                ttl_remaining: float | None = None
+                if (
+                    runtime.state == "ready"
+                    and runtime.refcount == 0
+                    and runtime.demand == 0
+                    and runtime.idle_since is not None
+                    and spec.ttl_seconds > 0
+                ):
+                    ttl_remaining = round(
+                        max(0.0, spec.ttl_seconds - (now - runtime.idle_since)), 1
+                    )
                 bundles[name] = {
                     "state": runtime.state,
                     "gpu": runtime.gpu,
@@ -522,6 +615,7 @@ class BundleScheduler:
                         if runtime.idle_since is not None
                         else None
                     ),
+                    "ttl_remaining_seconds": ttl_remaining,
                     "last_used": runtime.last_used,
                     "loaded_at": runtime.loaded_at,
                     "error": runtime.error,
@@ -531,15 +625,69 @@ class BundleScheduler:
                     "memory_mb": spec.memory_mb,
                 }
             memory: dict[int, int] = {}
+            allocated: dict[int, int] = {}
+            for name, runtime in self._runtime.items():
+                if (
+                    runtime.gpu is not None
+                    and runtime.state in {"loading", "ready", "stopping"}
+                ):
+                    allocated[runtime.gpu] = (
+                        allocated.get(runtime.gpu, 0) + self._specs[name].memory_mb
+                    )
             for gpu in self._allowed:
                 memory[gpu] = self._gpu_total_mb(gpu)
             return {
                 "allowed_gpus": list(self._allowed),
                 "gpu_memory_mb": memory,
+                "gpu_allocated_mb": {
+                    gpu: allocated.get(gpu, 0) for gpu in self._allowed
+                },
+                "gpu_free_mb": {
+                    gpu: max(0, memory[gpu] - allocated.get(gpu, 0))
+                    for gpu in self._allowed
+                },
                 "gpu_reserve_mb": 2048,
                 "waiting": self._waiting,
                 "bundles": bundles,
+                "stats": dict(self._stats),
+                "events": list(self._events)[-50:],
             }
+
+    async def unload(self, name: str, *, reason: str = "manual") -> str:
+        """Manually stop an idle bundle; refuse when it has users or is loading."""
+        if name not in self._specs:
+            raise KeyError(name)
+        stop_task: asyncio.Task[None] | None = None
+        async with self._cond:
+            self._refresh_allowed_locked()
+            runtime = self._runtime[name]
+            if runtime.state == "stopping":
+                stop_task = runtime.task
+            elif runtime.state == "loading":
+                raise BundleBusyError("该模式正在加载，请稍后再卸载。")
+            elif runtime.state == "ready":
+                if runtime.refcount > 0 or runtime.demand > 0:
+                    raise BundleBusyError(
+                        "该模式仍有活跃会话或排队用户，不能卸载；请先结束会话。"
+                    )
+                self._start_stop_locked(name, reason)
+                stop_task = runtime.task
+            elif runtime.state == "failed":
+                runtime.state = "stopped"
+                runtime.error = None
+                runtime.failed_at = None
+                runtime.gpu = None
+                self._emit_locked("failed_cleared", bundle=name)
+                self._cond.notify_all()
+                return "stopped"
+            else:
+                return "stopped"
+        if stop_task is not None:
+            try:
+                await stop_task
+            except asyncio.CancelledError:
+                pass
+        return "stopped"
 
     async def shutdown(self) -> None:
         """Stop the reaper and every loaded/loading bundle (used on portal exit)."""

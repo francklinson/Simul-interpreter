@@ -2,6 +2,7 @@ import asyncio
 import unittest
 
 from app.multi_gpu.scheduler import (
+    BundleBusyError,
     BundleScheduler,
     BundleStartError,
     BundleTimeoutError,
@@ -274,6 +275,87 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
             await scheduler.release(lease)
         finally:
             await scheduler.shutdown()
+
+
+    async def test_events_stats_ttl_remaining_and_gpu_allocation(self) -> None:
+        lease = await self.scheduler.acquire("cascade", timeout=2)
+        snap = await self.scheduler.snapshot()
+        self.assertEqual(snap["gpu_allocated_mb"][0], 21500)
+        self.assertEqual(snap["gpu_free_mb"][0], 24576 - 21500)
+        self.assertIsNone(snap["bundles"]["cascade"]["ttl_remaining_seconds"])
+        self.assertEqual(snap["stats"]["loads"], 1)
+        self.assertTrue(any(e["type"] == "load_started" for e in snap["events"]))
+        self.assertTrue(any(e["type"] == "bundle_ready" for e in snap["events"]))
+        await self.scheduler.release(lease)
+        self.now[0] += 100
+        snap = await self.scheduler.snapshot()
+        self.assertAlmostEqual(
+            snap["bundles"]["cascade"]["ttl_remaining_seconds"], 500.0, delta=0.2
+        )
+        await self.scheduler.reap_once()
+        self.now[0] += 501
+        await self.scheduler.reap_once()
+        snap = await self.scheduler.snapshot()
+        self.assertEqual(snap["stats"]["ttl_unloads"], 1)
+        self.assertEqual(snap["stats"]["stops"], 1)
+        self.assertIn("bundle_stopped", [e["type"] for e in snap["events"]])
+
+    async def test_event_callback_receives_events(self) -> None:
+        seen: list[dict[str, object]] = []
+        scheduler = BundleScheduler(
+            self.specs,
+            self.backend,
+            allowed_provider=lambda: [0],
+            gpu_memory_mb={0: 24576},
+            clock=lambda: self.now[0],
+            on_event=seen.append,
+        )
+        try:
+            lease = await scheduler.acquire("stream", timeout=2)
+            await scheduler.release(lease)
+            await scheduler.update_demand("stream", 1)
+            await scheduler.update_demand("stream", 0)
+            self.now[0] += 601
+            await scheduler.reap_once()
+            types = [e["type"] for e in seen]
+            self.assertIn("load_started", types)
+            self.assertIn("bundle_ready", types)
+            self.assertIn("unload_started", types)
+            self.assertIn("bundle_stopped", types)
+            self.assertTrue(all("ts" in e for e in seen))
+        finally:
+            await scheduler.shutdown()
+
+    async def test_manual_unload_refuses_active_and_unloads_idle(self) -> None:
+        lease = await self.scheduler.acquire("cosy", timeout=2)
+        with self.assertRaises(BundleBusyError):
+            await self.scheduler.unload("cosy")
+        self.assertEqual((await self.scheduler.snapshot())["bundles"]["cosy"]["state"], "ready")
+        await self.scheduler.release(lease)
+        self.assertEqual(await self.scheduler.unload("cosy"), "stopped")
+        snap = await self.scheduler.snapshot()
+        self.assertEqual(snap["bundles"]["cosy"]["state"], "stopped")
+        self.assertEqual(snap["bundles"]["cosy"]["last_stop_reason"], "manual")
+        self.assertEqual(snap["stats"]["manual_unloads"], 1)
+        self.assertEqual(await self.scheduler.unload("cosy"), "stopped")
+
+    async def test_manual_unload_refuses_queued_demand(self) -> None:
+        lease = await self.scheduler.acquire("stream", timeout=2)
+        await self.scheduler.release(lease)
+        await self.scheduler.update_demand("stream", 1)
+        with self.assertRaises(BundleBusyError):
+            await self.scheduler.unload("stream")
+        await self.scheduler.update_demand("stream", 0)
+        self.assertEqual(await self.scheduler.unload("stream"), "stopped")
+
+    async def test_timeout_is_recorded_in_stats(self) -> None:
+        for name in ("cascade", "stream", "cosy"):
+            await self.scheduler.acquire(name, timeout=2)
+        with self.assertRaises(BundleTimeoutError):
+            await self.scheduler.acquire("simul", timeout=0.05)
+        snap = await self.scheduler.snapshot()
+        self.assertGreaterEqual(snap["stats"]["timeouts"], 1)
+        self.assertTrue(any(e["type"] == "acquire_timeout" for e in snap["events"]))
 
     async def test_snapshot_contains_gpu_pool_and_bundle_metadata(self) -> None:
         snap = await self.scheduler.snapshot()

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b1019" />
     <title>本地同声传译</title>
-    <link rel="stylesheet" href="/static/style.css?v=7" />
+    <link rel="stylesheet" href="/static/style.css?v=8" />
   </head>
   <body>
     <div class="ambient ambient-a"></div>
@@ -28,6 +28,7 @@
           </div>
         </div>
         <div class="topbar-right">
+          <button class="ghost-btn gpu-toggle" id="gpuPanelBtn" type="button" hidden>多卡调度</button>
           <div class="pill" id="serverPill">
             <span class="dot" id="serverDot"></span>
             <span id="serverPillText">加载中</span>
@@ -170,12 +171,34 @@
         </aside>
       </main>
 
+      <aside class="gpu-panel" id="gpuPanel" hidden aria-label="多卡调度">
+        <div class="gpu-panel-head">
+          <div>
+            <h2>多卡调度</h2>
+            <p class="mini-note" id="gpuPanelMeta">GPU 池、bundle 状态、TTL 与调度事件</p>
+          </div>
+          <div class="gpu-panel-actions">
+            <button class="small-btn" id="gpuPanelRefresh" type="button">刷新</button>
+            <button class="ghost-btn" id="gpuPanelClose" type="button">关闭</button>
+          </div>
+        </div>
+        <div class="gpu-panel-body">
+          <div id="gpuPool" class="gpu-pool"></div>
+          <div id="gpuBundles" class="gpu-bundles"></div>
+          <div id="gpuUsers" class="gpu-users"></div>
+          <div class="gpu-events-wrap">
+            <h3>最近调度事件</h3>
+            <div id="gpuEvents" class="gpu-events"></div>
+          </div>
+        </div>
+      </aside>
+
       <footer class="footer">
         <span id="footerModels">Qwen3-ASR 0.6B · Hy-MT2 1.8B · Qwen3-TTS 0.6B</span>
         <span>所有推理在本机显卡完成</span>
       </footer>
     </div>
 
-    <script src="/static/app.js?v=19" defer></script>
+    <script src="/static/app.js?v=20" defer></script>
   </body>
 </html>

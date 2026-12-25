@@ -44,8 +44,10 @@ from .languages import (
     VOICES,
 )
 from .multi_gpu import metrics as gpu_metrics
+from .multi_gpu.quota import UserQuota
 from .multi_gpu.runtime import OLLAMA_MODEL, ProcessBundleBackend
 from .multi_gpu.scheduler import (
+    BundleBusyError,
     BundleScheduler,
     BundleStartError,
     BundleTimeoutError,
@@ -85,6 +87,9 @@ PREVIEW_TIMEOUT_SECONDS = max(
 )
 REAPER_INTERVAL_SECONDS = max(
     0.5, float(os.environ.get("SIMUL_GPU_REAPER_SECONDS", "5") or 5)
+)
+USER_MAX_SESSIONS = max(
+    1, int(os.environ.get("SIMUL_USER_MAX_SESSIONS", "1") or 1)
 )
 
 MODE_LABELS: dict[str, str] = {
@@ -406,6 +411,27 @@ def _gpu_pool_provider() -> Callable[[], list[int]]:
     return provider
 
 
+def _on_scheduler_event(event: dict[str, object]) -> None:
+    """Forward scheduler events to Prometheus and the portal log."""
+    gpu_metrics.record_event(event)
+    kind = event.get("type")
+    if kind in {
+        "bundle_ready",
+        "load_failed",
+        "unload_started",
+        "bundle_stopped",
+        "gpu_pool_changed",
+        "acquire_timeout",
+    }:
+        log.info(
+            "scheduler event: %s bundle=%s gpu=%s reason=%s",
+            kind,
+            event.get("bundle"),
+            event.get("gpu"),
+            event.get("reason"),
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     specs = build_bundle_specs()
@@ -419,6 +445,7 @@ async def lifespan(app: FastAPI):
         allowed_provider=provider,
         gpu_memory_mb=memory,
         reaper_interval=REAPER_INTERVAL_SECONDS,
+        on_event=_on_scheduler_event,
     )
     support = _detect_support(backend)
     gates = {
@@ -430,6 +457,10 @@ async def lifespan(app: FastAPI):
     app.state.manager = scheduler
     app.state.support = support
     app.state.gates = gates
+    app.state.quota = UserQuota(
+        max_sessions=USER_MAX_SESSIONS,
+        enabled=bool(auth.USER_TOKENS),
+    )
     await scheduler.start()
     startup_snapshot = await scheduler.snapshot()
     log.info(
@@ -502,14 +533,17 @@ async def login(request: Request) -> JSONResponse:
         auth.LOGIN_LIMITER.fail(client)
         raise HTTPException(status_code=400, detail="invalid login request") from exc
     token = str(payload.get("token") or "") if isinstance(payload, dict) else ""
-    if not auth.verify_token(token):
+    identity = auth.identity_for_token(token)
+    if identity is None:
         auth.LOGIN_LIMITER.fail(client)
         log.warning("login failed client=%s", client)
         raise HTTPException(status_code=401, detail="访问令牌无效")
     auth.LOGIN_LIMITER.reset(client)
-    log.info("login accepted client=%s", client)
-    response = JSONResponse({"ok": True, "auth_required": True})
-    auth.set_session_cookie(response, request)
+    log.info("login accepted client=%s user=%s", client, identity)
+    response = JSONResponse(
+        {"ok": True, "auth_required": True, "user": identity}
+    )
+    auth.set_session_cookie(response, request, identity)
     return response
 
 
@@ -562,10 +596,12 @@ async def prometheus_metrics() -> Response:
 
 
 @app.get("/api/config")
-async def config() -> dict[str, Any]:
+async def config(request: Request) -> dict[str, Any]:
     snapshot = await app.state.manager.snapshot()
     _update_gpu_metrics(snapshot, app.state.gates)
-    return build_config(snapshot, app.state.support)
+    payload = build_config(snapshot, app.state.support)
+    payload["user"] = auth.request_user(request)
+    return payload
 
 
 @app.post("/api/mode")
@@ -600,6 +636,96 @@ async def switch_mode(request: Request) -> JSONResponse:
             "prewarm": result,
         }
     )
+
+
+def _resolve_bundle(payload: object) -> str:
+    """Resolve a management request's ``bundle`` or ``mode`` to a bundle name."""
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="invalid request")
+    raw_bundle = str(payload.get("bundle") or "").strip().lower()
+    raw_mode = str(payload.get("mode") or "").strip().lower()
+    specs = app.state.specs
+    if raw_bundle:
+        if raw_bundle not in specs:
+            raise HTTPException(status_code=400, detail=f"未知 bundle：{raw_bundle}")
+        return raw_bundle
+    if raw_mode:
+        if raw_mode not in ALL_MODES:
+            raise HTTPException(status_code=400, detail=f"未知模式：{raw_mode}")
+        bundle = MODE_TO_BUNDLE[raw_mode]
+        if not app.state.support.modes.get(raw_mode):
+            raise HTTPException(status_code=400, detail=f"当前未安装该模式：{raw_mode}")
+        return bundle
+    raise HTTPException(status_code=400, detail="需要 bundle 或 mode 字段")
+
+
+@app.get("/api/multi-gpu/status")
+async def multi_gpu_status(request: Request) -> dict[str, Any]:
+    """Detailed scheduler/GPU/event status for the management panel."""
+    snapshot = await app.state.manager.snapshot()
+    _update_gpu_metrics(snapshot, app.state.gates)
+    gates: Mapping[str, SessionGate] = app.state.gates
+    quota: UserQuota = app.state.quota
+    support: Support = app.state.support
+    return {
+        "mode": "multi-gpu",
+        "profile": "multi-gpu",
+        "generated_at": time.time(),
+        "user": auth.request_user(request),
+        "supported_modes": support.supported_modes,
+        "gpus": {
+            "allowed": snapshot.get("allowed_gpus") or [],
+            "memory_mb": snapshot.get("gpu_memory_mb") or {},
+            "allocated_mb": snapshot.get("gpu_allocated_mb") or {},
+            "free_mb": snapshot.get("gpu_free_mb") or {},
+            "reserve_mb": snapshot.get("gpu_reserve_mb", 2048),
+            "waiting": snapshot.get("waiting", 0),
+        },
+        "bundles": snapshot.get("bundles") or {},
+        "queues": {
+            name: {
+                "waiting": gate.queue_length,
+                "active": int(gate.locked),
+                "max": gate.max_waiters,
+            }
+            for name, gate in gates.items()
+        },
+        "users": quota.snapshot(auth.user_names()),
+        "quota": {
+            "enabled": quota.enabled,
+            "max_sessions": quota.max_sessions,
+            "named_users": auth.user_names(),
+        },
+        "events": snapshot.get("events") or [],
+        "stats": snapshot.get("stats") or {},
+    }
+
+
+@app.post("/api/multi-gpu/prewarm")
+async def multi_gpu_prewarm(request: Request) -> JSONResponse:
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="invalid request")
+    bundle = _resolve_bundle(payload)
+    result = await app.state.manager.prewarm(bundle)
+    log.info("management prewarm bundle=%s result=%s", bundle, result)
+    return JSONResponse({"ok": True, "bundle": bundle, "prewarm": result})
+
+
+@app.post("/api/multi-gpu/unload")
+async def multi_gpu_unload(request: Request) -> JSONResponse:
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="invalid request")
+    bundle = _resolve_bundle(payload)
+    try:
+        result = await app.state.manager.unload(bundle, reason="manual")
+    except BundleBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    log.info("management unload bundle=%s result=%s", bundle, result)
+    return JSONResponse({"ok": True, "bundle": bundle, "state": result})
 
 
 @app.get("/api/preview")
@@ -923,6 +1049,9 @@ async def stream(websocket: WebSocket) -> None:
     gates: dict[str, SessionGate] = app.state.gates
     support: Support = app.state.support
     specs: Mapping[str, BundleSpec] = app.state.specs
+    quota: UserQuota = app.state.quota
+    user = auth.websocket_user(websocket)
+    quota_state: str | None = None
 
     if not auth.origin_allowed(websocket.headers):
         metrics.SESSION_STATUS.labels(status="rejected").inc()
@@ -959,9 +1088,18 @@ async def stream(websocket: WebSocket) -> None:
             return
         bundle = MODE_TO_BUNDLE[mode]
         gate = gates[bundle]
+        if quota.is_limited(user):
+            quota_error = quota.check(user)
+            if quota_error is not None:
+                metrics.SESSION_STATUS.labels(status="rejected").inc()
+                await websocket.send_json(
+                    {"type": "error", "message": quota_error}
+                )
+                await websocket.close(code=1013)
+                return
         outcome, ticket = gate.request_turn()
-        await _sync_demand(manager, gates, bundle)
         if outcome == "full":
+            await _sync_demand(manager, gates, bundle)
             metrics.SESSION_STATUS.labels(status="rejected").inc()
             await websocket.send_json(
                 {
@@ -971,12 +1109,28 @@ async def stream(websocket: WebSocket) -> None:
             )
             await websocket.close(code=1013)
             return
+        if outcome in {"active", "queued"} and quota.is_limited(user):
+            if not quota.reserve(user, outcome):
+                if outcome == "queued" and ticket is not None:
+                    gate.cancel_waiter(ticket)
+                else:
+                    gate.release()
+                await _sync_demand(manager, gates, bundle)
+                metrics.SESSION_STATUS.labels(status="rejected").inc()
+                await websocket.send_json(
+                    {"type": "error", "message": quota.check(user) or "已达到个人会话配额。"}
+                )
+                await websocket.close(code=1013)
+                return
+            quota_state = outcome
+        await _sync_demand(manager, gates, bundle)
         if outcome == "queued":
             assert ticket is not None
             metrics.SESSION_STATUS.labels(status="queued").inc()
             log.info(
-                "portal session queued mode=%s position=%s queue=%s",
+                "portal session queued mode=%s user=%s position=%s queue=%s",
                 mode,
+                user,
                 ticket.position,
                 gate.queue_length,
             )
@@ -987,7 +1141,10 @@ async def stream(websocket: WebSocket) -> None:
             if not granted:
                 return
             own_turn = True
-            log.info("portal queued session granted mode=%s", mode)
+            if quota_state == "queued":
+                quota.promote(user)
+                quota_state = "active"
+            log.info("portal queued session granted mode=%s user=%s", mode, user)
         else:
             own_turn = True
 
@@ -1027,11 +1184,12 @@ async def stream(websocket: WebSocket) -> None:
         metrics.SESSIONS_ACTIVE.inc()
         counted = True
         log.info(
-            "portal session start mode=%s bundle=%s gpu=%s tts=%s",
+            "portal session start mode=%s bundle=%s gpu=%s tts=%s user=%s",
             mode,
             bundle,
             lease.gpu,
             bool(hello.get("tts", True)),
+            user,
         )
         try:
             await _proxy_session(websocket, hello, specs[bundle])
@@ -1044,7 +1202,7 @@ async def stream(websocket: WebSocket) -> None:
                     {"type": "error", "message": "后端会话服务异常，请重新开始。"}
                 )
                 await websocket.close(code=1011)
-        log.info("portal session end mode=%s", mode)
+        log.info("portal session end mode=%s user=%s", mode, user)
     finally:
         if lease is not None:
             await manager.release(lease)
@@ -1055,6 +1213,10 @@ async def stream(websocket: WebSocket) -> None:
                 await _sync_demand(manager, gates, bundle)
         if counted:
             metrics.SESSIONS_ACTIVE.dec()
+        if quota_state == "active":
+            quota.release_active(user)
+        elif quota_state == "queued":
+            quota.release_queued(user)
         if gate is not None:
             metrics.QUEUE_DEPTH.set(sum(item.queue_length for item in gates.values()))
 

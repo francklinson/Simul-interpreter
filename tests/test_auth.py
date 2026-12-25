@@ -94,3 +94,54 @@ class AuthTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UserTokenTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.previous_token = auth.ACCESS_TOKEN
+        self.previous_users = auth.USER_TOKENS
+        self.previous_secret = auth.SESSION_SECRET
+
+    def tearDown(self) -> None:
+        auth.ACCESS_TOKEN = self.previous_token
+        auth.USER_TOKENS = self.previous_users
+        auth.SESSION_SECRET = self.previous_secret
+
+    def test_named_user_tokens_and_session_identity(self) -> None:
+        auth.ACCESS_TOKEN = ""
+        auth.USER_TOKENS = {"alice-token": "alice", "bob-token": "bob"}
+        auth.SESSION_SECRET = "signing-secret"
+        self.assertTrue(auth.enabled())
+        self.assertEqual(auth.identity_for_token("alice-token"), "alice")
+        self.assertEqual(auth.identity_for_token("bob-token"), "bob")
+        self.assertIsNone(auth.identity_for_token("shared-token"))
+        self.assertIsNone(auth.identity_for_token(None))
+        self.assertTrue(auth.verify_token("alice-token"))
+        cookie = auth.issue_session("alice")
+        self.assertEqual(auth.session_identity(cookie), "alice")
+        self.assertTrue(auth.verify_session(cookie))
+        self.assertNotEqual(cookie, auth.issue_session("bob"))
+        self.assertEqual(auth.session_identity(cookie + "x"), None)
+
+    def test_shared_and_named_tokens_coexist(self) -> None:
+        auth.ACCESS_TOKEN = "shared-secret"
+        auth.USER_TOKENS = {"alice-token": "alice"}
+        self.assertEqual(auth.identity_for_token("shared-secret"), "shared")
+        self.assertEqual(auth.identity_for_token("alice-token"), "alice")
+        shared_cookie = auth.issue_session()
+        user_cookie = auth.issue_session("alice")
+        self.assertEqual(auth.session_identity(shared_cookie), "shared")
+        self.assertEqual(auth.session_identity(user_cookie), "alice")
+        self.assertNotEqual(shared_cookie, user_cookie)
+
+    def test_user_cookie_rejected_when_secret_changes(self) -> None:
+        auth.ACCESS_TOKEN = ""
+        auth.USER_TOKENS = {"alice-token": "alice"}
+        auth.SESSION_SECRET = "first-secret"
+        cookie = auth.issue_session("alice")
+        auth.SESSION_SECRET = "second-secret"
+        self.assertIsNone(auth.session_identity(cookie))
+
+    def test_parse_user_tokens_handles_invalid_entries(self) -> None:
+        parsed = auth._parse_user_tokens("alice:tok-a, broken, :empty, bob:tok-b, carol: ")
+        self.assertEqual(parsed, {"tok-a": "alice", "tok-b": "bob"})

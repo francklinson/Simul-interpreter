@@ -40,6 +40,15 @@ const els = {
   stopPlaybackBtn: document.getElementById("stopPlaybackBtn"),
   shell: document.getElementById("shell"),
   modeSelect: document.getElementById("modeSelect"),
+  gpuPanelBtn: document.getElementById("gpuPanelBtn"),
+  gpuPanel: document.getElementById("gpuPanel"),
+  gpuPanelMeta: document.getElementById("gpuPanelMeta"),
+  gpuPanelRefresh: document.getElementById("gpuPanelRefresh"),
+  gpuPanelClose: document.getElementById("gpuPanelClose"),
+  gpuPool: document.getElementById("gpuPool"),
+  gpuBundles: document.getElementById("gpuBundles"),
+  gpuUsers: document.getElementById("gpuUsers"),
+  gpuEvents: document.getElementById("gpuEvents"),
   e2eNote: document.getElementById("e2eNote"),
   brandSubtitle: document.getElementById("brandSubtitle"),
   emptyTitle: document.getElementById("emptyTitle"),
@@ -94,6 +103,10 @@ const state = {
   queuePosition: null,
   loading: false,
   cancelRequested: false,
+  gpuPanelOpen: false,
+  gpuPanelTimer: null,
+  gpuStatus: null,
+  gpuActionBusy: false,
   e2eAvailable: false,
   e2eTargets: [],
   e2eTargetMap: new Map(),
@@ -756,6 +769,7 @@ function applyRuntimeConfig(config) {
   );
   state.streamAvailable = !!config.modes?.["cascade-stream"]?.available;
   updateModeOptions(config);
+  updateGpuPanelVisibility();
   refreshUi();
 }
 
@@ -905,6 +919,7 @@ function populateConfig(config) {
   applyModeUi();
   syncVoiceToTarget();
   els.ttsToggle.checked = true;
+  updateGpuPanelVisibility();
 }
 
 function applyModeSelection(mode) {
@@ -2353,6 +2368,265 @@ function finishStop(timedOut) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Multi-GPU management panel                                          */
+/* ------------------------------------------------------------------ */
+
+const GPU_STATE_LABELS = {
+  stopped: "未加载",
+  loading: "加载中",
+  ready: "就绪",
+  stopping: "停止中",
+  failed: "失败",
+};
+
+const GPU_BUNDLE_LABELS = {
+  cascade: "cascade（级联 + Seamless）",
+  stream: "stream（流式级联）",
+  cosy: "cosy（CosyVoice）",
+  simul: "simul（SimulS2ST）",
+};
+
+const GPU_EVENT_LABELS = {
+  load_started: "开始加载",
+  bundle_ready: "Bundle 就绪",
+  load_failed: "加载失败",
+  unload_started: "开始卸载",
+  bundle_stopped: "已卸载",
+  gpu_pool_changed: "GPU 池变化",
+  acquire_timeout: "等待 GPU 超时",
+  prewarm_requested: "预加载请求",
+  failed_cleared: "清除失败状态",
+};
+
+const GPU_REASON_LABELS = {
+  pressure: "压力驱逐",
+  ttl: "空闲超时",
+  gpu_removed: "GPU 移出",
+  manual: "手动卸载",
+  failed: "加载失败",
+};
+
+function gpuEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function updateGpuPanelVisibility() {
+  if (!els.gpuPanelBtn) return;
+  const isMulti = state.profile === "multi-gpu";
+  els.gpuPanelBtn.hidden = !isMulti;
+  if (!isMulti && state.gpuPanelOpen) closeGpuPanel();
+}
+
+function closeGpuPanel() {
+  state.gpuPanelOpen = false;
+  if (state.gpuPanelTimer) {
+    clearInterval(state.gpuPanelTimer);
+    state.gpuPanelTimer = null;
+  }
+  if (els.gpuPanel) els.gpuPanel.hidden = true;
+}
+
+function openGpuPanel() {
+  if (!els.gpuPanel) return;
+  state.gpuPanelOpen = true;
+  els.gpuPanel.hidden = false;
+  void refreshGpuPanel();
+  if (state.gpuPanelTimer) clearInterval(state.gpuPanelTimer);
+  state.gpuPanelTimer = setInterval(() => {
+    if (state.gpuPanelOpen && !document.hidden) void refreshGpuPanel();
+  }, 2000);
+}
+
+function toggleGpuPanel() {
+  if (state.gpuPanelOpen) closeGpuPanel();
+  else openGpuPanel();
+}
+
+function gpuStateText(stateName) {
+  return GPU_STATE_LABELS[stateName] || stateName || "未知";
+}
+
+function gpuTtlText(info, queue) {
+  if (!info) return "";
+  if (info.state !== "ready") {
+    if (info.state === "failed" && info.error) {
+      return `错误：${String(info.error).slice(0, 240)}`;
+    }
+    if (info.state === "loading" && info.last_stop_reason) {
+      return "正在加载，完成后将自动进入就绪";
+    }
+    return "尚未加载";
+  }
+  const busy = (info.refcount || 0) > 0 || (queue && queue.active > 0);
+  if (busy) return "使用中（TTL 暂停）";
+  if (queue && queue.waiting > 0) return "有排队用户（TTL 暂停）";
+  if (typeof info.ttl_remaining_seconds === "number") {
+    return `空闲 TTL 剩余约 ${Math.ceil(info.ttl_remaining_seconds)}s`;
+  }
+  if (info.ttl_seconds === 0) return "不自动卸载（TTL=0）";
+  return "空闲计时中";
+}
+
+function renderGpuPanel(data) {
+  state.gpuStatus = data;
+  if (els.gpuPanelMeta) {
+    const user = data.user || "anonymous";
+    els.gpuPanelMeta.textContent =
+      `当前身份：${user} · 预算口径展示，不等同于 nvidia-smi 实时占用`;
+  }
+  // GPU pool summary
+  if (els.gpuPool) {
+    els.gpuPool.replaceChildren();
+    const pool = gpuEl("div", "gpu-summary");
+    const allowed = (data.gpus && data.gpus.allowed) || [];
+    if (!allowed.length) {
+      pool.append(gpuEl("span", "gpu-chip", "没有允许使用的 GPU（检查 SIMUL_GPU_POOL / 文件）"));
+    } else {
+      for (const gpu of allowed) {
+        const total = ((data.gpus.memory_mb || {})[gpu] || 0) / 1024;
+        const alloc = ((data.gpus.allocated_mb || {})[gpu] || 0) / 1024;
+        const free = ((data.gpus.free_mb || {})[gpu] || 0) / 1024;
+        const chip = gpuEl("span", "gpu-chip");
+        chip.append(gpuEl("strong", "", `GPU ${gpu}`));
+        chip.append(document.createTextNode(` 已分配 ${alloc.toFixed(1)} / ${total.toFixed(1)} GB · 余 ${free.toFixed(1)} GB`));
+        pool.append(chip);
+      }
+      const waiters = data.gpus.waiting || 0;
+      if (waiters > 0) pool.append(gpuEl("span", "gpu-chip", `等待 GPU/加载：${waiters}`));
+    }
+    els.gpuPool.append(pool);
+  }
+  // Bundle cards
+  if (els.gpuBundles) {
+    els.gpuBundles.replaceChildren();
+    for (const bundle of ["cascade", "stream", "cosy", "simul"]) {
+      const info = (data.bundles || {})[bundle];
+      if (!info) continue;
+      const queue = (data.queues || {})[bundle] || { waiting: 0, active: 0, max: 0 };
+      const card = gpuEl("div", "gpu-card");
+      if (info.state === "ready" || info.state === "loading") card.classList.add("is-active");
+      if (info.state === "failed") card.classList.add("is-failed");
+      const head = gpuEl("div", "gpu-card-head");
+      head.append(gpuEl("strong", "", GPU_BUNDLE_LABELS[bundle] || bundle));
+      head.append(gpuEl("span", `gpu-state gpu-state-${info.state || "stopped"}`, gpuStateText(info.state)));
+      card.append(head);
+      const meta = gpuEl("div", "gpu-kv");
+      meta.append(gpuEl("strong", "", info.gpu != null ? `GPU ${info.gpu}` : "未占用 GPU"));
+      meta.append(document.createTextNode(
+        ` · 预算 ${((info.memory_mb || 0) / 1024).toFixed(1)}GB · 活跃 ${info.refcount || 0} · 排队 ${queue.waiting || 0}/${queue.max || 0}`
+      ));
+      card.append(meta);
+      card.append(gpuEl("div", "gpu-kv", gpuTtlText(info, queue)));
+      if (info.last_stop_reason && info.state === "stopped") {
+        card.append(gpuEl("div", "gpu-kv", `上次卸载：${GPU_REASON_LABELS[info.last_stop_reason] || info.last_stop_reason}`));
+      }
+      const actions = gpuEl("div", "gpu-card-actions");
+      const prewarm = gpuEl("button", "small-btn", "预加载");
+      prewarm.type = "button";
+      prewarm.dataset.action = "prewarm";
+      prewarm.dataset.bundle = bundle;
+      prewarm.disabled = state.gpuActionBusy || ["ready", "loading", "stopping"].includes(info.state);
+      const unload = gpuEl("button", "ghost-btn", info.state === "failed" ? "清除失败" : "卸载");
+      unload.type = "button";
+      unload.dataset.action = "unload";
+      unload.dataset.bundle = bundle;
+      const active = (info.refcount || 0) > 0 || (queue.active || 0) > 0 || (queue.waiting || 0) > 0;
+      unload.disabled = state.gpuActionBusy || !(info.state === "ready" || info.state === "failed") || (info.state === "ready" && active);
+      actions.append(prewarm, unload);
+      card.append(actions);
+      els.gpuBundles.append(card);
+    }
+  }
+  // Quotas / users
+  if (els.gpuUsers) {
+    els.gpuUsers.replaceChildren();
+    els.gpuUsers.append(gpuEl("h3", "", "用户与配额"));
+    const quota = data.quota || {};
+    const users = data.users || {};
+    const names = Object.keys(users);
+    if (!quota.enabled) {
+      els.gpuUsers.append(gpuEl("div", "gpu-kv", "未配置 SIMUL_USER_TOKENS：共享 token / 本机模式下不限制每人会话数（管理员身份）。"));
+    } else {
+      els.gpuUsers.append(gpuEl("div", "gpu-kv", `每人最多 ${quota.max_sessions || 1} 个活跃或排队会话（当前身份：${data.user || "anonymous"}）。`));
+      for (const name of names) {
+        const info = users[name] || { active: 0, queued: 0 };
+        els.gpuUsers.append(gpuEl("div", "gpu-kv", `${name}：活跃 ${info.active || 0} · 排队 ${info.queued || 0}`));
+      }
+    }
+  }
+  // Events
+  if (els.gpuEvents) {
+    els.gpuEvents.replaceChildren();
+    const events = (data.events || []).slice().reverse().slice(0, 20);
+    if (!events.length) {
+      els.gpuEvents.append(gpuEl("div", "gpu-event-text", "暂无调度事件"));
+    }
+    for (const ev of events) {
+      const row = gpuEl("div", "gpu-event");
+      let timeText = "";
+      if (typeof ev.ts === "number") {
+        timeText = new Date(ev.ts * 1000).toLocaleTimeString("zh-CN", { hour12: false });
+      }
+      row.append(gpuEl("span", "gpu-event-time", timeText));
+      let text = GPU_EVENT_LABELS[ev.type] || ev.type || "事件";
+      if (ev.bundle) text += ` · ${ev.bundle}`;
+      if (ev.gpu != null) text += ` · GPU ${ev.gpu}`;
+      if (ev.reason) text += ` · ${GPU_REASON_LABELS[ev.reason] || ev.reason}`;
+      if (ev.error) text += ` · ${String(ev.error).slice(0, 160)}`;
+      row.append(gpuEl("span", "gpu-event-text", text));
+      els.gpuEvents.append(row);
+    }
+  }
+}
+
+async function refreshGpuPanel() {
+  if (!state.gpuPanelOpen) return;
+  try {
+    const response = await fetch("/api/multi-gpu/status", { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    if (state.gpuPanelOpen) renderGpuPanel(data);
+  } catch (err) {
+    if (els.gpuPanelMeta) {
+      els.gpuPanelMeta.textContent = `无法读取调度状态：${err.message || err}`;
+    }
+  }
+}
+
+async function gpuPanelAction(action, bundle) {
+  if (state.gpuActionBusy) return;
+  state.gpuActionBusy = true;
+  try {
+    const response = await fetch(`/api/multi-gpu/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bundle }),
+    });
+    let detail = "";
+    if (!response.ok) {
+      try {
+        const data = await response.json();
+        detail = data.detail || `HTTP ${response.status}`;
+      } catch {
+        detail = `HTTP ${response.status}`;
+      }
+      throw new Error(detail);
+    }
+    hideBanner();
+  } catch (err) {
+    showBanner(`调度操作失败：${err.message || err}`, "general");
+  } finally {
+    state.gpuActionBusy = false;
+    await refreshGpuPanel();
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Event binding                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -2427,6 +2701,25 @@ function bindEvents() {
       state.cloneVoice = els.cloneVoiceToggle.checked;
       saveSettings();
       refreshUi();
+    });
+  }
+
+  if (els.gpuPanelBtn) {
+    els.gpuPanelBtn.addEventListener("click", toggleGpuPanel);
+  }
+  if (els.gpuPanelClose) {
+    els.gpuPanelClose.addEventListener("click", closeGpuPanel);
+  }
+  if (els.gpuPanelRefresh) {
+    els.gpuPanelRefresh.addEventListener("click", () => void refreshGpuPanel());
+  }
+  if (els.gpuBundles) {
+    els.gpuBundles.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target.closest("button[data-action]") : null;
+      if (!target || target.disabled) return;
+      const action = target.dataset.action;
+      const bundle = target.dataset.bundle;
+      if (action && bundle) void gpuPanelAction(action, bundle);
     });
   }
 

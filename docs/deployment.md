@@ -219,6 +219,14 @@ HTTP 访问保护由应用自身完成，而不是 Caddy Basic Auth。原因是�
 `SIMUL_ACCESS_TOKEN` + HttpOnly 会话 cookie，页面会先显示登录框。这样 API、WS
 和静态页面使用同一套认证，令牌也不会进入 URL。
 
+多卡门户（P1）还支持可选的**每用户 token**：在 env 文件写
+`SIMUL_USER_TOKENS=alice:tokenA,bob:tokenB`（可与 `SIMUL_ACCESS_TOKEN` 并存；共享 token
+视作管理员，不受会话数限制）。命名用户登录后 cookie 带身份，`/api/config` 返回 `user`，
+并在 `/api/multi-gpu/status`/管理面板显示；每个命名用户跨模式最多
+`SIMUL_USER_MAX_SESSIONS`（默认 1）个活跃/排队会话。口令/用户名不要含逗号；token 只从
+env 读取、不进日志。只配置 user tokens 时建议同时设置 `SIMUL_SESSION_SECRET` 以便独立轮换
+会话密钥。详见 [multi-gpu.md](multi-gpu.md)。
+
 示例文件见 [deploy/simul-interpreter.env.example](../deploy/simul-interpreter.env.example)。
 在服务器上生成并写入环境文件（不要提交到 Git）：
 
@@ -375,7 +383,10 @@ WebSocket 基准。
 | `SIMUL_MT_OLLAMA_URL` | URL | Ollama 地址，默认 `http://127.0.0.1:11434` |
 | `SIMUL_MT_OLLAMA_MODEL` | model 名称 | 默认 `simul-hy-mt2-7b-q4` |
 | `SIMUL_TTS_LEXICON_FILE` | JSON 路径 | TTS 发音词典，格式见下 |
-| `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌；未设置则不认证；非回环 `SIMUL_HOST` 下缺失会拒绝启动 |
+| `SIMUL_ACCESS_TOKEN` | 字符串 | 远程部署必须设置的共享访问令牌（管理员）；未设置且无 user tokens 则不认证；非回环 `SIMUL_HOST` 下缺失会拒绝启动 |
+| `SIMUL_USER_TOKENS` | 字符串 | 可选每用户 token：`alice:tokenA,bob:tokenB`（多卡门户配额/身份；共享 token 仍可用） |
+| `SIMUL_SESSION_SECRET` | 字符串 | 可选会话签名密钥（仅 user tokens 时建议设置；否则由 token 集合派生） |
+| `SIMUL_USER_MAX_SESSIONS` | 整数 | 每个命名用户跨模式活跃+排队上限，默认 1；共享/匿名不限 |
 | `SIMUL_ALLOWED_ORIGINS` | 逗号分隔 URL | 额外允许的 WebSocket Origin；默认同源（与请求 Host 比对） |
 | `SIMUL_LOGIN_WINDOW_SECONDS` | 整数 | 登录失败限流窗口，默认 60 |
 | `SIMUL_LOGIN_MAX_FAILURES` | 整数 | 每 IP 窗口内失败上限，默认 5 |
@@ -438,6 +449,7 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
   真正的并发多用户仍需 worker 池、GPU 调度、服务层并发化/压测；不能简单去掉锁。
 - 克隆参考音频不跨请求缓存；合成结束即删除临时文件（单次请求期间会短暂落盘）。
 - 远程网络会增加 RTT；本机基准为 P50 0.87 秒，远程应以 1–2 秒预算验收。
-- 当前只有共享访问令牌，没有用户级账号、细粒度权限、审计和配额；适合小规模
+- 默认只有共享访问令牌；多卡门户可选 `SIMUL_USER_TOKENS` 提供命名用户和会话数配额，
+  但仍没有细粒度权限/角色、审计持久化、按 GPU 时长或优先级配额；适合小规模
   个人/团队。要做完整账号体系需要额外认证层。
 - 评测、模型 A/B 与质量改进的路线见 [production-plan.md](production-plan.md)。

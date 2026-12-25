@@ -31,7 +31,8 @@
 | 模式切换 | 传统 profile 约 **6–20 s**（切栈并重载）；多卡门户同页、不重载，冷启动 6–18s |
 | 多卡门户 P1（单卡实测） | 冷启动 stream **6.1s** / cascade 17.1s / Cosy 17.8s / Simul 14.7s；TTL/压力驱逐/动态删卡/队列/预览通过 |
 | 多卡容量（P1 粗粒度） | 一卡一 bundle：8 卡可同时热 4 套；**3 卡最多 3 套热**，第 4 套等待/驱逐；真实多卡待验 |
-| 自动化检查 | **107 tests**；ruff + mypy + 前端冒烟 + 队列 UI + 门户 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
+| 管理与多用户（P1 增补） | 管理面板/状态 API、事件/统计/TTL、手动预加载/卸载；可选每用户 token + 会话数配额 + 公平排队 |
+| 自动化检查 | **123 tests**；ruff + mypy + 前端冒烟 + 队列 UI + 门户 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
 
 **方案全景**：部署、认证、多用户、模型选型、监控与优化等每条线上的备选方案、当前选择
 与不选原因，统一见 **§5 方案全景**；每条方案都列出 **特点 / 优点 / 缺点**，§5.8 是
@@ -74,7 +75,9 @@
 - 不是多人同时说话的真并发：传统路径是**单活跃会话 + FIFO 排队轮流**（见 §6.6）；
   多卡门户 P1 仍是**每 bundle 单活跃**，不同模式可各有一个活跃会话（受 GPU 数限制），
   不是同一模式多人同时说话。
-- 不是公网多租户 SaaS：认证是共享 token，无每用户账号/独立配额；默认只绑定回环地址。
+- 不是公网多租户 SaaS：默认共享 token；多卡门户 P1 可选 `SIMUL_USER_TOKENS` 提供命名用户与
+  **会话数**配额/公平排队，但没有完整账号体系、角色权限、审计持久化、按时长/GPU 分钟的配额；
+  默认只绑定回环地址。
 - 不是"所有模型都常驻"：24GB 放不下全部五种模式；传统路径靠 profile 切换，多卡门户 P1
   按 GPU 数加载 bundle（3 卡最多 3 套热），空闲 TTL/压力驱逐释放。
 
@@ -486,7 +489,8 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
   `SIMUL_MAX_SESSION_SECONDS=0`（多人轮流建议设 600）；`/api/health.queue` 可观测。
 - 验证：单测 4 项；3 客户端实机队列/取消/前移/轮转；临时网关闭环测试容量 2、超时 3s、
   单次会话 4s；Playwright 双页面 + 假麦克风 `FRONTEND_QUEUE_SMOKE_OK`。
-- 限制：共享 token（无每用户账号/配额/审计）；队列在进程内，切换 profile/重启清空；
+- 限制：传统路径为共享 token（无每用户账号/配额/审计）；多卡门户 P1 可选命名用户 token +
+  会话数配额；队列在进程内，切换 profile/重启清空；
   不是多人同时说话。详见 [multi-user.md](../multi-user.md)。
 
 ### 4.9 当前默认与开关
@@ -520,7 +524,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | 运行组织 | 单进程全装 / 多 profile 切换 / 多卡门户 / 多实例多卡 | **单卡多 profile；多卡用门户 P1** | 24GB 装不下全部；多卡一卡一 bundle，动态驱逐/TTL |
 | 多卡/3 卡弹性 | profile 切换 / 门户 + GPU 池 / P2 worker 池 / K8s | **门户 P1：一卡一 bundle、LRU 驱逐、TTL、动态允许卡** | 3 卡最多 3 套热；P1 已实现，P2 细粒度共置未做 |
 | 对外暴露 | 本机回环 / Caddy 公网 / Caddy 内网 / Docker / VPN/SSH | 本机；远程推荐 **Caddy + 应用 token** | 浏览器麦克风要 HTTPS，应用内认证更可控 |
-| 认证 | 无 / Caddy Basic Auth / 应用 token / VPN-only / 每人 token | **应用内共享 token**；每人 token 未做 | Basic Auth 对 WS/fetch 不友好；VPN-only 不够细 |
+| 认证 | 无 / Caddy Basic Auth / 应用 token / VPN-only / 每人 token | **共享 token**；多卡门户 P1 可选**每用户 token + 会话配额** | Basic Auth 对 WS/fetch 不友好；VPN-only 不够细；完整账号/角色/审计未做 |
 | 多人 | FIFO 排队 / 2–4 人真并发 / 多实例 / worker 池 | **FIFO 排队**（已实现） | 服务层串行锁 + 24GB 余量，排队风险最低 |
 | 性能优化 | VAD/提交调参 / partial 字幕 / 流水线 / 懒加载 / 模型降档 | 已做 VAD fast、context=2；其余待定 | 按收益/风险排序，先做低风险验证 |
 | 可复现 | 当前手动外部工作区 / 固定版本离线安装 / Docker / 多机 | 当前手动 + 清单/哈希 | 先把现状记清；完整离线安装是下一阶段 |
@@ -583,10 +587,10 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 | 方案 | 特点 | 优点 | 缺点 | 结论 |
 |---|---|---|---|---|
-| **应用内共享 token**（当前） | 登录页 + HttpOnly/Secure/SameSite Strict cookie + Bearer；API/WS 同一套 | 浏览器 fetch/WS 复用可靠；支持 `/logout`、登录限流、Origin、token 不进 URL；Caddy 只做 TLS | 共享 token 无身份/配额/审计；需自己实现会话安全 | **远程默认**；小团队可用；每人 token 是下一步 |
+| **应用内共享 token**（当前默认） | 登录页 + HttpOnly/Secure/SameSite Strict cookie + Bearer；API/WS 同一套 | 浏览器 fetch/WS 复用可靠；支持 `/logout`、登录限流、Origin、token 不进 URL；Caddy 只做 TLS | 共享 token 无身份/配额/审计；需自己实现会话安全 | **远程默认**；小团队/管理员 |
 | Caddy Basic Auth | 由 Caddy 弹出 Basic 凭据 | 配置简单、不写代码 | 浏览器 fetch/WS 凭据复用不可靠；权限边界与业务脱节；登出/限流弱 | 未选 |
 | VPN-only | 不暴露公网，靠 VPN 访问 | 安全层强；可省应用认证 | 粒度粗、接入成本、移动端不便；不适合对外分享 | 可作为外层加固，不替代 token |
-| 每人独立 token/账号 | 每用户身份、配额、审计 | 可限额/追溯/公平 | 需账号体系、加密存储、会话/队列身份；工作量 | 未做；多用户产品化再做 |
+| 每用户 token + 会话配额（P1 增补） | `SIMUL_USER_TOKENS=alice:tokenA,...`；命名用户 cookie 带身份；每人跨模式 1 个活跃/排队；FIFO + 一人一 ticket | 可限额/追溯/公平排队；共享 token 仍作管理员；无需账号数据库 | 无角色/细粒度权限、无时长/GPU 分钟配额、事件不持久化；共享 token 不限；旧路径仍共享 | **多卡门户可选已实现**；完整多租户仍属 P3 |
 
 **Profile 组织方式的特点/优劣**
 
@@ -601,7 +605,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 | 方案 | 特点 | 优点 | 缺点 / 风险 | 需要改动 / 状态 |
 |---|---|---|---|---|
-| **A. FIFO 排队轮流** | 1 个 active；其他 WS 排队、显示位置、可取消；结束自动轮转 | 不改模型服务锁、风险低；可回归/可观测；UI/超时/容量/单次上限齐全；对"轮流用"体验完整 | 同一时间只能 1 人说话；等待可能长；共享 token 无身份/配额；队列进程内，重启/切 profile 清空 | 已实现：SessionGate 队列、WS/UI、模式切换阻塞、指标（§4.8、§6.6）；**已实测** |
+| **A. FIFO 排队轮流** | 1 个 active；其他 WS 排队、显示位置、可取消；结束自动轮转；P1 增补命名用户会话配额与面板 | 不改模型服务锁、风险低；可回归/可观测；UI/超时/容量/单次上限齐全；对"轮流用"体验完整 | 同一时间只能 1 人说话；等待可能长；共享 token 无身份/配额，命名用户仅会话数配额；队列进程内，重启/切 profile 清空 | 已实现：SessionGate 队列、WS/UI、模式切换阻塞、指标（§4.8、§6.6）；**已实测** |
 | **B. 2–4 人真并发（优先 stream）** | 有界并发（Semaphore 2–3）；每用户会话；服务层并行 | 可同时说话；吞吐高于排队；stream 13GB 余量约 11GB，2 路内存上可能 | 服务层串行锁（AppEngine/MT/Cosy）；audio.cpp 多路并发未测；Ollama 并行/KV；延迟可能 1.3–2×；3–4 路不确定；需每用户 token/配额；cascade/Cosy/Simul 不适合 | 未实现；需先做 2 路并发 spike，再决定是否开放 |
 | **C. 多实例/多卡** | 每卡/每机一套栈；Caddy/LB 分流 | 隔离好、水平扩展；无服务锁耦合；故障不互相影响 | 需要额外 GPU/机器；WebSocket sticky；队列/认证/证书/监控状态不共享；成本 | 未实现；规模化最直接 |
 | **D. worker 池/批处理** | 模型副本 + 队列调度 + 批处理；会话语义拆分 | 理论上最高利用率/公平性；适合多租户 | 重构会话/服务层；流式音频批处理复杂；隔离/公平/GPU 调度工程量大；当前规模不需要 | 长期方向；未实现 |
@@ -619,8 +623,10 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 **排队方案本身的变体**：
 - 当前：FIFO + 最大等待 8 + 等待超时 900s + 单次会话默认不限（建议 600s）；无优先级。
-- 可选（未做）：按用户配额、VIP/优先级、按模式分队列、估计等待时间、队列持久化、
-  每人 token 后显示姓名/限额。多用户排队 + 共享 token 已能工作；身份/配额是下一步。
+- 已做（P1 增补）：命名用户 token/身份、每人最多 1 个活跃或排队会话、管理面板显示 active/queued；
+  这是"会话数 + FIFO + 一人一 ticket"的公平边界。
+- 可选（未做）：按 GPU 分钟/时长配额、VIP/优先级、按模式分队列、估计等待时间、队列持久化、
+  事件审计持久化、管理员角色。多用户排队 + 共享 token 已能工作；完整多租户仍属 P3。
 
 ### 5.5 性能优化方案：特点、优点与缺点
 
@@ -669,7 +675,9 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | Seamless | 直接语音→语音，36 目标 | 语种多、无串联 | 无源文/音色、日语不行、非商用、21GB | 研究多语种 |
 | SimulS2ST | 中英真同传，2s 缓冲 | 中英双向体验；15GB | 仅中英、约 2.78s、无回退 | 中英演示 |
 | CosyVoice | 方言 + 首段克隆 | 17 方言、相似度 0.804 | TTS 1.3–1.6s、无葡、单说话人 | 方言/克隆专用 |
-| FIFO 排队 | 1 active + 等待队列 | 风险低、自动轮转、已验证 | 不能同时说；共享 token | 当前多人方案 |
+| FIFO 排队 | 1 active + 等待队列 | 风险低、自动轮转、已验证 | 不能同时说；命名用户 1 会话；共享 token 不限 | 当前多人方案 |
+| 每用户 token/配额 | 命名用户登录 + 会话数上限 | 公平排队、身份/管理可见 | 无角色/时长配额/审计持久化 | P1 增补已实现 |
+| 管理面板 | 状态/事件/TTL + 预加载/卸载 | 运维可见、手动控制 | 预算口径、事件仅内存 | P1 增补已实现 |
 | 2–4 人并发 | 有界并发 + 服务并行 | 真同时说话；吞吐高 | 需改锁/压测、只适合 stream、延迟退化 | 未实现，先 spike |
 | 多实例/多卡 | 每卡一套栈 + LB | 线性扩展/隔离 | 需要硬件；状态/队列/证书 | 规模化 |
 | 本机回环 | 直接 127.0.0.1 | 最简单/最快/隐私 | 仅本机、无认证 | 单机开发 |
@@ -720,6 +728,24 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
   约 13.97GB 回到约 1.2GB（仅桌面）。
 - 观测：`/api/health` 有 bundle/GPU 池/队列；`/api/ready` 仅最小匿名探针；
   `simul_multi_gpu_*` 指标；bundle 日志在 `logs/multi-gpu/`。
+
+**P1 增补（同日完成并单卡实测）**：
+
+- **管理面板/API**：页面右上角「多卡调度」抽屉（2s 刷新）显示 GPU 池预算分配、四 bundle
+  状态/GPU/活跃/排队/TTL 剩余/上次卸载原因、最近事件、用户配额；支持手动预加载/卸载。
+  `GET /api/multi-gpu/status`、`POST /api/multi-gpu/{prewarm,unload}`（鉴权保护；活跃/排队/
+  加载中卸载返回 409）。
+- **调度事件与统计**：200 条内存事件（load_started/ready/failed/unload_started/stopped/
+  gpu_pool_changed/timeout/prewarm/failed_cleared）+ 累计统计；新增
+  `simul_multi_gpu_events_total`、`bundle_loads_total`、`bundle_unloads_total`、
+  `bundle_ttl_remaining_seconds`、`gpu_allocated_mb`。
+- **每用户 token/配额/公平排队**：`SIMUL_USER_TOKENS=alice:tokenA,bob:tokenB`（共享 token
+  仍可用作管理员、不限会话）；命名用户 cookie 带签名身份、`/api/config`/状态 API 返回 `user`；
+  每人跨模式最多 `SIMUL_USER_MAX_SESSIONS`（默认 1）个活跃/排队会话，一人最多一个队列 ticket +
+  每 bundle FIFO。共享/匿名不限；无角色、时长/GPU 分钟配额、审计持久化。
+- 单卡实测：管理面板 4 卡片/GPU/TTL/事件正常，手动卸载 `manual` 生效并计入统计；`alice`
+  活跃时二次启动被"每人最多 1 个"拒绝，`bob` 同模式排队并在 alice 停止后自动 active；
+  未认证 `/api/health`=401、`/api/ready`=200。自动化 **123 tests**。
 
 **四种实现路线**
 
@@ -772,15 +798,18 @@ flowchart LR
 | 同模式排队 | A active → B queued(1) → A 停止 → B 自动 ready/active；可取消 |
 | 动态允许卡 | `[0]`→`[]`：ready 503、空闲 stream `gpu_removed`；`[]`→`[0]`：ready 恢复 |
 | 浏览器 | 五模式同页、切模式不重载；loading 可「取消启动」；stream active/stop；队列冒烟通过 |
-| 自动化 | **107 tests**（含 scheduler 17、specs 13、runtime 6、portal 7）；ruff/mypy/前端冒烟通过 |
+| 管理面板/API | 4 bundle 卡片、GPU 预算、TTL、事件、统计；手动预加载/卸载（`manual`）；活跃/排队/加载中卸载 409 |
+| 每用户 token/配额 | alice/bob 登录；alice 活跃时二次启动被拒；bob 排队，alice 停止后自动 active；未认证 health=401 / ready=200 |
+| 自动化 | **123 tests**（scheduler 22、specs 13、runtime 6、portal 8、quota 6、auth 12 等）；ruff/mypy/前端/门户冒烟通过 |
 | 真实 8×4090 / 3 卡 | **未实测**；3 卡/8 卡、动态删卡、LRU、TTL、超时由 scheduler 单测（模拟池）覆盖 |
 
 **下一步（P2/P3）**
 
 1. **P2 细粒度**：拆 worker、共享 MT/TTS/Ollama、按 footprint 共置；3 卡更紧凑；每模式多副本/
    并发；去掉/改造 `_lock`；真实 8 卡/3 卡验收（动态增删卡、OOM、显存释放）。
-2. **P3 平台化**：每用户 token/配额、公平队列、管理界面（热/冷/加载/TTL 剩余/驱逐记录）、
-   启动失败退避与运行中 OOM 重启；跨节点再评估 Kubernetes/Slurm。
+2. **P3 平台化**：管理面板已补（只读 + 预加载/卸载 + 事件/统计）；后续加 TTL 编辑、事件持久化/
+   审计、每用户时长/优先级配额、角色权限；启动失败退避与运行中 OOM 重启；跨节点再评估
+   Kubernetes/Slurm。
 
 **主要风险/限制**
 
@@ -789,7 +818,9 @@ flowchart LR
 - 显存释放靠进程级停止（比 CUDA 缓存清理可靠），启动失败/停止失败都会记录；未做实时 NVML
   占用探测，不与别人的 GPU 任务混跑；不检测 OOM。
 - bundle 端口只监听回环且**无单独鉴权**，绝不能直接暴露；远端只反代门户 8765。
-- 共享 token 无每用户身份；portal 单进程（重启清空队列/租约）；试听只支持级联；E2E 走 cascade bundle。
+- 共享 token 模式无每用户身份；可选命名用户 token 只有**会话数**配额，无角色/时长/优先级；
+  portal 单进程（重启清空队列/租约/事件）；试听只支持级联；E2E 走 cascade bundle；管理面板是
+  预算口径、事件仅内存 200 条、无审计持久化。
 - Python 网关内 ASR/TTS 无法单独卸载；P1 只能 bundle 级，P2 必须拆 worker。
 
 ---
@@ -860,11 +891,14 @@ flowchart LR
 - 重要设计：所有网关统一读 env、Origin 在 accept 前校验、非回环无 token 拒绝启动、
   失败登录只记 IP、安全 cookie、`/logout` POST、prompt 私有临时文件、curl 配置文件
   传 token、切换状态 30s 过期。
-- 修补后新增 28 个单测（36→64）；P1 多卡门户再增 43 项（specs/scheduler/runtime/portal/
-  auth，64→107）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
+- 修补后新增 28 个单测（36→64）；P1 多卡门户再增 59 项（specs 13、scheduler 22、runtime 6、
+  portal 8、quota 6、auth 新增 4；64→123）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
 - P1 多卡安全：portal 仍是唯一对外 8765；bundle 的 gateway/模型端口只监听回环且**没有单独
   鉴权**，不能暴露；bundle 子进程从干净 env 启动（不继承 portal 的 token）；`/api/ready`
   只返回最小匿名探针，详细 bundle 错误只在需鉴权的 `/api/health`。
+- P1 增补：`SIMUL_USER_TOKENS` 为命名用户签发带身份的 HMAC cookie（v2，旧共享 cookie 仍有效），
+  token 不写日志；`/api/multi-gpu/*` 全部鉴权；命名用户会话配额在 WS 开始阶段原子预留，取消/
+  超时/失败/结束都会释放；共享 token 视作管理员不受会话数限制。没有角色/权限模型。
 
 ### 6.8 质量与可复现性：不只看"能跑"
 
@@ -874,7 +908,7 @@ flowchart LR
 - 默认选择：ASR 1.7B、TTS 0.6B、MT 7B Q4；用数据决定，而不是"越大越好"。
 - 模型清单：记录路径/来源/许可/哈希；清理 1.7GB `.incomplete` 权重与临时文件；
   明确未固定 upstream revision、`trust_remote_code`、绝对路径等缺口。
-- CI：107 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队 UI 冒烟；
+- CI：123 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队/门户 UI 冒烟；
   GitHub Actions workflow 已写但尚未在 GitHub 实际运行；多卡门户另有
   `frontend_portal_smoke.py` 真门户冒烟（单卡实测通过，不放入 stub CI）。
 
@@ -902,8 +936,8 @@ flowchart LR
    静默失去认证；统一 env + 401 验收才闭合。
 10. **隐私 vs 性能**：CosyVoice prompt 不跨请求缓存是隐私优先，代价是每段重写临时
     文件/重编码；这是可讨论的取舍，不是"忘了缓存"。
-11. **共享 token 的边界**：登录限流/XFF/Origin 能挡住常见问题，但没有每用户身份与
-    配额；要写进部署文档和博文限制，不要宣称"多租户"。
+11. **共享 token 的边界**：登录限流/XFF/Origin 能挡住常见问题；P1 增补了命名用户 token +
+    会话数配额，但仍无角色/时长/优先级/审计持久化；共享 token 不限会话数。不要宣称"完整多租户"。
 12. **"多用户"先说清楚**：轮流排队 ≠ 同时说话；真并发需要服务层改造，不能只删
     SessionGate。
 
@@ -911,9 +945,10 @@ flowchart LR
 
 ## 8. 安全、隐私与许可
 
-- **访问控制**：共享 `SIMUL_ACCESS_TOKEN` + HttpOnly/Secure/Strict cookie；API/WS
-  认证；`/api/ready` 匿名；非回环无 token 拒绝启动；登录限流；Origin 校验；XFF
-  仅信任回环/显式 proxy；`POST /logout`；token 不进 argv；登录失败不记录 token。
+- **访问控制**：共享 `SIMUL_ACCESS_TOKEN`（管理员）或可选 `SIMUL_USER_TOKENS` 命名用户 +
+  HttpOnly/Secure/Strict cookie；API/WS 认证；`/api/ready` 匿名；非回环无 token 拒绝启动；
+  登录限流；Origin 校验；XFF 仅信任回环/显式 proxy；`POST /logout`；token 不进 argv/日志；
+  多卡管理 API 鉴权；命名用户会话数配额。
 - **数据流**：默认不持久化音频/字幕；CosyVoice prompt 每请求临时文件（0700/0600）
   即删；日志不记录原文/译文（模型服务日志也不主动记录文本）；浏览器只在本地处理
   设备与播放。
@@ -927,18 +962,20 @@ flowchart LR
 
 ## 9. 测试、CI 与可复现性
 
-- 单测：**107 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
+- 单测：**123 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
   与队列、MT 校验/生成上限、TTS 规范化、E2E/Simul 文本/PCM、CosyVoice catalog、
-  stream 提交切分、语言等；新增多卡：specs 13、scheduler 17（3 卡/动态删卡/LRU/TTL/
-  超时/失败重试/prewarm）、runtime 6、portal 7（config/health/auth/动态池）。
+  stream 提交切分、语言等；多卡：specs 13、scheduler 22（3 卡/动态删卡/LRU/TTL/超时/
+  失败重试/prewarm/事件/手动卸载）、runtime 6、portal 8（config/health/auth/动态池/
+  管理状态）、quota 6、auth 12（含 per-user cookie/身份）。
 - 静态：`ruff check app tests scripts`、`mypy app`（含 `app/multi_gpu`、`app/portal.py`）、
   `node --check`、`bash -n`。
 - 浏览器：`scripts/frontend_smoke.py`（stub config，无模型）验证 UI 与 PCM/奇数字节
   回归；`scripts/frontend_queue_smoke.py`（真实网关 + 假麦克风）验证 A/B 排队；
   `scripts/frontend_portal_smoke.py`（真门户）验证五模式同页、切模式不重载、loading/
-  取消启动、stream active/stop。
+  取消启动、stream active/stop、管理面板/手动卸载/统计。
 - 多卡实测（单卡 3090）：`acceptance_check.sh` portal 分支、队列/门户冒烟、TTL/压力驱逐/
-  动态允许卡/预览/四模式冷启动均通过；**真实 8×4090/3 卡未验**。
+  动态允许卡/预览/四模式冷启动、管理 API、管理面板、每用户 token/配额/排队均通过；
+  **真实 8×4090/3 卡未验**。
 - CI：`.github/workflows/ci.yml` 安装 CPU torch + Python 依赖 + Playwright Chromium，
   运行 `scripts/ci_check.sh`；**尚未在 GitHub 实际运行**。
 - 模型清单：`docs/model-manifest.md` 记录 sha256/尺寸/许可/路径；已知不固定 revision、
@@ -973,7 +1010,7 @@ flowchart LR
 | B. 一张 24GB 显卡上的五模式同传架构 | 架构师/技术负责人 | 依赖冲突、显存账本、profile 切换、为什么不做大一统 | 4500–6000 字 |
 | C. 不上云的同传服务化 | 产品/运维/安全 | Caddy + token、排队、观测、CI、许可与隐私 | 4000–5500 字 |
 | D. 踩坑集 | 一线工程师 | WebAudio 无声、CosyVoice 乱码、Simul 复读、认证漂移… | 3500–5000 字 |
-| E. 多卡弹性调度（8 卡只给 3 张） | 架构/平台/运维 | GPU 池、允许卡动态变化、bundle 租约、LRU 压力驱逐、TTL、3/8 卡容量与冷启动 | 4500–6500 字 |
+| E. 多卡弹性调度（8 卡只给 3 张） | 架构/平台/运维 | GPU 池、允许卡动态变化、bundle 租约、LRU 压力驱逐、TTL、3/8 卡容量、管理面板与每用户配额 | 4500–6500 字 |
 
 ### 11.2 推荐结构（选题 A/B 通用）
 
@@ -1015,9 +1052,10 @@ flowchart LR
 2. 页面切到 CosyVoice3，选四川话 + 保留音色，说同一段；展示方言/克隆输出；对比
    首音更慢但音色/方言能力。
 3. 多卡门户（P1）Demo：打开门户，演示五模式同页；从标准级联切到 simul/Cosy 不重载；
-   点开始后展示「加载中/取消启动」；`/api/health` 展示 bundle/GPU/TTL，`/api/config`
-   展示五模式 `available` 与 cold 状态；如需多卡，展示 `SIMUL_GPU_POOL_FILE` 从 `0,1,2`
-   改为 `0,1` 后空闲 bundle 被驱逐/ready 变化（单卡可演示 `[0]→[]`）。
+   点开始后展示「加载中/取消启动」；打开「多卡调度」面板展示 GPU 预算、bundle/TTL/队列/
+   事件、手动预加载/卸载；如需多卡，展示 `SIMUL_GPU_POOL_FILE` 从 `0,1,2` 改为 `0,1` 后
+   空闲 bundle 被驱逐/ready 变化（单卡可演示 `[0]→[]`）；可选配置两个用户 token 演示
+   "alice 活跃时二次启动被拒、bob 排队、alice 停止后 bob 自动开始"。
 4. 开第二个标签页点开始，展示"排队中/取消排队"；停第一个，第二个自动开始。
 5. 可选：`curl` 经 Caddy/HTTPS + token 展示未认证 401/登录/WS；展示 `/metrics`
    （含 `simul_multi_gpu_*`）。
@@ -1069,14 +1107,15 @@ flowchart LR
 - **不要写**："VAD 550ms 是当前默认" → 当前 fast 400ms；550/865.2 等是历史/旧默认。
   Simul 文档里的 550ms 也是历史值（当前共用 fast 400ms）。
 - **不要写**："多人并发" → 当前每个 bundle 仍是单活跃 + FIFO 排队；多卡门户可让不同模式
-  各有一个活跃会话（受 GPU 数限制）；共享 token；无每用户账号/配额。
+  各有一个活跃会话（受 GPU 数限制）；默认共享 token，可选命名用户 token + 每人会话数配额，
+  但无角色/时长/GPU 分钟配额，共享 token 不限会话数，不是完整多租户。
 - **不要写**："Caddy 公网已验证" → 目前是 localhost + `tls internal` 模拟；公网 ACME/
   远程客户端待实测。
 - **不要写**："Confucius Apache-2.0" → NetEase Model Use License；Seamless 是
   CC-BY-NC-4.0；CosyVoice 权重许可需复核。
 - **不要写**："模型已固定版本、可完全离线复现" → download 未 pin revision、依赖外部
   工作区、install envs 缺 modelscope、stream 配置绝对路径；这些是已知缺口。
-- **不要写**："107 个测试覆盖所有路径 / CI 已通过 GitHub" → 107 单测；前端/排队/门户是
+- **不要写**："123 个测试覆盖所有路径 / CI 已通过 GitHub" → 123 单测；前端/排队/门户是
   浏览器冒烟；CI workflow 尚未在 GitHub 运行；VAD/LiveSession、真实多卡等仍有测试盲区。
 - **不要写**："8×4090 / 3 卡已经实测通过" → P1 只在单卡 3090 上实测；3/8 卡调度由测试用
   模拟 GPU 池覆盖；真实多卡、OOM、显存释放、跨卡行为待验收。
@@ -1084,6 +1123,11 @@ flowchart LR
   粗粒度方案；共享池/细粒度共置是 P2。
 - **不要写**："后端端口也可以暴露/反代" → bundle 的 gateway/模型端口只监听回环且无单独
   鉴权；远端只能反代门户 8765。
+- **不要写**："管理面板的显存是实时 nvidia-smi" → 面板显示的是 bundle 显存预算/分配/余量，
+  不是实时 GPU 占用；事件只在内存最近 200 条，重启清空，无审计持久化。
+- **不要写**："每用户 token 等于完整多租户" → 只有命名用户身份 + 会话数配额 + FIFO/一人一
+  ticket；无角色权限、按时长/GPU 分钟配额、VIP/优先级、账号数据库或审计；共享 token 是管理员
+  且不限会话数。
 - 基准：非真人 4 条用例是重建的，只有真人用例与历史同源；context=2 对单段首音无
   影响；TTS 完整合成在当前基准约 1.0–1.14s，首音与总耗时要分开写。
 - 质量：CosyVoice 17 方言未逐一人工听感、无 MOS；克隆只取第一段；E2E 日语不可用；
@@ -1105,10 +1149,12 @@ flowchart LR
 **当前明确不做/未完成**
 
 - 真并发多用户：每个 bundle 仍是 1 active + FIFO 排队；服务层仍有串行锁，audio.cpp 多路
-  并发未压测；共享 token，无每用户账号/配额/审计。
+  并发未压测；命名用户 token 只有会话数配额（默认每人 1 个活跃/排队），无角色/时长/GPU 分钟
+  配额/审计持久化；共享 token 是管理员且不限会话数。
 - 多卡 P1：一卡一 bundle（3 卡最多 3 套热、8 卡多余卡闲置）；每 bundle 自带 Ollama/MT/TTS；
-  未做 worker 池/共享池/每模式副本；真实 8×4090/3 卡、OOM、动态回收未实测；无管理 UI；
-  GPU 占用按静态预算，不检测外部进程；`SIMUL_GPU_POOL` 自动探测不热更新（用文件）。
+  未做 worker 池/共享池/每模式副本；真实 8×4090/3 卡、OOM、动态回收未实测；管理面板/事件/
+  手动控制已做但为预算口径、事件仅内存；GPU 占用不检测外部进程；`SIMUL_GPU_POOL` 自动探测
+  不热更新（用文件）。
 - 流式 partial 字幕/稳定前缀重译、单句重译/重播：未实现；当前只有已提交段。
 - 文件/录音批量同传、会后纪要/导出、系统音频/视频会议同传、旁听广播：未实现，
   是下一步产品化方向（见 2026-12-25 讨论）。
@@ -1128,8 +1174,9 @@ flowchart LR
 3. VAD/提交策略 A/B + 多段 backlog 测量；
 4. 模型 revision/哈希固定 + 许可归档 + 一条命令离线部署；
 5. 真并发 2 人 stream profile 压测（如果确有同时说话需求）；
-6. 多卡 P1 已完成（单卡实测）；下一步 P2：拆 worker/共享池、每模式副本/并发、真实
-   8×4090/3 卡验收与动态删卡/OOM 压测（§5.9、[multi-gpu.md](../multi-gpu.md)）。
+6. 多卡 P1 + 管理面板/每用户配额已完成（单卡实测）；下一步 P2：拆 worker/共享池、每模式
+   副本/并发、真实 8×4090/3 卡验收与动态删卡/OOM 压测；管理面板后续加 TTL 编辑、事件持久化/
+   审计、时长/优先级配额（§5.9、[multi-gpu.md](../multi-gpu.md)）。
 
 ---
 

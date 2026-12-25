@@ -3,6 +3,9 @@
 > 状态：**P1 已实现并在单卡 RTX 3090 上实测**；3 卡/8 卡调度逻辑由单元测试和模拟 GPU 池验证，
 > **尚未在真实 8×4090 / 3 卡服务器上验收**。传统单卡 profile 切换路径（`use_*_stack.sh`）
 > 与五模式行为保持不变。
+>
+> 2026-12-25 增补：**管理面板/状态 API、调度事件与统计、TTL 剩余显示、手动预加载/卸载、
+> 每用户 token/会话配额与公平排队**（见 §5.5、§6）。P2 细粒度共享池/worker 池仍未实现。
 
 目标：在 8×4090（或只允许使用其中 3 张卡）的服务器上，让五种模式**同时出现在一个页面里**，
 按需在可用 GPU 上启动，显存不足时驱逐空闲模式，闲时自动卸载；不再要求用户切 profile、
@@ -138,6 +141,60 @@ flowchart LR
 - 队列/加载状态在页面、`/api/health.queue`、`/metrics` 可见；队列满、超时、启动失败都返回
   明确 error，不静默卡死。
 
+### 5.5 管理面板、事件与每用户配额（2026-12-25 增补）
+
+**管理面板**：多卡门户页面右上角出现「多卡调度」按钮（仅 `profile=multi-gpu` 时显示），
+打开右侧抽屉，每 2s 刷新；显示：
+
+- GPU 池：允许卡、预算显存/已分配/余量、等待数（**预算口径**，不是 `nvidia-smi` 实时占用）；
+- 四个 bundle：状态（未加载/加载中/就绪/停止中/失败）、GPU、显存预算、活跃/排队人数、
+  空闲 TTL 剩余（使用中/有排队时显示 TTL 暂停）、上次卸载原因；
+- 每个 bundle 的「预加载」「卸载」按钮（活跃/排队/加载中禁用；服务端 409 也会兜底）；
+- 用户与配额：当前身份、`SIMUL_USER_TOKENS` 名单及 active/queued 计数；
+- 最近调度事件：时间、类型、bundle、GPU、原因（压力驱逐/空闲超时/GPU 移出/手动卸载等）。
+
+**管理 API**（都受现有 token/cookie 鉴权保护）：
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/multi-gpu/status` | GPU 池/显存预算、bundle 状态与 TTL、队列、用户配额、事件、统计、当前用户 |
+| `POST /api/multi-gpu/prewarm` | `{"bundle":"stream"}` 或 `{"mode":"cascade-stream"}`；后台预加载 |
+| `POST /api/multi-gpu/unload` | `{"bundle":"stream"}`；仅空闲可卸载；有活跃/排队/加载中返回 409 |
+| `GET /api/config` | 新增 `user` 字段（当前身份）；健康/队列不变 |
+| `POST /api/login` | 返回 `user`（`shared` 或用户名）；cookie 带身份签名 |
+
+**调度事件/统计/指标**：
+
+- Scheduler 保留最近 200 条事件（`load_started`、`bundle_ready`、`load_failed`、
+  `unload_started`、`bundle_stopped`、`gpu_pool_changed`、`acquire_timeout`、
+  `prewarm_requested`、`failed_cleared`）与累计统计（loads/load_failures/stops/evictions/
+  ttl_unloads/gpu_removed/manual_unloads/timeouts/prewarm_requests）。
+- Prometheus 新增：`simul_multi_gpu_events_total{type,bundle,reason}`、
+  `simul_multi_gpu_bundle_loads_total{bundle,result}`、
+  `simul_multi_gpu_bundle_unloads_total{bundle,reason}`、
+  `simul_multi_gpu_bundle_ttl_remaining_seconds`、`simul_multi_gpu_gpu_allocated_mb`；
+  原有 allowed/waiting/state/gpu/idle/queue 指标保留。
+- `GET /api/multi-gpu/status` 返回 `ttl_remaining_seconds`、`gpu_allocated_mb`、
+  `gpu_free_mb`、`events`、`stats`。
+
+**每用户 token、配额与公平排队**：
+
+- 默认仍是共享 `SIMUL_ACCESS_TOKEN`（管理员）或无认证本机模式；共享/匿名身份**不限制**会话数
+  （方便管理员与自动化）。
+- 配置 `SIMUL_USER_TOKENS=alice:tokenA,bob:tokenB` 后：登录用各自的 token；响应/cookie/日志
+  带用户名（不记录 token）；`/api/config` 与状态 API 返回 `user`；旧共享 token 仍可用。
+- 每个命名用户跨所有模式最多 `SIMUL_USER_MAX_SESSIONS`（默认 1）个**活跃或排队**会话：
+  在另一模式已有活跃/排队时再开会被拒绝（提示"每人最多 1 个…"）；排队中的用户取消/断开
+  即释放配额。共享 token 不受此限。
+- 每 bundle 仍是 FIFO 队列；命名用户一人最多一个 ticket，避免单账号占满队列；这是 P1 的
+  **公平排队**边界。没有优先级/VIP/按模式分队列；没有按使用时长/GPU 分钟配额。
+- 配额在 WebSocket 开始阶段检查并预留；取消、加载失败、acquire 超时、正常结束都会释放；
+  状态 API/面板显示每个用户的 active/queued。
+- cookie 格式：共享身份沿用旧 `expires.sig`；命名用户使用 `expires.<user_b64>.sig`（HMAC 签名，
+  12h）；`SIMUL_SESSION_SECRET` 可独立轮换（未设置且只有 user tokens 时由 token 集合派生）。
+- 安全边界：`/api/multi-gpu/*` 需鉴权；`/api/ready` 仍最小匿名；用户 token 只从 env 读取；
+  登录失败限流仍按 IP/全局；没有管理员角色区分（共享 token 可视作管理员，命名用户为普通用户）。
+
 ## 6. 部署与使用
 
 ### 6.1 前置条件
@@ -189,6 +246,9 @@ cd ~/Audio/simul-interpreter
 | `SIMUL_MAX_SESSION_SECONDS` | 0 | 单次会话上限（透传 backend） |
 | `SIMUL_PREVIEW_TIMEOUT_SECONDS` | 240 | 试听等待 bundle 冷启动的上限 |
 | `SIMUL_ACCESS_TOKEN` 等 | 见部署文档 | portal 使用同一套 auth；bundle 网关不再单独鉴权 |
+| `SIMUL_USER_TOKENS` | 空 | 可选：`alice:tokenA,bob:tokenB`；启用每用户身份/配额/登录审计（共享 token 仍可作管理员） |
+| `SIMUL_SESSION_SECRET` | 空 | 可选：只配 user tokens 时签名 cookie 的密钥（未设时由 token 集合派生） |
+| `SIMUL_USER_MAX_SESSIONS` | 1 | 每个命名用户跨所有模式的活跃+排队上限（共享 token/匿名不限） |
 | `SIMUL_MULTI_GPU_OLLAMA_MODELS` | `~/.local/share/simul-multi-gpu/ollama` | 用户级 Ollama 模型目录 |
 | `SIMUL_AUDIOCPP_BIN`/`SIMUL_SEAMLESS_HOME`/`SIMUL_SIMUL_HOME`/`SIMUL_COSYVOICE_HOME` | 同旧路径 | 外部工作区覆盖 |
 
@@ -213,7 +273,9 @@ cd ~/Audio/simul-interpreter
 | 试听代理 | `/api/preview?lang=en&speaker=Vivian&mode=cascade` 冷启动后返回 24kHz WAV |
 | 浏览器（Playwright） | 五模式全部可选、切模式不重载；加载中显示「取消启动」且可取消；stream 可 active/stop |
 | 队列浏览器冒烟 | 现有 `scripts/frontend_queue_smoke.py` 对门户通过（A active/B 排队/取消/轮转） |
-| 自动化 | **107 tests**（含 scheduler 17、specs 13、runtime 6、portal 7）；ruff/mypy/前端 stub 冒烟通过 |
+| 管理面板/API | 4 个 bundle 卡片、GPU 预算、TTL、事件、统计正常；手动预加载/卸载（`manual`）实测通过 |
+| 每用户 token/配额 | `alice`/`bob` 登录成功；alice 活跃时二次启动被拒（"每人最多 1 个"）；bob 同模式排队，alice 停止后 bob 自动 active；未认证 `/api/health`=401、`/api/ready`=200 |
+| 自动化 | **123 tests**（含 scheduler 22、specs 13、runtime 6、portal 8、quota 6、auth 12）；ruff/mypy/前端 stub/门户冒烟通过 |
 | 真实 8×4090 / 3 卡 | **未实测**；3 卡/8 卡调度由 scheduler 单测（模拟 3 卡、动态删卡、LRU、TTL、超时）覆盖 |
 
 冷启动时间包含进程启动 + 健康检查 + 预热（cascade 含 Seamless、ASR/TTS 与 gateway 预热）；
@@ -223,9 +285,10 @@ cd ~/Audio/simul-interpreter
 
 - **只有 portal 8765 需要暴露**；bundle 的 gateway（8861–8864）、模型端口（8871–8898、Ollama）
   **只监听 127.0.0.1，且没有单独鉴权**——绝不能通过 Caddy/防火墙暴露；远端只反代 8765。
-- 认证沿用 `SIMUL_ACCESS_TOKEN` + HttpOnly/Secure/Strict cookie + Origin/限流；`/api/ready` 是
-  **最小匿名探针**（只含 ready/mode/queue/supported_modes/allowed GPUs），详细 bundle 错误和 GPU
-  信息只在需要认证的 `/api/health`；`/api/config`、`/metrics` 也走鉴权。
+- 认证沿用 `SIMUL_ACCESS_TOKEN` + HttpOnly/Secure/Strict cookie + Origin/限流；可选
+  `SIMUL_USER_TOKENS` 提供每用户身份/配额（见 §5.5）；`/api/ready` 是**最小匿名探针**（只含
+  ready/mode/queue/supported_modes/allowed GPUs），详细 bundle 错误、GPU 信息、用户计数与管理
+  接口都在需要认证的 `/api/health`、`/api/multi-gpu/*`；`/api/config`、`/metrics` 也走鉴权。
 - 参数/日志安全：bundle 进程从干净 env 启动（不带入 portal 的 `SIMUL_ACCESS_TOKEN`）；token 不写
   argv；日志不含音频/文本内容（backend 日志按原行为）。
 - 观测：
@@ -247,7 +310,8 @@ CHROME_BIN=/opt/google/chrome/chrome \
 ```
 
 `acceptance_check.sh` 对门户检查：portal unit active、ready、五模式支持、允许 GPU 非空、
-健康/指标、107 tests。前端 `frontend_smoke.py` 仍验证无模型 stub 下的 PCM/播放器回归。
+健康/指标、123 tests。前端 `frontend_smoke.py` 仍验证无模型 stub 下的 PCM/播放器回归；
+`frontend_portal_smoke.py` 还验证管理面板、手动卸载与统计。
 
 ## 9. 已知限制（P1）
 
@@ -259,8 +323,12 @@ CHROME_BIN=/opt/google/chrome/chrome \
   不做 MIG（4090 不支持）/MPS/time-slicing；**不要把门户和别人的 GPU 任务混跑**。
 - `SIMUL_GPU_POOL` 自动探测时不重读新卡；动态增删卡请用 `SIMUL_GPU_POOL_FILE`。
 - 不支持自定义显存预算的自动学习（用 §3 的 env 覆盖）；不检测 OOM，启动/运行失败会走失败路径。
-- 共享 token 无每用户身份/配额；portal 单进程（重启会清空队列/租约；bundle 子进程由 systemd
-  control-group 兜底杀死）；冷启动 6–20s；前端 loading 不显示预计剩余秒数。
+- 共享 token 模式无每用户身份；可选 `SIMUL_USER_TOKENS` 提供命名用户与**会话数**配额
+  （默认每人 1 个活跃/排队），但仍无按 GPU 分钟/时长/优先级配额、无管理员角色区分；共享 token
+  不限会话数。公平排队是"每人最多一个 ticket + FIFO"，不是加权/轮转调度。
+- portal 单进程（重启清空队列/租约/事件；bundle 子进程由 systemd control-group 兜底杀死）；
+  冷启动 6–20s；前端 loading 不显示预计剩余秒数；管理面板的显存是预算口径，不是实时 NVML。
+- 管理面板只有单一用户视图，没有审计日志持久化（事件只在内存最近 200 条），无独立管理员界面。
 - 试听仅支持级联（cosy/stream/simul 本来在前端就禁用试听）；E2E 走 cascade bundle。
 - 门户路径的进程不经过 systemd 单服务管理；排查用日志/health，不能 `systemctl status` 单个 bundle。
 - 真实多卡时仍建议按 §6 确认每卡只放一个 bundle，并观察 `nvidia-smi`；`SIMUL_<BUNDLE>_MEMORY_MB`
@@ -273,8 +341,10 @@ CHROME_BIN=/opt/google/chrome/chrome \
 2. **每模式多副本/多会话**：流式/级联副本、每用户 token/配额、公平队列；8 卡才真正用满。
 3. **真实 8×4090/3 卡验收**：用 `SIMUL_GPU_POOL_FILE` 反复增删卡，验证 drain、OOM、显存释放；
    加入 Prometheus 抓取与告警（TTL 抖动、卸载失败、等待超时）。
-4. **管理界面**：显示 bundle 热/冷/加载、GPU 占用、TTL 剩余、驱逐记录（目前只有 API/日志）。
+4. **管理界面**：P1 已提供只读+预加载/卸载面板与事件/统计（§5.5）；后续加 TTL 配置编辑、
+   驱逐/加载耗时图表、用户配额编辑、事件持久化与审计。
 5. **更强的失败处理**：启动失败重试退避、运行中 OOM 自动重启、显存探测采用 NVML 实时值。
+6. **P2/P3 并发**：worker 池/共享 MT-TTS-Ollama、每模式副本、每用户 GPU 分钟配额/优先级。
 
 ## 11. 文件与入口
 
@@ -286,4 +356,5 @@ CHROME_BIN=/opt/google/chrome/chrome \
 - `systemd/simul-interpreter-portal.service`、`scripts/use_multi_gpu_stack.sh`。
 - `scripts/frontend_portal_smoke.py`、`scripts/acceptance_check.sh`（门户分支）。
 - 测试：`tests/test_multi_gpu_specs.py`、`tests/test_gpu_scheduler.py`、
-  `tests/test_multi_gpu_runtime.py`、`tests/test_portal.py`、`tests/test_portal_auth.py`。
+  `tests/test_multi_gpu_runtime.py`、`tests/test_portal.py`、`tests/test_portal_auth.py`、
+  `tests/test_user_quota.py`（以及扩展的 `tests/test_auth.py`、`tests/test_gpu_scheduler.py`）。

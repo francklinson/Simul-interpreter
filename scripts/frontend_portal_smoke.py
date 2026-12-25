@@ -8,6 +8,7 @@ Playwright Chromium or ``CHROME_BIN``.  No speech is needed.  It checks:
 - selecting a cold mode prewarms it without reloading the page;
 - starting a cold mode shows the loading state and "取消启动" (cancel) works;
 - starting the stream mode reaches active and stops cleanly;
+- the management panel shows 4 bundles/GPU budget/TTL/events and manual unload works;
 - no browser console/page errors and no stuck queue.
 
 Run:
@@ -141,6 +142,55 @@ def main() -> int:
         _check(active["text"] == "停止同传", f"active button={active['text']}", errors)
         page.click("#startBtn")
         page.wait_for_function("() => state.phase === 'idle'", timeout=30_000)
+
+        # Management panel: bundles, TTL/queue metadata, events, manual unload.
+        page.wait_for_function(
+            "() => !document.getElementById('gpuPanelBtn').hidden", timeout=10_000
+        )
+        page.click("#gpuPanelBtn")
+        page.wait_for_selector("#gpuPanel:not([hidden])", timeout=10_000)
+        page.wait_for_function(
+            "() => state.gpuStatus && Object.keys(state.gpuStatus.bundles || {}).length === 4",
+            timeout=15_000,
+        )
+        panel = page.evaluate(
+            """() => ({
+                cards: document.querySelectorAll('.gpu-card').length,
+                events: document.querySelectorAll('.gpu-event').length,
+                user: state.gpuStatus.user,
+                quota: state.gpuStatus.quota,
+                gpus: state.gpuStatus.gpus,
+                stream: state.gpuStatus.bundles.stream.state,
+                text: document.getElementById('gpuBundles').innerText,
+            })"""
+        )
+        result["gpuPanel"] = panel
+        _check(panel["cards"] == 4, f"management cards={panel['cards']}", errors)
+        _check("GPU" in panel["text"], "management panel lacks GPU info", errors)
+        _check("TTL" in panel["text"], "management panel lacks TTL info", errors)
+        _check(len(panel["gpus"]["allowed"]) >= 1, "management panel lacks allowed GPUs", errors)
+        _check(panel["stream"] == "ready", f"stream state before manual unload={panel['stream']}", errors)
+        page.click('button[data-action="unload"][data-bundle="stream"]')
+        page.wait_for_function(
+            "() => state.gpuStatus && state.gpuStatus.bundles.stream.state === 'stopped'",
+            timeout=25_000,
+        )
+        unloaded = page.evaluate(
+            """() => ({state: state.gpuStatus.bundles.stream.state,
+                        reason: state.gpuStatus.bundles.stream.last_stop_reason,
+                        stats: state.gpuStatus.stats})"""
+        )
+        result["unloaded"] = unloaded
+        _check(unloaded["state"] == "stopped", f"manual unload state={unloaded['state']}", errors)
+        _check(unloaded["reason"] == "manual", f"manual unload reason={unloaded['reason']}", errors)
+        _check(
+            (unloaded["stats"] or {}).get("manual_unloads", 0) >= 1,
+            "manual unload not counted in stats",
+            errors,
+        )
+        page.click("#gpuPanelClose")
+        page.wait_for_function("() => document.getElementById('gpuPanel').hidden", timeout=5_000)
+
         result["navigations"] = navigations["count"]
         _check(
             navigations["count"] == start_nav,
