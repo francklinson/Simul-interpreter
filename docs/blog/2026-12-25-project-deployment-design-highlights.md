@@ -29,6 +29,9 @@
 | 模式切换 | 约 **6–20 s**（自动切栈并重载页面） |
 | 自动化检查 | **64 tests**；ruff + mypy + 前端冒烟 + 排队 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
 
+**方案全景**：部署、认证、多用户、模型选型、监控与优化等每条线上的备选方案、当前选择
+与不选原因，统一见 **§5 方案全景**；博文写作时可直接从 §5 取"为什么选 A 不选 B"的素材。
+
 **三个真正的卖点**
 
 1. **不是"把模型串起来"，而是把延迟拆开做工程**：TTS 流式化、VAD/MT 调参、流式
@@ -62,7 +65,7 @@
 
 - 不是严格意义的逐字同传：标准级联是**句级准实时**；流式级联是实验性稳定前缀增量；
   两者都依赖 VAD/提交策略，不是"每个字实时翻译"。
-- 不是多人同时说话的真并发：当前是**单活跃会话 + FIFO 排队轮流**（见 §5.6）。
+- 不是多人同时说话的真并发：当前是**单活跃会话 + FIFO 排队轮流**（见 §6.6）。
 - 不是公网多租户 SaaS：认证是共享 token，无每用户账号/独立配额；默认只绑定回环地址。
 - 不是"所有模型都常驻"：24GB 放不下全部五种模式，靠 profile 切换释放旧模型。
 
@@ -225,7 +228,7 @@ P90 922.8ms；0.6B TTS 基线 829.8 / 929.0ms；最初 Python 整段 TTS 为 257
 
 - 4.14s 英→中首音 4.074s，仅早于说完 0.066s：短句收益有限，长句更明显。
 - 3s 中途停止：正常提交剩余文本、翻译、TTS、`done`，无卡死。
-- 首个 partial → 提交约 0.67s，是首音前最大的"策略等待"；见 §6 优化空间。
+- 首个 partial → 提交约 0.67s，是首音前最大的"策略等待"；见 §10 优化空间。
 
 **限制**：主要优化中英，其他目标语言为跨语言迁移未系统验证；译文按标点/稳定窗口
 切分，可能碎片化（如"使得巨龟 / 成为克隆群岛主主要 / 的食草动物"）；没有未提交
@@ -480,7 +483,156 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 5. 关键工程决策与取舍
+## 5. 方案全景：每条线上的备选方案与取舍
+
+> 这一节回答"为什么现在是这样，而不是另一种做法"。每条线都列：可选方案、现状、证据、
+> 未选方案及原因、如果要改需要做什么。写作时可以按需摘取其中一条线展开成对比段落。
+
+### 5.0 一张地图
+
+| 问题 | 候选方案 | 当前选择 | 一句话原因 |
+|---|---|---|---|
+| 翻译架构 | 标准级联 / 流式级联 / E2E Seamless / SimulS2ST / CosyVoice | **五模式并存，按场景切换** | 没有一个模型同时在延迟、语种、音色、方言上最优 |
+| ASR | Qwen3-ASR 0.6B / 1.7B / Confucius4-R2T2 流式 | 级联 1.7B；流式模式 Confucius；Cosy 0.6B | 质量/延迟/流式能力不同 |
+| MT | Hy-MT2 1.8B（transformers）/ 7B Q4（Ollama） | **7B Q4**，1.8B 可回退 | 7B 质量更好，首音只多约 23ms |
+| TTS | Python Qwen3-TTS 整段 / audio.cpp 流式 / CosyVoice3 | audio.cpp 0.6B 主路径 + Python 回退；Cosy 独立模式 | 整段 TTS 是原首音最大瓶颈 |
+| 运行组织 | 单进程全装 / 多 profile 切换 / 多实例多卡 | **单机多 profile + 页面自动切栈** | 24GB 装不下全部，单卡优先可用性 |
+| 对外暴露 | 本机回环 / Caddy 公网 / Caddy 内网 / Docker / VPN/SSH | 本机；远程推荐 **Caddy + 应用 token** | 浏览器麦克风要 HTTPS，应用内认证更可控 |
+| 认证 | 无 / Caddy Basic Auth / 应用 token / VPN-only / 每人 token | **应用内共享 token**；每人 token 未做 | Basic Auth 对 WS/fetch 不友好；VPN-only 不够细 |
+| 多人 | FIFO 排队 / 2–4 人真并发 / 多实例 / worker 池 | **FIFO 排队**（已实现） | 服务层串行锁 + 24GB 余量，排队风险最低 |
+| 性能优化 | VAD/提交调参 / partial 字幕 / 流水线 / 懒加载 / 模型降档 | 已做 VAD fast、context=2；其余待定 | 按收益/风险排序，先做低风险验证 |
+| 可复现 | 当前手动外部工作区 / 固定版本离线安装 / Docker / 多机 | 当前手动 + 清单/哈希 | 先把现状记清；完整离线安装是下一阶段 |
+
+### 5.1 翻译架构方案：为什么是"五模式"，不是"一个大一统"
+
+| 方案 | 核心做法 | 优势 | 代价 / 局限 | 当前定位 |
+|---|---|---|---|---|
+| 标准级联 | VAD→整段 ASR→MT→流式 TTS | 稳定、10 目标/9 音色、23 源语言、可回退；首音 0.73s | 必须等一段说完；VAD 400ms 固定；整段识别 | **默认通用生产路径** |
+| 流式级联 | Confucius 稳定前缀→增量 MT→流式 TTS | 首音早于说完（7.44s 音频 3.47s 出音）；可保留级联语种/音色 | 实验；提交策略导致碎片；无 partial 字幕/重译；主要中英；NetEase 许可 | 低延迟中英/演示 |
+| E2E Seamless | 语音直接→译文语音 | 36 目标，无需 ASR/MT 串联，直接模型输出 | 无源文/音色/源语言选择；日语不稳定；CC-BY-NC-4.0；与级联同占约 21GB | 研究/多语种探索 |
+| E2E SimulS2ST | Qwen2.5-Omni-3B 同传 | 真同时传译节奏；仅中英；2s 缓冲；约 15GB | 仅 2 方向；中文/英文不互译以外不可用；无级联回退；上游外部 | 中英双人/演示 |
+| CosyVoice 方言/克隆 | 级联 + CosyVoice3 TTS | 9 标准 + 17 方言；首段音色克隆；相似度 0.804 vs 0.25 | 无葡语；TTS 首块 1.26–1.61s；方言未全量听感；单说话人 | 方言/克隆专门能力 |
+
+**为什么保留五种都做，而不是只做最强的一个？**
+
+- 质量/延迟/语种/音色是不同维度，不能互相替代：SimulS2ST 只中英；Seamless 多语种但
+  没有源文和音色；CosyVoice 有方言但首音慢；标准级联最稳；流式级联最低延迟。
+- 自动化评测告诉我们：ASR 1.7B 比 0.6B 误差低 30%，MT 7B 比 1.8B chrF +1.66，TTS
+  0.6B 回听误差低于 1.7B——"不同维度选不同模型"比"全选最大/最小"更合理。
+- 架构成本可控：同一网关/协议/前端/鉴权/排队复用；差异只在后端服务与 profile。
+- 不是"多模型同时跑"：24GB 放不下；按 profile 切换，页面自动重载，约 6–20s。
+- 代价：切换期间不能开会话；用户需要知道各模式差异；测试矩阵变大（五模式 + 回退）。
+
+**未来的混合路由（未实现）**：按目标语言自动选路径（如中英走 stream，方言走 Cosy，
+多语种走 Seamless）；需要模型常驻/快速切换和路由质量评估，当前只做手动模式切换。
+
+### 5.2 模型选型方案：每个模型都做过 A/B 或明确权衡
+
+| 位置 | 可选方案 | 证据 | 当前选择 | 未选原因 |
+|---|---|---|---|---|
+| ASR | Qwen3-ASR 0.6B / 1.7B | 宏平均主指标 0.0638 → **0.0446**（-30.1% 相对）；每语言延迟 +62–107ms；显存 +约 2.7GB | 标准级联 **1.7B** | 0.6B 省约 13ms 首音，但质量差距大；Cosy profile 仍用 0.6B（TTS 主导，engine 默认） |
+| ASR（流式） | Qwen3-ASR audio.cpp streaming（buffered）/ Confucius4-R2T2 | Qwen streaming 不能提前出字；Confucius LSP 稳定前缀可 2–3s 内出字 | **Confucius4-R2T2**（仅 stream） | 许可 NetEase；其他语言未验证 |
+| MT | Hy-MT2-1.8B transformers / 7B Q4_K_M（Ollama） | 7B：chrF 45.83→**47.49**、COMET 0.8751→**0.8849**；首音 P50 +约 23ms | **7B Q4**（Ollama 常驻） | 1.8B 保留为可切后端；7B 更重但 24GB 可承受 |
+| TTS 路径 | Python 整段 / audio.cpp 流式 | 整段首音 2574.7ms → 流式 829.8ms（旧基线）；首块 17–27ms | **audio.cpp 流式** | Python 保留为回退，不用于常规路径 |
+| TTS 大小 | Qwen3-TTS 0.6B / 1.7B | 0.6B 回听宏平均 **0.0280** 优于 1.7B 0.0364；0.6B 在 en/zh/fr 更好，1.7B 在 ja 更好 | **0.6B**（1.7B 为可选档） | 1.7B 更慢/更占显存，整体未赢；ja 特定场景可切 |
+| 方言/克隆 TTS | Qwen3-TTS / CosyVoice3 | Cosy 有 17 方言+克隆；首块 1.26–1.61s；无葡语 | **独立 Cosy 模式**，不替换主 TTS | 首音慢、无葡语、许可/环境独立 |
+| VAD | fast 400ms / balanced 550ms / accurate 700ms | 550→400 同源真人首音 -181ms；fast 16 条回归未见过度切分 | **fast**（默认） | 更保守/长句可切 balanced/accurate；300–350ms 待更大回归 |
+| MT context | 0 / 2 段 | 带术语表约 +2.17 chrF、+160ms p50；首段无影响 | **2**（默认） | 首段/短句可自适应减少；多段质量需继续看 |
+| 术语表 | 关闭 / 文件注入 | IFMTBench 术语遵循 20.76% → **76.27%** | 默认关闭、显式配置 | 领域术语有收益；无术语场景避免额外 prompt/延迟 |
+| 外语/方言输入 | Qwen3-ASR 22 方言 / Simul/Seamless 固定 | 级联 23 源语言+22 中文方言；Simul 仅中英；Seamless 自动 | 级联/流式/Cosy 覆盖率最高 | 端到端模型语言覆盖不同 |
+
+### 5.3 部署与访问方案：六种形态的适用边界
+
+| 方案 | 访问方式 | HTTPS/麦克风 | 认证 | 适用场景 | 当前验证状态 |
+|---|---|---|---|---|---|
+| A. 本机回环 | `http://127.0.0.1:8765` | localhost 可 | 无 | 单人本机、开发 | 已验证（当前） |
+| B. 公网 Caddy + 域名 | `https://域名` → 8765 | ACME 自动 | 应用 token | 小团队/远程访问 | 配置/文档就绪；**未做真实公网 ACME** |
+| C. 内网 Caddy（tls internal） | `https://主机:8443` | 自签/internal CA | 应用 token | 内网/无域名 | **本机 localhost:8443 已验证** |
+| D. Docker compose | 容器内 Caddy+网关 | 取决于 Caddy | 应用 token | 容器化部署 | 提供 `deploy/compose.caddy.yaml`；**未完整验证 GPU/模型路径** |
+| E. VPN/SSH 隧道 | 仍访问 localhost/内网 | SSH 转发可 | VPN 层 | 最高安全要求、个人 | 文档建议；未纳入本轮验收 |
+| F. 多机/多卡 | 每台一套栈 + LB | 各自 Caddy | 各自 token/统一网关 | 真并发/高可用 | 未实现（见 §5.4） |
+
+- **认证方案对比**：
+  - **应用内 token**（当前）：登录页 + HttpOnly/Secure/Strict cookie + Bearer；API/WS 同一套；
+    支持 `/logout`、登录限流、Origin、token 不进 URL；Caddy 只做 TLS/反代。
+  - **Caddy Basic Auth**（未选）：浏览器 fetch/WebSocket 对 Basic 凭据复用不可靠；且
+    Caddy 与后端权限边界不清；不符合"API/页面/WS 统一认证"。
+  - **VPN-only**（可选）：安全但粒度粗、移动端/临时访问成本高；可作为外层加固。
+  - **每人独立 token/账号**（未做）：当前共享 token；多用户轮流可工作，但没有身份、
+    每用户配额/审计；将来可在 auth 层扩展，队列/契约无需重写。
+- **部署组织方式对比**：
+  - 单网关 + 多 profile（当前）：同一页面/端口，自动切栈；24GB 单卡利用率高；
+    代价是切换 6–20s、不同模式不能同时服务。
+  - 一 profile 一部署（多端口/多实例）：互不影响、可并行；但每实例独立 GPU/显存；
+    24GB 单卡不可行；需要多卡或多机。
+  - 多实例 + 负载均衡（未来）：按实例分流；WebSocket 需 sticky；队列/状态不共享。
+
+### 5.4 多用户方案：A/B/C/D 四种路线
+
+| 方案 | 做法 | 并发能力 | 需要改动 | 风险/限制 | 当前状态 |
+|---|---|---|---|---|---|
+| **A. FIFO 排队轮流** | 1 个 active；其他 WS 排队、显示位置、可取消；结束自动轮转 | 1 人说话 | 已做：SessionGate 队列、WS/UI、模式切换阻塞、指标、超时/容量/单次上限 | 不能让多人同时说；共享 token；队列进程内 | **已实现并验证**（§4.8、§6.6，multi-user.md） |
+| **B. 2–4 人真并发（优先 stream）** | 有界并发（Semaphore 2–3）；每用户会话；服务层并行 | 2–4 人同时 | 移除全局单会话→有界；MT 去锁 + Ollama 并行/KV；audio.cpp ASR/TTS 多路压测；每用户 token/配额；固定 profile | stream 13GB 余量约 11GB，2 路可能；3–4 路需压测；延迟可能 1.3–2×；cascade 19GB/其余模式不适合 | **未实现**；需先做并发 spike |
+| **C. 多实例/多卡** | 每卡/每机一套栈；Caddy 负载均衡 | 随实例数线性 | 端口/实例/健康检查/WS sticky；共享存储或同步 | 需要额外 GPU/机器；队列/认证状态隔离；运维成本 | 未实现；规模化最直接 |
+| **D. worker 池/批处理** | 模型副本/队列调度/批处理；会话语义拆分 | 高 | 重构会话层/服务层；GPU 调度、公平性、隔离 | 工程量大；流式音频批处理复杂；当前不需要 | 长期方向 |
+
+**为什么当前选 A 而不是 B？**
+
+- 服务层还是串行：`AppEngine._lock`（ASR/TTS）、MT `_lock`、CosyVoice `VAULT_LOCK`；
+  audio.cpp 多路并发未压测；24GB 下 cascade 只剩约 5GB 余量。
+- A 只改网关状态机与 UI，不改模型服务，风险低、可回归、可观测；对"多人轮流用"的
+  真实需求已足够。
+- B 的价值是"多人同时说话"，需要先证明 2 路 stream 的显存/延迟/稳定性；若做，只建议
+  在 `cascade-stream`（13GB）做有界并发；不要直接删锁或把 24GB 塞满。
+- C 是水平扩展更干净的路径，但需要多卡/多机；单卡上无法"多实例"。
+- D 是产品化阶段；与当前"本地小团队"目标不匹配。
+
+**排队方案本身的变体**：
+- 当前：FIFO + 最大等待 8 + 等待超时 900s + 单次会话默认不限（建议 600s）；无优先级。
+- 可选（未做）：按用户配额、VIP/优先级、按模式分队列、估计等待时间、队列持久化、
+  每人 token 后显示姓名/限额。多用户排队 + 共享 token 已能工作；身份/配额是下一步。
+
+### 5.5 性能优化方案：哪些值得做、哪些不值得
+
+| 方案 | 预期收益 | 成本/风险 | 当前判断 |
+|---|---|---|---|
+| VAD 400→300–350ms | 首音 -50~100ms | 低–中；过度切分风险 | **优先 A/B**，性价比最高 |
+| 流式 chunk 320→160–240ms、稳定 0.55→0.35–0.45s | 首音/提交 -0.1~0.4s | 中；碎片/ASR 负载 | 最值得 A/B，但需同时看质量 |
+| partial 字幕（未提交文本先显示） | 不降首音，降感知延迟 | 低 | 低风险 UX，优先 |
+| MT context 自适应 | 后续段约 -160ms p50 | 低–中；质量 | 场景 A/B；首段无影响 |
+| worker 流水线（ASR/MT 与上一段 TTS 重叠） | 连续短句/长独白减少积压 | 中–高；GPU 争用、顺序 | 先测多段 backlog 再决定 |
+| CosyVoice prompt 会话内缓存 | 可能减少每段 TTS 开销（未量化） | 中；隐私设计冲突 | 先 profile prompt 编码再谈 |
+| cascade 懒加载 Python TTS 回退 | 省约 2–3GB 显存/启动时间 | 低–中；回退首次加载 | 显存优化；首音无直接收益 |
+| 模型降档（ASR 0.6B / MT 1.8B） | 约 -13ms / -23ms | 低；质量下降 | **不建议**为这点延迟降质量 |
+| 前端/WS base64/JSON 微优化 | 个位数–几十 ms | 低 | 收益太小，最后再考虑 |
+| 真并发/多卡 | 吞吐提升 | 高 | 产品化阶段（§5.4 B/C） |
+
+### 5.6 可复现交付方案：当前 vs 可选路径
+
+| 方案 | 做法 | 优点 | 缺口/成本 | 当前状态 |
+|---|---|---|---|---|
+| A. 当前手动 + 外部工作区 | 本机环境 + `models/` + `~/Audio/cascade-research` + `~/Audio/audio.cpp` + `e2e-repro` | 已验证、灵活 | 新机器需按文档手工准备；路径绝对；未 pin revision；缺 modelscope | **当前** |
+| B. 固定版本离线安装器 | 固定模型 revision/哈希、加 modelscope、依赖锁、生成配置模板 | 可复现、可交付 | 需要把外部工作区/许可/补丁收口；工作量大 | 未做；清单/哈希已部分准备 |
+| C. Docker/Compose | 镜像内置网关/服务；GPU 挂载；Caddy compose | 环境一致、易部署 | GPU/audio.cpp/Seamless/模型体积；多运行时容器化复杂 | `deploy/compose.caddy.yaml` 存在，未完整验证 |
+| D. 多机/多卡部署 | 每台一套栈 + LB/VPN | 容量/可用性 | 硬件成本、状态/队列/证书 | 未做（§5.4 C） |
+
+**建议**：短期继续用 A 并维护清单/哈希；对外交付前做 B（固定 revision + 许可归档 +
+安装脚本）；如需容器化再评估 C。不要在未固定版本前宣称"一条命令可复现"。
+
+### 5.7 一页决策树
+
+- 要**最低首音**：标准级联先调 VAD/commit 做 A/B；中英长句可试 stream。
+- 要**中英真同传**：SimulS2ST（2.78s、2s 缓冲、仅中英）；要低首音则 stream。
+- 要**多语种/研究**：Seamless（非商用、日语不可用）；要 10 目标/音色则标准级联。
+- 要**方言/克隆**：CosyVoice（TTS 首音慢，独立 profile）。
+- 要**多人**：先 A（排队）；确有同时说话再压测 B（只 stream）；规模化上 C。
+- 要**远程**：Caddy + 应用 token；无域名用内网/internal 或 VPN；公网做真实 ACME 验收。
+- 要**稳定性**：标准级联 + 回退；stream/Cosy/Simul 是可选增强，不替代主路径。
+- 要**复现交付**：固定模型 revision/许可 + 安装器；Docker 视团队需要。
+
+---
+
+## 6. 关键工程决策与取舍
 
 ### 5.1 延迟拆解：先解决 TTS 等待，再解决 VAD/提交
 
@@ -497,7 +649,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 - 优点：audio.cpp 服务异常时仍可工作（降级到 2.4–3.3s 首音），不影响可用性；
 - 代价：同一份 0.6B 权重被 Python 与 audio.cpp 各加载一次，显存更高（cascade 栈
   约 19–20GB 含 Seamless）；
-- 这是一个有意的可靠性/显存取舍；可选优化是懒加载回退（见 §11）。
+- 这是一个有意的可靠性/显存取舍；可选优化是懒加载回退（见 §12）。
 
 ### 5.3 浏览器音频：为什么走 MediaStreamDestination + `<audio>`
 
@@ -543,7 +695,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 - 重要设计：所有网关统一读 env、Origin 在 accept 前校验、非回环无 token 拒绝启动、
   失败登录只记 IP、安全 cookie、`/logout` POST、prompt 私有临时文件、curl 配置文件
   传 token、切换状态 30s 过期。
-- 修补后新增 28 个单测（36→64）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §11。
+- 修补后新增 28 个单测（36→64）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
 
 ### 5.8 质量与可复现性：不只看"能跑"
 
@@ -558,7 +710,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 6. 踩坑清单（适合做博文的"故事"）
+## 7. 踩坑清单（适合做博文的"故事"）
 
 1. **"首音"不是"总耗时"**：TTS 首块 20ms 不等于整段 TTS 结束；首音指标要定义清楚
    （从最后一个语音采样到浏览器收到第一块译文音频）。
@@ -587,7 +739,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 7. 安全、隐私与许可
+## 8. 安全、隐私与许可
 
 - **访问控制**：共享 `SIMUL_ACCESS_TOKEN` + HttpOnly/Secure/Strict cookie；API/WS
   认证；`/api/ready` 匿名；非回环无 token 拒绝启动；登录限流；Origin 校验；XFF
@@ -603,7 +755,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 8. 测试、CI 与可复现性
+## 9. 测试、CI 与可复现性
 
 - 单测：**64 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
   与队列、MT 校验/生成上限、TTS 规范化、E2E/Simul 文本/PCM、CosyVoice catalog、
@@ -621,7 +773,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 9. 性能优化空间（为"续集"留的伏笔）
+## 10. 性能优化空间（为"续集"留的伏笔）
 
 - VAD 400→300–350ms：预估省 50–100ms；需噪声/断句回归，性价比最高。
 - 流式 chunk 320→160–240ms、稳定 0.55→0.35–0.45s：提交/首音可能提前 0.1–0.4s；
@@ -636,7 +788,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 10. 博文写作建议
+## 11. 博文写作建议
 
 ### 10.1 选题与受众
 
@@ -713,7 +865,9 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 5. **排队状态机**：active → queued(position) → ready/active；或时序图
    A/B/C 与 server。
 6. **显存/磁盘账本**：按 profile 的堆叠柱状图；数据见 §4.3。
-7. **安全/验收清单**：可选，非必需。
+7. **方案对比矩阵/决策树**：把 §5.0 或 §5.7 做成一张"场景 → 方案"表/图，适合方案
+   选型类文章。
+8. **安全/验收清单**：可选，非必需。
 
 ### 10.6 事实核查与表述红线
 
@@ -751,7 +905,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 11. 局限与后续路线
+## 12. 局限与后续路线
 
 **当前明确不做/未完成**
 
@@ -779,7 +933,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ---
 
-## 12. 参考与原始资料
+## 13. 参考与原始资料
 
 - 部署：[deployment.md](../deployment.md)、[remote-caddy-acceptance-2026-12-25.md](../remote-caddy-acceptance-2026-12-25.md)
 - 性能：[performance.md](../performance.md)、[benchmarks/](../benchmarks/)、
@@ -798,5 +952,5 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 - 旧博文：[2026-12-18-local-simultaneous-interpretation.md](2026-12-18-local-simultaneous-interpretation.md)
 - 代码：`./app/`、`./scripts/`、`./systemd/`、`./config/`；提交范围 `53ea64b..c7ba536`
 
-> 本文用于写作素材；技术事实以对应文档/Git 为准；发布前请按 §10.6 再核对一遍数字、
+> 本文用于写作素材；技术事实以对应文档/Git 为准；发布前请按 §11.6 再核对一遍数字、
 > 许可与"未完成项"。
