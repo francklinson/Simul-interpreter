@@ -5,7 +5,9 @@
 > 与五模式行为保持不变。
 >
 > 2026-12-25 增补：**管理面板/状态 API、调度事件与统计、TTL 剩余显示、手动预加载/卸载、
-> 每用户 token/会话配额与公平排队**（见 §5.5、§6）。P2 细粒度共享池/worker 池仍未实现。
+> 每用户 token/会话配额与公平排队**（见 §5.5、§6）；**P2 共享推理层 + 同卡共置**
+> （`SIMUL_SHARED_INFRA=1`，见 §5.6）与**页面模式说明/后端图示**（见 §6.4）。
+> 更细粒度的 worker 池、每模式副本/并发仍未实现。
 
 目标：在 8×4090（或只允许使用其中 3 张卡）的服务器上，让五种模式**同时出现在一个页面里**，
 按需在可用 GPU 上启动，显存不足时驱逐空闲模式，闲时自动卸载；不再要求用户切 profile、
@@ -195,6 +197,45 @@ flowchart LR
 - 安全边界：`/api/multi-gpu/*` 需鉴权；`/api/ready` 仍最小匿名；用户 token 只从 env 读取；
   登录失败限流仍按 IP/全局；没有管理员角色区分（共享 token 可视作管理员，命名用户为普通用户）。
 
+### 5.6 P2 共享推理层与同卡共置（`SIMUL_SHARED_INFRA=1`）
+
+P1 一卡一 bundle 的代价是每个模式重复加载 Ollama/MT/TTS；**P2 把这三项抽成共享推理层
+`infra`**，cascade/stream/cosy 只保留各自的 ASR / Seamless / CosyVoice 与网关，scheduler
+支持**同卡共置**（按预算装箱）与 infra 预留显存。
+
+| 层/bundle | 服务 | 预算 | 端口 |
+|---|---|---:|---|
+| **infra** | Ollama + MT 适配器 + audio.cpp TTS | **7.5GB** | ollama 8852 / mt 8851 / audio 8853 |
+| cascade | Seamless + gateway（进程内 Qwen3-ASR 1.7B + Python TTS 回退） | 14GB | 复用 infra MT/TTS；8861/8898 |
+| stream | stream ASR + gateway | 5.2GB | 复用 infra MT/TTS；8862/8894 |
+| cosy | CosyVoice + gateway（进程内 ASR 0.6B） | 8.8GB | 复用 infra MT；8863/8895 |
+| simul | SimulS2ST + gateway | 16GB | 不使用 infra；8864/8896 |
+
+- 开启：`SIMUL_SHARED_INFRA=1`（写到 `~/.config/simul-interpreter.env`）；端口/预算/服务由
+  `app/multi_gpu/specs.py` 定义，`SIMUL_<BUNDLE>_MEMORY_MB` 可覆盖。默认不开启，P1 路径不变。
+- 容量规则：`bundle.memory_mb + 已分配 + infra 预留 + 2048MB 余量 <= 单卡总显存`；bundle 可同卡
+  共置，best-fit 选卡；放不下时按 P1 规则 LRU 驱逐空闲 bundle（可能连续驱逐多个）。
+- **3 卡预算上可容纳全部四套**：infra 预留在 GPU0 后，GPU0 可放 stream+cosy
+  （7.5+5.2+8.8=21.5GB），GPU1 放 cascade（14GB），GPU2 放 simul（16GB）；scheduler 单元测试
+  验证 4 个 lease 全 ready、无驱逐。3 卡全热是预算推算，**真实 3 卡仍待验收**。
+- **单卡实测**（`SIMUL_SHARED_INFRA=1 SIMUL_GPU_POOL=0`）：
+  - stream（5.67s ready）与 cosy（16.12s ready）**同时 active**，共用 infra；`nvidia-smi` 约
+    21.1GB；health `infra.ready=true, gpu=0`、GPU `allocated=14000/reserved=7500/free=3076/
+    available=1028`（MB）；管理面板显示 5 张卡（含 infra）。
+  - cascade 共享路径 16.95s ready，`allocated=14000/reserved=7500`，会话正常结束。
+  - TTL（测试 bundle 30s、infra 20s）：stream/cosy 按 TTL 停止后约 20s infra 停止，GPU 回到
+    约 1.3GB（仅桌面）。
+- **infra 生命周期**：第一个 dependent bundle 启动时懒启动（Ollama→MT 预热→TTS）；bundle 停止
+  不会停 infra；portal infra reaper 在所有 dependent bundle 停止且无排队后等
+  `SIMUL_INFRA_TTL_SECONDS` 再停；新请求会重新启动。infra 预留显存在停止后仍保留（稳定 3 卡
+  排布），不随 TTL 释放。
+- **动态允许卡**：P2 假定 infra GPU 稳定。若 `SIMUL_GPU_POOL_FILE` 把 infra GPU 移出允许列表：
+  dependent bundle 先按 scheduler drain；待 cascade/stream/cosy 全停且无排队后 reaper 停 infra，
+  把预留迁到容量足够的允许卡；迁移期间 dependent 请求收到"共享推理层所在 GPU 暂不可用，请稍后
+  重试"（simul 不受影响）。建议空闲时改允许卡。
+- 限制：只共享 Ollama/MT/TTS；ASR/Seamless/Cosy/Simul 仍每 bundle 独立；每 bundle 仍单活跃；
+  infra 无独立管理按钮；没有 worker 级共享/每模式副本；真实多卡未验收。
+
 ## 6. 部署与使用
 
 ### 6.1 前置条件
@@ -236,6 +277,9 @@ cd ~/Audio/simul-interpreter
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `SIMUL_GPU_POOL` | 自动探测 | 显式允许卡，如 `0,1,2` |
+| `SIMUL_SHARED_INFRA` | 0 | 设为 `1` 开启 P2 共享推理层（Ollama/MT/TTS 共用）与同卡共置；默认 P1 自包含 |
+| `SIMUL_INFRA_MEMORY_MB` | 7500 | 共享推理层显存预算（预留） |
+| `SIMUL_INFRA_TTL_SECONDS` | 继承 `SIMUL_IDLE_TTL_SECONDS` | 无 dependent 模式/排队时，共享推理层空闲卸载 TTL |
 | `SIMUL_GPU_POOL_FILE` | 空 | 动态允许列表文件；优先于 `SIMUL_GPU_POOL`；reaper/acquire 时重读 |
 | `SIMUL_IDLE_TTL_SECONDS` | 600 | 空闲卸载 TTL（秒） |
 | `SIMUL_<BUNDLE>_TTL_SECONDS` | 继承 | 按 bundle 覆盖：`CASCADE`/`STREAM`/`COSY`/`SIMUL` |
@@ -254,6 +298,17 @@ cd ~/Audio/simul-interpreter
 
 > 注意：portal 把允许卡/TTL 配置放在 `~/.config/simul-interpreter.env` 时，`use_multi_gpu_stack.sh`
 > 会通过 `lib_env.sh` 加载它，systemd 单元也加载同一文件；不要把 `SIMUL_PROFILE` 写进去。
+
+### 6.4 页面模式说明与后端图示
+
+翻译设置里模式下拉下方显示当前模式一句话摘要，旁边「模式说明」按钮打开抽屉：
+
+- 每种模式一张卡片：**流程图**（浏览器 PCM → VAD/ASR/MT/TTS 或端到端模型 → 耳机）、后端组成、
+  首音、语言/音色、适合场景、代价/限制；当前模式高亮；
+- 顶部说明五种模式共用页面/麦克风/耳机/队列，区别在后端模型与出音方式；多卡门户下按需加载；
+  开启共享推理层时额外说明"cascade/stream/cosy 共用 Ollama/MT/TTS"布局；
+- 纯 DOM + CSS 流程 chip，不依赖外部图片/JS 库；Esc/关闭按钮关闭；
+- `frontend_portal_smoke.py` 验证 5 张卡片、流程步骤、当前模式、关键字与共享布局文案。
 
 ## 7. 实测记录（2026-12-25，单卡 RTX 3090）
 
@@ -275,7 +330,10 @@ cd ~/Audio/simul-interpreter
 | 队列浏览器冒烟 | 现有 `scripts/frontend_queue_smoke.py` 对门户通过（A active/B 排队/取消/轮转） |
 | 管理面板/API | 4 个 bundle 卡片、GPU 预算、TTL、事件、统计正常；手动预加载/卸载（`manual`）实测通过 |
 | 每用户 token/配额 | `alice`/`bob` 登录成功；alice 活跃时二次启动被拒（"每人最多 1 个"）；bob 同模式排队，alice 停止后 bob 自动 active；未认证 `/api/health`=401、`/api/ready`=200 |
-| 自动化 | **123 tests**（含 scheduler 22、specs 13、runtime 6、portal 8、quota 6、auth 12）；ruff/mypy/前端 stub/门户冒烟通过 |
+| 模式说明/图示 | 5 张模式卡片、流程步骤、当前模式高亮、共享布局文案通过浏览器冒烟 |
+| P2 共享推理层（单卡） | stream 5.67s + cosy 16.12s 同时 ready 共置；约 21.1GB；cascade shared 16.95s；TTL 后 infra 停止、GPU 约 1.3GB；管理面板 5 卡（含 infra） |
+| P2 3 卡装箱（模拟） | infra+stream+cosy 于 GPU0、cascade GPU1、simul GPU2；4 lease 全 ready 无驱逐；单卡共置+多驱逐测试通过 |
+| 自动化 | **131 tests**（scheduler 25、specs 17、runtime 7、portal 8、quota 6、auth 12 等）；ruff/mypy/前端 stub/门户冒烟通过 |
 | 真实 8×4090 / 3 卡 | **未实测**；3 卡/8 卡调度由 scheduler 单测（模拟 3 卡、动态删卡、LRU、TTL、超时）覆盖 |
 
 冷启动时间包含进程启动 + 健康检查 + 预热（cascade 含 Seamless、ASR/TTS 与 gateway 预热）；
@@ -310,51 +368,53 @@ CHROME_BIN=/opt/google/chrome/chrome \
 ```
 
 `acceptance_check.sh` 对门户检查：portal unit active、ready、五模式支持、允许 GPU 非空、
-健康/指标、123 tests。前端 `frontend_smoke.py` 仍验证无模型 stub 下的 PCM/播放器回归；
-`frontend_portal_smoke.py` 还验证管理面板、手动卸载与统计。
+健康/指标、131 tests。前端 `frontend_smoke.py` 仍验证无模型 stub 下的 PCM/播放器回归；
+`frontend_portal_smoke.py` 还验证模式说明图示、管理面板、手动卸载与统计。
 
-## 9. 已知限制（P1）
+## 9. 已知限制（P1/P2）
 
-- **一卡一 bundle**：3 卡最多 3 套热 bundle；4 套全热要 4 卡；不做细粒度共置/共享 MT/TTS。
-- **每个 bundle 自带 Ollama/MT/TTS**：比共享服务多占显存；P2 要拆 worker/共享池。
+- **P1 一卡一 bundle**：3 卡最多 3 套热；4 套全热要 4 卡；每 bundle 自带 Ollama/MT/TTS。
+- **P2 共享推理层（opt-in）**：只共享 Ollama/MT/TTS；ASR/Seamless/Cosy/Simul 仍每 bundle 独立；
+  同卡共置按预算而非实时显存；infra 预留在停止后仍占用；infra GPU 迁移要求 dependent 全部
+  空闲；3 卡全热是预算推算 + 单卡共置实测，**真实 3 卡/8 卡未验收**；没有每模式副本/worker 池
+  或按 GPU 分钟配额。
 - **每 bundle 仍单活跃**：同一模式不能 2 人同时说话；P2/P3 才做每模式并发/副本。
 - 8 卡里多出来的卡目前闲置（不做自动副本/负载均衡）。
-- 没有真实 8×4090/3 卡验收；GPU 总显存按 `nvidia-smi` 静态值判断，不检查其他进程占用；
-  不做 MIG（4090 不支持）/MPS/time-slicing；**不要把门户和别人的 GPU 任务混跑**。
+- GPU 总显存按 `nvidia-smi` 静态值判断，不检查其他进程占用；不做 MIG（4090 不支持）/
+  MPS/time-slicing；**不要把门户和别人的 GPU 任务混跑**。
 - `SIMUL_GPU_POOL` 自动探测时不重读新卡；动态增删卡请用 `SIMUL_GPU_POOL_FILE`。
-- 不支持自定义显存预算的自动学习（用 §3 的 env 覆盖）；不检测 OOM，启动/运行失败会走失败路径。
-- 共享 token 模式无每用户身份；可选 `SIMUL_USER_TOKENS` 提供命名用户与**会话数**配额
-  （默认每人 1 个活跃/排队），但仍无按 GPU 分钟/时长/优先级配额、无管理员角色区分；共享 token
-  不限会话数。公平排队是"每人最多一个 ticket + FIFO"，不是加权/轮转调度。
-- portal 单进程（重启清空队列/租约/事件；bundle 子进程由 systemd control-group 兜底杀死）；
-  冷启动 6–20s；前端 loading 不显示预计剩余秒数；管理面板的显存是预算口径，不是实时 NVML。
-- 管理面板只有单一用户视图，没有审计日志持久化（事件只在内存最近 200 条），无独立管理员界面。
-- 试听仅支持级联（cosy/stream/simul 本来在前端就禁用试听）；E2E 走 cascade bundle。
-- 门户路径的进程不经过 systemd 单服务管理；排查用日志/health，不能 `systemctl status` 单个 bundle。
-- 真实多卡时仍建议按 §6 确认每卡只放一个 bundle，并观察 `nvidia-smi`；`SIMUL_<BUNDLE>_MEMORY_MB`
+- 不检测 OOM；启动/运行失败走失败路径；`SIMUL_<BUNDLE>_MEMORY_MB`/`SIMUL_INFRA_MEMORY_MB`
   是预算不是精确峰值。
+- 共享 token 模式无每用户身份；可选 `SIMUL_USER_TOKENS` 提供命名用户与**会话数**配额
+  （默认每人 1 个活跃/排队），但无按 GPU 分钟/时长/优先级配额、无角色区分；共享 token 不限。
+  公平排队是"每人最多一个 ticket + FIFO"，不是加权/轮转调度。
+- portal 单进程（重启清空队列/租约/事件）；冷启动 6–20s；loading 不显示预计剩余秒数；
+  管理面板显存是预算口径，不是实时 NVML；事件仅内存 200 条、无审计持久化。
+- 试听仅支持级联；E2E 走 cascade bundle；门户进程不经过 systemd 单服务管理，排查用日志/health。
+- 真实多卡时建议按 §6 确认每卡放置并观察 `nvidia-smi`。
 
 ## 10. 下一步（P2/P3）
 
-1. **细粒度 worker 池 + 共享 MT/TTS**：拆 `AppEngine`/audio.cpp 等为可独立放置的 worker；
-   共享 Ollama/MT/TTS，按 footprint 共置，让 3 卡也能更紧凑；去 `_lock`/支持并发。
-2. **每模式多副本/多会话**：流式/级联副本、每用户 token/配额、公平队列；8 卡才真正用满。
+1. **P2 收尾**：共享推理层已实现；下一步拆 ASR/Cosy/Seamless 等 worker、每模式副本/并发、
+   去掉/改造 `_lock`、按实时 NVML 显存共置；真实 8 卡/3 卡验收（动态增删卡、OOM、显存释放）。
+2. **P3 平台化**：管理面板/事件/每用户会话配额已补；后续加 TTL 配置编辑、事件持久化/审计、
+   每用户 GPU 分钟/优先级配额、角色权限；启动失败退避与运行中 OOM 重启；跨节点再评估
+   Kubernetes/Slurm。
 3. **真实 8×4090/3 卡验收**：用 `SIMUL_GPU_POOL_FILE` 反复增删卡，验证 drain、OOM、显存释放；
    加入 Prometheus 抓取与告警（TTL 抖动、卸载失败、等待超时）。
-4. **管理界面**：P1 已提供只读+预加载/卸载面板与事件/统计（§5.5）；后续加 TTL 配置编辑、
-   驱逐/加载耗时图表、用户配额编辑、事件持久化与审计。
-5. **更强的失败处理**：启动失败重试退避、运行中 OOM 自动重启、显存探测采用 NVML 实时值。
-6. **P2/P3 并发**：worker 池/共享 MT-TTS-Ollama、每模式副本、每用户 GPU 分钟配额/优先级。
+4. **更强的失败处理**：启动失败重试退避、运行中 OOM 自动重启、显存探测采用 NVML 实时值。
 
 ## 11. 文件与入口
 
 - `app/portal.py`：门户（auth/config/health/mode/preview/WS 代理/队列/loading）。
 - `app/multi_gpu/specs.py`：bundle/端口/显存/TTL/GPU 池解析。
 - `app/multi_gpu/scheduler.py`：租约、LRU 压力驱逐、TTL、动态允许卡、等待/超时（纯状态机，可单测）。
-- `app/multi_gpu/runtime.py`：bundle 进程启动/健康检查/停止（Ollama/MT/audio.cpp/Cosy/Seamless/Simul/gateway）。
+- `app/multi_gpu/runtime.py`：bundle 进程启动/健康检查/停止；共享 infra 启停与 dependent 绑定
+  （Ollama/MT/audio.cpp/Cosy/Seamless/Simul/gateway）。
 - `app/multi_gpu/metrics.py`：门户 Prometheus 指标。
 - `systemd/simul-interpreter-portal.service`、`scripts/use_multi_gpu_stack.sh`。
-- `scripts/frontend_portal_smoke.py`、`scripts/acceptance_check.sh`（门户分支）。
+- `scripts/frontend_portal_smoke.py`（含模式说明/管理面板）、`scripts/acceptance_check.sh`（门户分支）、
+  `scripts/publish_github.sh`。
 - 测试：`tests/test_multi_gpu_specs.py`、`tests/test_gpu_scheduler.py`、
   `tests/test_multi_gpu_runtime.py`、`tests/test_portal.py`、`tests/test_portal_auth.py`、
   `tests/test_user_quota.py`（以及扩展的 `tests/test_auth.py`、`tests/test_gpu_scheduler.py`）。

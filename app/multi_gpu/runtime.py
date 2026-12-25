@@ -24,7 +24,7 @@ from typing import Any
 import httpx
 
 from .scheduler import BundleStartError
-from .specs import BundleSpec
+from .specs import BundleSpec, build_infra_spec
 
 log = logging.getLogger("simul.multi_gpu.runtime")
 
@@ -125,8 +125,18 @@ class ProcessBundleBackend:
         *,
         log_dir: Path | None = None,
         root: Path = ROOT,
+        shared_infra: bool = False,
+        infra_gpu: int = 0,
+        infra_spec: BundleSpec | None = None,
     ) -> None:
         self._specs = dict(specs)
+        self._shared_infra = bool(shared_infra)
+        self._infra_gpu = int(infra_gpu)
+        self._infra_spec = infra_spec
+        if self._shared_infra and self._infra_spec is None:
+            self._infra_spec = build_infra_spec(shared_infra=True)
+        self._infra_ready = False
+        self._infra_last_used = 0.0
         self._root = root
         self._logs = (log_dir or DEFAULT_LOGS).resolve()
         self._configs = self._logs / "configs"
@@ -136,6 +146,8 @@ class ProcessBundleBackend:
         self._locks: dict[str, asyncio.Lock] = {
             name: asyncio.Lock() for name in self._specs
         }
+        if self._infra_spec is not None:
+            self._locks["infra"] = asyncio.Lock()
         self._prep_lock = asyncio.Lock()
         self._ollama_models = _user_path(
             os.environ.get("SIMUL_MULTI_GPU_OLLAMA_MODELS"),
@@ -177,6 +189,37 @@ class ProcessBundleBackend:
     @property
     def root(self) -> Path:
         return self._root
+
+    @property
+    def shared_infra(self) -> bool:
+        return self._shared_infra
+
+    @property
+    def infra_ready(self) -> bool:
+        return self._infra_ready
+
+    @property
+    def infra_gpu(self) -> int:
+        return self._infra_gpu
+
+    @property
+    def infra_spec(self) -> BundleSpec | None:
+        return self._infra_spec
+
+    def set_infra_gpu(self, gpu: int) -> None:
+        self._infra_gpu = int(gpu)
+
+    def infra_info(self) -> dict[str, object]:
+        spec = self._infra_spec
+        return {
+            "enabled": self._shared_infra,
+            "ready": self._infra_ready,
+            "gpu": self._infra_gpu,
+            "memory_mb": spec.memory_mb if spec is not None else 0,
+            "services": list(spec.services) if spec is not None else [],
+            "ttl_seconds": spec.ttl_seconds if spec is not None else 0.0,
+            "last_used": self._infra_last_used,
+        }
 
     @property
     def ollama_bin(self) -> str:
@@ -282,6 +325,15 @@ class ProcessBundleBackend:
                 "SIMUL_STREAM_ASR_MODEL": "confucius-r2t2",
             }
         )
+        if self._shared_infra and bundle.uses_infra and self._infra_spec is not None:
+            infra_ports = self._infra_spec.ports
+            infra_mt = infra_ports.port("mt")
+            infra_audio = infra_ports.port("audiocpp")
+            if infra_mt is not None:
+                env["SIMUL_MT_URL"] = f"http://127.0.0.1:{infra_mt}"
+            if infra_audio is not None and bundle.name in {"cascade", "stream"}:
+                env["SIMUL_AUDIOCPP_URL"] = f"http://127.0.0.1:{infra_audio}"
+                env["SIMUL_AUDIOCPP_MODEL"] = "qwen3-tts-stream"
         if ports.mt is not None:
             env["SIMUL_MT_URL"] = f"http://127.0.0.1:{ports.mt}"
         if ports.audiocpp is not None:
@@ -603,6 +655,67 @@ class ProcessBundleBackend:
     # ------------------------------------------------------------------
     # Bundle start / stop
     # ------------------------------------------------------------------
+    async def ensure_infra(self) -> None:
+        """Start the shared inference layer (Ollama+MT+TTS) if needed."""
+        if not self._shared_infra or self._infra_spec is None:
+            return
+        if self._infra_ready:
+            self._infra_last_used = time.monotonic()
+            return
+        await self.start_infra(self._infra_gpu)
+
+    async def start_infra(self, gpu: int) -> None:
+        """Start the shared infra group on ``gpu`` (idempotent, serialized)."""
+        if not self._shared_infra or self._infra_spec is None:
+            return
+        spec = self._infra_spec
+        async with self._locks["infra"]:
+            if self._infra_ready:
+                self._infra_last_used = time.monotonic()
+                return
+            if self._procs.get("infra"):
+                await self._stop_processes(spec)
+            busy = [
+                f"{service}:{port}"
+                for service, port in spec.ports.items()
+                if not _port_free(port)
+            ]
+            if busy:
+                raise BundleStartError(
+                    f"shared infra ports already in use: {', '.join(busy)}"
+                )
+            started = time.monotonic()
+            try:
+                for service in spec.services:
+                    await self._start_service(spec, service, gpu)
+                self._infra_ready = True
+                self._infra_gpu = gpu
+                self._infra_last_used = time.monotonic()
+            except BaseException as exc:
+                log.exception("shared infra start failed on GPU %s", gpu)
+                await self._stop_processes(spec)
+                if isinstance(exc, BundleStartError):
+                    raise
+                if isinstance(exc, asyncio.CancelledError):
+                    raise
+                raise BundleStartError(
+                    f"shared infra failed to start: {exc}"
+                ) from exc
+            log.info(
+                "shared infra ready on GPU=%s in %.1fs",
+                gpu,
+                time.monotonic() - started,
+            )
+
+    async def stop_infra(self) -> None:
+        """Stop the shared inference layer; dependent bundles are not touched."""
+        if not self._shared_infra or self._infra_spec is None:
+            return
+        async with self._locks["infra"]:
+            await self._stop_processes(self._infra_spec)
+            self._infra_ready = False
+            log.info("shared infra stopped")
+
     async def start(self, bundle: BundleSpec, gpu: int) -> None:
         """Start all services of ``bundle`` on ``gpu``, in dependency order."""
         lock = self._locks[bundle.name]
@@ -620,6 +733,8 @@ class ProcessBundleBackend:
                 )
             started = time.monotonic()
             try:
+                if bundle.uses_infra:
+                    await self.ensure_infra()
                 for service in bundle.services:
                     await self._start_service(bundle, service, gpu)
             except BaseException as exc:

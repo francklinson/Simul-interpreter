@@ -32,7 +32,9 @@
 | 多卡门户 P1（单卡实测） | 冷启动 stream **6.1s** / cascade 17.1s / Cosy 17.8s / Simul 14.7s；TTL/压力驱逐/动态删卡/队列/预览通过 |
 | 多卡容量（P1 粗粒度） | 一卡一 bundle：8 卡可同时热 4 套；**3 卡最多 3 套热**，第 4 套等待/驱逐；真实多卡待验 |
 | 管理与多用户（P1 增补） | 管理面板/状态 API、事件/统计/TTL、手动预加载/卸载；可选每用户 token + 会话数配额 + 公平排队 |
-| 自动化检查 | **123 tests**；ruff + mypy + 前端冒烟 + 队列 UI + 门户 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
+| 模式说明/后端图示 | 页面模式下拉下方摘要 + 「模式说明」抽屉：五模式流程图/后端/首音/语言/代价，当前模式高亮 |
+| P2 共享推理层（opt-in） | `SIMUL_SHARED_INFRA=1`：Ollama/MT/TTS 抽成 7.5GB 共享 infra，同卡共置；单卡 stream+cosy 同时 active（21.1GB）；3 卡预算可装 4 套（模拟测试） |
+| 自动化检查 | **131 tests**；ruff + mypy + 前端冒烟 + 队列/门户 UI 冒烟；首个 GitHub Actions 已触发（in_progress） |
 
 **方案全景**：部署、认证、多用户、模型选型、监控与优化等每条线上的备选方案、当前选择
 与不选原因，统一见 **§5 方案全景**；每条方案都列出 **特点 / 优点 / 缺点**，§5.8 是
@@ -522,7 +524,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | MT | Hy-MT2 1.8B（transformers）/ 7B Q4（Ollama） | **7B Q4**，1.8B 可回退 | 7B 质量更好，首音只多约 23ms |
 | TTS | Python Qwen3-TTS 整段 / audio.cpp 流式 / CosyVoice3 | audio.cpp 0.6B 主路径 + Python 回退；Cosy 独立模式 | 整段 TTS 是原首音最大瓶颈 |
 | 运行组织 | 单进程全装 / 多 profile 切换 / 多卡门户 / 多实例多卡 | **单卡多 profile；多卡用门户 P1** | 24GB 装不下全部；多卡一卡一 bundle，动态驱逐/TTL |
-| 多卡/3 卡弹性 | profile 切换 / 门户 + GPU 池 / P2 worker 池 / K8s | **门户 P1：一卡一 bundle、LRU 驱逐、TTL、动态允许卡** | 3 卡最多 3 套热；P1 已实现，P2 细粒度共置未做 |
+| 多卡/3 卡弹性 | profile 切换 / 门户 P1 / 门户 P2 共享层 / worker 池 / K8s | **P1 自包含；P2 共享推理层 + 同卡共置** | P1 一卡一 bundle（3 卡 3 套热）；P2 共享层预算上 3 卡可装 4 套；worker 池/副本未做 |
 | 对外暴露 | 本机回环 / Caddy 公网 / Caddy 内网 / Docker / VPN/SSH | 本机；远程推荐 **Caddy + 应用 token** | 浏览器麦克风要 HTTPS，应用内认证更可控 |
 | 认证 | 无 / Caddy Basic Auth / 应用 token / VPN-only / 每人 token | **共享 token**；多卡门户 P1 可选**每用户 token + 会话配额** | Basic Auth 对 WS/fetch 不友好；VPN-only 不够细；完整账号/角色/审计未做 |
 | 多人 | FIFO 排队 / 2–4 人真并发 / 多实例 / worker 池 | **FIFO 排队**（已实现） | 服务层串行锁 + 24GB 余量，排队风险最低 |
@@ -597,7 +599,8 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | 方式 | 特点 | 优点 | 缺点 | 当前结论 |
 |---|---|---|---|---|
 | 单网关 + 多 profile（传统） | 同页面/端口；选择模式时自动切栈、重载 | 24GB 单卡利用率高；UX 统一；鉴权/队列复用 | 切换 6–20s；不能同时服务不同模式；切换期间不能开会话 | 单卡传统路径；保留 |
-| 多卡门户 P1（已实现） | portal 8765；一卡一 bundle；同页五模式、按需加载/释放 | 无需重载；按 GPU 数共存；TTL/压力驱逐；动态允许卡 | 一卡一 bundle（3 卡最多 3 套热）；每 bundle 自带 Ollama/MT/TTS，显存偏重；真实多卡待验 | **多卡路径**；见 §5.9 |
+| 多卡门户 P1（已实现） | portal 8765；一卡一 bundle；同页五模式、按需加载/释放 | 无需重载；按 GPU 数共存；TTL/压力驱逐；动态允许卡 | 一卡一 bundle（3 卡最多 3 套热）；每 bundle 自带 Ollama/MT/TTS，显存偏重；真实多卡待验 | **多卡默认路径**；见 §5.9 |
+| 多卡门户 P2 共享层（opt-in） | `SIMUL_SHARED_INFRA=1`；共享 Ollama/MT/TTS（7.5GB）+ 同卡共置 | 单卡可跑 stream+cosy；预算上 3 卡可装 4 套；省重复显存 | 只共享 infra；ASR/Cosy/Seamless/Simul 仍每 bundle；infra GPU 迁移需 dependent 空闲；真实 3 卡未验 | **已实现**；见 §5.9 |
 | 一 profile 一部署 | 每个模式独立端口/实例 | 互不影响、可并行；故障隔离 | 每个实例要独立 GPU/显存；24GB 单卡不可行；运维多个服务 | 多卡/多机时可选 |
 | 多实例 + 负载均衡 | 多副本 + LB，WS sticky | 水平扩展/高可用；容量线性 | 队列/会话状态不共享；证书/监控/成本；需 LB | 规模化阶段（§5.4 C） |
 
@@ -691,10 +694,12 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | 懒加载回退 | 按需加载 Python TTS | 省 2–3GB | 回退首次变慢 | 显存优化 |
 | 模型降档 | 换小模型 | 省十几–二十几 ms | 质量明显下降 | 不建议 |
 | 多卡门户 P1 | portal + GPU 池 + 一卡一 bundle | 同页五模式、动态允许卡、按需冷启动 | 粗粒度、3 卡最多 3 热、每 bundle 自带 Ollama 偏重 | **已实现**（单卡验证；3/8 卡测试模拟） |
-| GPU 池动态调度 | 允许列表 + 租约 + 驱逐/排队 | 多卡弹性利用、避免显存浪费 | 需管理器/模型 worker/租约；冷启动 | **P1 已实现**；P2 细粒度未做 |
-| 闲时 TTL 卸载 | 空闲超时/压力驱逐释放显存 | 闲时不占卡、可让给其他任务 | 冷启动变慢；需 refcount/防误杀 | **P1 已实现** |
+| GPU 池动态调度 | 允许列表 + 租约 + 驱逐/排队 | 多卡弹性利用、避免显存浪费 | 需管理器/模型 worker/租约；冷启动 | **P1 已实现**；P2 共享推理层已实现 |
+| P2 共享推理层 | Ollama/MT/TTS 共用 + 同卡共置 | 省重复显存；单卡多模式；3 卡预算可装 4 套 | 只共享 infra；实时显存不感知；infra GPU 迁移受限；真实多卡未验 | **已实现（opt-in），单卡共置实测** |
+| 闲时 TTL 卸载 | 空闲超时/压力驱逐释放显存 | 闲时不占卡、可让给其他任务 | 冷启动变慢；需 refcount/防误杀 | **P1/P2 已实现** |
+| 模式说明/图示 | 页面抽屉：流程图 + 后端 + 代价 | 用户不用懂内部实现也能选模式 | 文案需随模型/默认值更新 | **已实现** |
 
-### 5.9 多卡弹性调度与闲时卸载（P1 已实现，P2/P3 规划）
+### 5.9 多卡弹性调度与闲时卸载（P1/P2 已实现，worker 池/副本规划）
 
 > 场景：8×4090 服务器，但某一时段**只允许使用其中 3 张卡**，且可用卡会动态变化；
 > 闲时不能长期占着显存；同时仍要支持五种模式/多人。传统单卡 profile 切换只是
@@ -745,7 +750,29 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
   每 bundle FIFO。共享/匿名不限；无角色、时长/GPU 分钟配额、审计持久化。
 - 单卡实测：管理面板 4 卡片/GPU/TTL/事件正常，手动卸载 `manual` 生效并计入统计；`alice`
   活跃时二次启动被"每人最多 1 个"拒绝，`bob` 同模式排队并在 alice 停止后自动 active；
-  未认证 `/api/health`=401、`/api/ready`=200。自动化 **123 tests**。
+  未认证 `/api/health`=401、`/api/ready`=200。自动化 **131 tests**。
+
+**P2 共享推理层（同日实现，opt-in `SIMUL_SHARED_INFRA=1`）**：
+
+- 把 Ollama + MT 适配器 + audio.cpp TTS 抽成 7.5GB 的共享 `infra`（端口 8851–8853）；cascade/
+  stream/cosy 只留 ASR/Seamless/Cosy 与网关（预算 14/5.2/8.8GB），simul 仍自包含（16GB）。
+- scheduler 支持同卡共置（按预算 best-fit；不足时 LRU 驱逐空闲 bundle，可能连续驱逐多个）与
+  infra 预留；容量规则含 2048MB 余量。3 卡预算：GPU0=infra+stream+cosy（21.5GB）、GPU1=cascade
+  （14GB）、GPU2=simul（16GB）→ 4 套全热；**scheduler 测试验证 4 lease 全 ready 无驱逐**。
+- **单卡实测**：stream（5.67s ready）+ cosy（16.12s ready）同时 active，共用 infra，约 21.1GB；
+  cascade 共享路径 16.95s ready；TTL 后 bundle 先停、infra 再停，GPU 回到约 1.3GB；管理面板显示
+  5 张卡（含 infra）。真实 3 卡/8 卡仍待验收。
+- infra 懒启动（首个 dependent bundle）、bundle 停止不立刻停 infra，由 portal infra reaper 在全部
+  dependent 停止且无排队后按 `SIMUL_INFRA_TTL_SECONDS` 卸载；预留显存停止后仍保留。
+  infra GPU 被移出允许列表时：dependent 先 drain，再停 infra 并迁移预留；迁移期间 dependent 请求
+  收到"共享推理层所在 GPU 暂不可用"（建议空闲时改卡）。
+- 仍未做：ASR/Cosy/Seamless/Simul 的 worker 化共享、每模式副本/同模式并发、按实时 NVML 显存
+  共置、infra 独立管理按钮。
+
+**页面模式说明/图示**：模式下拉下方一句话摘要 + 「模式说明」抽屉：5 张卡片，每张含流程图
+（浏览器 PCM → VAD/ASR/MT/TTS 或端到端模型 → 耳机）、后端组成、首音、语言、适合与代价；
+当前模式高亮；顶部说明共用页面/队列与当前是"自包含"还是"共享推理层"布局；纯 DOM/CSS 绘制，
+不依赖外部图片。浏览器冒烟验证 5 卡片/流程图/当前模式/共享布局文案。
 
 **四种实现路线**
 
@@ -753,7 +780,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 |---|---|---|---|---|
 | **单网关粗粒度切栈** | `use_*_stack.sh --enable` 停旧栈、启新栈；无 TTL | 简单、已验证；单卡够用 | 不能共存；切换 6–20s；闲时仍占显存；无 GPU 池概念 | 传统路径，保留 |
 | **A. 门户 + GPU 池 + 粗粒度 bundle** | portal 8765 + scheduler + 自包含 bundle；一卡一 bundle；租约/LRU/压力驱逐/TTL/队列；同页五模式 | 复用现有后端；3 卡可热 3 套、第 4 套等待/驱逐；TTL/动态卡/loading 已验证 | 粗粒度共置差（cascade 19–21GB 独占一卡）；3 卡最多 3 热；每 bundle 自带 Ollama/MT/TTS；冷启动 6–18s | **P1 已实现**（单卡实测，3/8 卡测试模拟） |
-| **B. 模型 worker 池 + 共享服务** | 拆 ASR/TTS/MT/Cosy 为独立 worker，按 footprint 共置；共享 MT/TTS；统一路由 | 显存利用最高；3 卡可更紧凑；可做副本/并发 | 需要拆 in-process engine、改会话路由/锁/端口；调度/共置/碎片复杂 | P2，未做 |
+| **B. 模型 worker 池 + 共享服务** | 拆 ASR/TTS/MT/Cosy 为独立 worker，按 footprint 共置；共享 MT/TTS；统一路由 | 显存利用最高；3 卡可更紧凑；可做副本/并发 | 需要拆 in-process engine、改会话路由/锁/端口；调度/共置/碎片复杂 | **P2 已完成 infra 共享 + 同卡共置**；worker 粒度共享/副本未做 |
 | **C. 容器编排** | K8s + GPU Operator / Slurm / time-slicing | 多机/多租户、声明式 | 单节点 8 卡过重；4090 无 MIG；time-slicing/MPS 非可靠显存隔离 | 多节点时再考虑 |
 
 **P1 控制面**
@@ -779,10 +806,9 @@ flowchart LR
 
 - 当前粗粒度 bundle：cascade+Seamless ≈ 19–21GB、stream ≈ 13GB、Cosy ≈ 14.5GB、
   Simul ≈ 15GB；一张 4090 放一套。
-- **3 张卡**：最多 3 套热 bundle；第 4 套需等空闲驱逐或排队。例如 GPU0 cascade、
-  GPU1 stream、GPU2 Cosy；Simul 请求到来时若 Cosy 空闲则驱逐 Cosy 加载 Simul；
-  若 3 套都在活跃，第 4 位排队/超时。共享 MT/TTS 或细粒度 worker 池（B 路线）有机会把
-  4 种模式更紧凑地装进 3 张卡，但需要 P2 改造与实测，**不要假设开箱即得**。
+- **P1 自包含**：最多 3 套热 bundle；第 4 套需等空闲驱逐或排队。
+- **P2 共享推理层**：预算上 3 卡可装 4 套（infra+stream+cosy / cascade / simul）；单卡已验证
+  stream+cosy 共置；**真实 3 卡尚未验收**，且依赖模型预算估算（`SIMUL_*_MEMORY_MB`）。
 - **8 张卡**：4 套热 bundle；多出的 4 张在 P1 **闲置**（不做自动副本/并发）；仍保留 TTL 与压力
   驱逐，避免闲时占显存/功耗；动态可用卡只需改白名单/文件。
 - 若只允许 3 张卡且要求"任何模式随时秒开"，要么把 4 套常驻（资源上更紧/需要共置设计），
@@ -800,13 +826,16 @@ flowchart LR
 | 浏览器 | 五模式同页、切模式不重载；loading 可「取消启动」；stream active/stop；队列冒烟通过 |
 | 管理面板/API | 4 bundle 卡片、GPU 预算、TTL、事件、统计；手动预加载/卸载（`manual`）；活跃/排队/加载中卸载 409 |
 | 每用户 token/配额 | alice/bob 登录；alice 活跃时二次启动被拒；bob 排队，alice 停止后自动 active；未认证 health=401 / ready=200 |
-| 自动化 | **123 tests**（scheduler 22、specs 13、runtime 6、portal 8、quota 6、auth 12 等）；ruff/mypy/前端/门户冒烟通过 |
+| 模式说明/图示 | 5 卡片、流程图、当前模式、共享布局文案通过浏览器冒烟 |
+| P2 共享推理层（单卡） | stream+cosy 同时 ready（21.1GB）；cascade shared 16.95s；TTL 后 GPU 1.3GB；面板 5 卡 |
+| P2 3 卡装箱（模拟） | 4 lease 全 ready 无驱逐；单卡共置+多驱逐测试通过 |
+| 自动化 | **131 tests**（scheduler 25、specs 17、runtime 7、portal 8、quota 6、auth 12 等）；ruff/mypy/前端/门户冒烟通过 |
 | 真实 8×4090 / 3 卡 | **未实测**；3 卡/8 卡、动态删卡、LRU、TTL、超时由 scheduler 单测（模拟池）覆盖 |
 
-**下一步（P2/P3）**
+**下一步（P2 收尾/P3）**
 
-1. **P2 细粒度**：拆 worker、共享 MT/TTS/Ollama、按 footprint 共置；3 卡更紧凑；每模式多副本/
-   并发；去掉/改造 `_lock`；真实 8 卡/3 卡验收（动态增删卡、OOM、显存释放）。
+1. **P2 收尾**：共享推理层已实现；下一步拆 ASR/Cosy/Seamless worker、每模式副本/并发、去掉/
+   改造 `_lock`、按实时 NVML 显存共置；真实 8 卡/3 卡验收（动态增删卡、OOM、显存释放）。
 2. **P3 平台化**：管理面板已补（只读 + 预加载/卸载 + 事件/统计）；后续加 TTL 编辑、事件持久化/
    审计、每用户时长/优先级配额、角色权限；启动失败退避与运行中 OOM 重启；跨节点再评估
    Kubernetes/Slurm。
@@ -891,8 +920,8 @@ flowchart LR
 - 重要设计：所有网关统一读 env、Origin 在 accept 前校验、非回环无 token 拒绝启动、
   失败登录只记 IP、安全 cookie、`/logout` POST、prompt 私有临时文件、curl 配置文件
   传 token、切换状态 30s 过期。
-- 修补后新增 28 个单测（36→64）；P1 多卡门户再增 59 项（specs 13、scheduler 22、runtime 6、
-  portal 8、quota 6、auth 新增 4；64→123）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
+- 修补后新增 28 个单测（36→64）；多卡后续再增 67 项（specs 17、scheduler 25、runtime 7、
+  portal 8、quota 6、auth 新增 4；64→131）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
 - P1 多卡安全：portal 仍是唯一对外 8765；bundle 的 gateway/模型端口只监听回环且**没有单独
   鉴权**，不能暴露；bundle 子进程从干净 env 启动（不继承 portal 的 token）；`/api/ready`
   只返回最小匿名探针，详细 bundle 错误只在需鉴权的 `/api/health`。
@@ -908,7 +937,7 @@ flowchart LR
 - 默认选择：ASR 1.7B、TTS 0.6B、MT 7B Q4；用数据决定，而不是"越大越好"。
 - 模型清单：记录路径/来源/许可/哈希；清理 1.7GB `.incomplete` 权重与临时文件；
   明确未固定 upstream revision、`trust_remote_code`、绝对路径等缺口。
-- CI：123 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队/门户 UI 冒烟；
+- CI：131 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队/门户 UI 冒烟；
   GitHub Actions workflow 已写但尚未在 GitHub 实际运行；多卡门户另有
   `frontend_portal_smoke.py` 真门户冒烟（单卡实测通过，不放入 stub CI）。
 
@@ -962,20 +991,19 @@ flowchart LR
 
 ## 9. 测试、CI 与可复现性
 
-- 单测：**123 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
+- 单测：**131 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
   与队列、MT 校验/生成上限、TTS 规范化、E2E/Simul 文本/PCM、CosyVoice catalog、
-  stream 提交切分、语言等；多卡：specs 13、scheduler 22（3 卡/动态删卡/LRU/TTL/超时/
-  失败重试/prewarm/事件/手动卸载）、runtime 6、portal 8（config/health/auth/动态池/
-  管理状态）、quota 6、auth 12（含 per-user cookie/身份）。
+  stream 提交切分、语言等；多卡：specs 17（P1/P2 端口与预算）、scheduler 25（3 卡/动态删卡/
+  LRU/TTL/超时/事件/手动卸载/P2 共置与预留）、runtime 7、portal 8、quota 6、auth 12。
 - 静态：`ruff check app tests scripts`、`mypy app`（含 `app/multi_gpu`、`app/portal.py`）、
   `node --check`、`bash -n`。
 - 浏览器：`scripts/frontend_smoke.py`（stub config，无模型）验证 UI 与 PCM/奇数字节
   回归；`scripts/frontend_queue_smoke.py`（真实网关 + 假麦克风）验证 A/B 排队；
   `scripts/frontend_portal_smoke.py`（真门户）验证五模式同页、切模式不重载、loading/
-  取消启动、stream active/stop、管理面板/手动卸载/统计。
+  取消启动、stream active/stop、模式说明图示、管理面板/手动卸载/统计。
 - 多卡实测（单卡 3090）：`acceptance_check.sh` portal 分支、队列/门户冒烟、TTL/压力驱逐/
-  动态允许卡/预览/四模式冷启动、管理 API、管理面板、每用户 token/配额/排队均通过；
-  **真实 8×4090/3 卡未验**。
+  动态允许卡/预览/四模式冷启动、管理 API、管理面板、每用户 token/配额/排队、P2 共享层
+  stream+cosy 共置（约 21.1GB）与 cascade shared 均通过；**真实 8×4090/3 卡未验**。
 - CI：`.github/workflows/ci.yml` 安装 CPU torch + Python 依赖 + Playwright Chromium，
   运行 `scripts/ci_check.sh`；**尚未在 GitHub 实际运行**。
 - 模型清单：`docs/model-manifest.md` 记录 sha256/尺寸/许可/路径；已知不固定 revision、
@@ -1049,15 +1077,17 @@ flowchart LR
 
 1. 打开 `http://127.0.0.1:8765`（stream profile）；说一段 5–8s 中文，展示**首音早于
    说完**、5 段增量、字幕/译文；停。
-2. 页面切到 CosyVoice3，选四川话 + 保留音色，说同一段；展示方言/克隆输出；对比
-   首音更慢但音色/方言能力。
+2. 点「模式说明」展示五种模式的后端流程图/代价（用户不用懂内部实现也能选模式）；
+   页面切到 CosyVoice3，选四川话 + 保留音色，说同一段；展示方言/克隆输出；对比首音更慢
+   但音色/方言能力。
 3. 多卡门户（P1）Demo：打开门户，演示五模式同页；从标准级联切到 simul/Cosy 不重载；
    点开始后展示「加载中/取消启动」；打开「多卡调度」面板展示 GPU 预算、bundle/TTL/队列/
    事件、手动预加载/卸载；如需多卡，展示 `SIMUL_GPU_POOL_FILE` 从 `0,1,2` 改为 `0,1` 后
    空闲 bundle 被驱逐/ready 变化（单卡可演示 `[0]→[]`）；可选配置两个用户 token 演示
    "alice 活跃时二次启动被拒、bob 排队、alice 停止后 bob 自动开始"。
 4. 开第二个标签页点开始，展示"排队中/取消排队"；停第一个，第二个自动开始。
-5. 可选：`curl` 经 Caddy/HTTPS + token 展示未认证 401/登录/WS；展示 `/metrics`
+5. 可选：配置 `SIMUL_SHARED_INFRA=1`，`/api/health` 展示 `infra`/预留显存，单卡同时跑
+   stream+cosy；`curl` 经 Caddy/HTTPS + token 展示未认证 401/登录/WS；展示 `/metrics`
    （含 `simul_multi_gpu_*`）。
 6. 收尾：`nvidia-smi` 与 `/api/health` 展示"空闲 TTL 卸载后显存回到基线"，讲"为什么不是
    所有模型常驻、3 卡为什么最多 3 套热 bundle"。
@@ -1115,12 +1145,15 @@ flowchart LR
   CC-BY-NC-4.0；CosyVoice 权重许可需复核。
 - **不要写**："模型已固定版本、可完全离线复现" → download 未 pin revision、依赖外部
   工作区、install envs 缺 modelscope、stream 配置绝对路径；这些是已知缺口。
-- **不要写**："123 个测试覆盖所有路径 / CI 已通过 GitHub" → 123 单测；前端/排队/门户是
-  浏览器冒烟；CI workflow 尚未在 GitHub 运行；VAD/LiveSession、真实多卡等仍有测试盲区。
+- **不要写**："131 个测试覆盖所有路径 / CI 已通过 GitHub" → 131 单测；前端/排队/门户是
+  浏览器冒烟；首个 GitHub Actions 已触发但结果以实际为准；VAD/LiveSession、真实多卡等仍有盲区。
 - **不要写**："8×4090 / 3 卡已经实测通过" → P1 只在单卡 3090 上实测；3/8 卡调度由测试用
   模拟 GPU 池覆盖；真实多卡、OOM、显存释放、跨卡行为待验收。
-- **不要写**："多卡门户已经把所有模型共享起来" → P1 是每 bundle 自带 Ollama/MT/TTS 的
-  粗粒度方案；共享池/细粒度共置是 P2。
+- **不要写**："多卡门户已经把所有模型共享起来" → 默认 P1 每 bundle 自带 Ollama/MT/TTS；
+  P2 只共享 Ollama/MT/TTS（infra），ASR/Seamless/Cosy/Simul 仍每 bundle 独立，且为 opt-in。
+- **不要写**："3 张卡已经实测能同时跑四套模式" → 3 卡全热是预算推算 + scheduler 模拟测试；
+  单卡只实测了 stream+cosy 共置和 cascade 共享路径；真实 3 卡未验收。
+- **不要写**："模式说明是自动生成的/实时模型信息" → 是前端静态说明文案，模型/默认值变更时需同步。
 - **不要写**："后端端口也可以暴露/反代" → bundle 的 gateway/模型端口只监听回环且无单独
   鉴权；远端只能反代门户 8765。
 - **不要写**："管理面板的显存是实时 nvidia-smi" → 面板显示的是 bundle 显存预算/分配/余量，
@@ -1152,9 +1185,11 @@ flowchart LR
   并发未压测；命名用户 token 只有会话数配额（默认每人 1 个活跃/排队），无角色/时长/GPU 分钟
   配额/审计持久化；共享 token 是管理员且不限会话数。
 - 多卡 P1：一卡一 bundle（3 卡最多 3 套热、8 卡多余卡闲置）；每 bundle 自带 Ollama/MT/TTS；
-  未做 worker 池/共享池/每模式副本；真实 8×4090/3 卡、OOM、动态回收未实测；管理面板/事件/
-  手动控制已做但为预算口径、事件仅内存；GPU 占用不检测外部进程；`SIMUL_GPU_POOL` 自动探测
-  不热更新（用文件）。
+  真实 8×4090/3 卡、OOM、动态回收未实测；管理面板/事件/手动控制已做但为预算口径、事件仅
+  内存；GPU 占用不检测外部进程；`SIMUL_GPU_POOL` 自动探测不热更新（用文件）。
+- P2 共享推理层（opt-in）：只共享 Ollama/MT/TTS；ASR/Seamless/Cosy/Simul 仍每 bundle 独立；
+  同卡共置按预算而非实时显存；infra 停止后预留仍占用；infra GPU 迁移要求 dependent 全空闲；
+  3 卡全热为预算推算，真实 3 卡/8 卡未验收；每模式副本/worker 池/时长配额未做。
 - 流式 partial 字幕/稳定前缀重译、单句重译/重播：未实现；当前只有已提交段。
 - 文件/录音批量同传、会后纪要/导出、系统音频/视频会议同传、旁听广播：未实现，
   是下一步产品化方向（见 2026-12-25 讨论）。
@@ -1174,9 +1209,9 @@ flowchart LR
 3. VAD/提交策略 A/B + 多段 backlog 测量；
 4. 模型 revision/哈希固定 + 许可归档 + 一条命令离线部署；
 5. 真并发 2 人 stream profile 压测（如果确有同时说话需求）；
-6. 多卡 P1 + 管理面板/每用户配额已完成（单卡实测）；下一步 P2：拆 worker/共享池、每模式
-   副本/并发、真实 8×4090/3 卡验收与动态删卡/OOM 压测；管理面板后续加 TTL 编辑、事件持久化/
-   审计、时长/优先级配额（§5.9、[multi-gpu.md](../multi-gpu.md)）。
+6. 多卡 P1 + 管理面板/每用户配额 + 模式说明 + P2 共享推理层已完成（单卡实测）；下一步：
+   拆 ASR/Cosy/Seamless worker、每模式副本/并发、真实 8×4090/3 卡验收与动态删卡/OOM 压测；
+   管理面板后续加 TTL 编辑、事件持久化/审计、时长/优先级配额（§5.9、[multi-gpu.md](../multi-gpu.md)）。
 
 ---
 

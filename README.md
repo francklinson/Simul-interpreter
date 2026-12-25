@@ -68,6 +68,13 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   可选 `SIMUL_USER_TOKENS=alice:tokenA,bob:tokenB` 启用每用户 token/身份；命名用户跨模式最多
   `SIMUL_USER_MAX_SESSIONS`（默认 1）个活跃/排队会话，共享 token 视为管理员不限；详见
   [多卡弹性门户（P1）](docs/multi-gpu.md)。
+- **模式说明/后端图示**：翻译设置的模式下拉下方有一句话摘要，点击「模式说明」打开抽屉，展示
+  五种模式的后端流程图、模型组成、首音、语言与代价；当前模式高亮。用户不需要了解内部实现
+  也能选对模式。
+- **P2 共享推理层（opt-in）**：设置 `SIMUL_SHARED_INFRA=1` 后，Ollama/MT/audio.cpp TTS 抽成
+  7.5GB 的共享 `infra`，cascade/stream/cosy 只保留各自 ASR/Seamless/Cosy 与网关，支持同卡
+  共置；预算上 3 张 24GB 卡可容纳全部四套后端（单卡实测 stream+cosy 同时 active，约 21.1GB），
+  空闲 infra 按 `SIMUL_INFRA_TTL_SECONDS` 卸载；详见 [docs/multi-gpu.md](docs/multi-gpu.md)。
 - 观测接口：`/api/health`（组件状态 + `queue` + 门户 bundle/GPU 池）、`/api/ready`（就绪探针）、
   `/metrics`（Prometheus）。传统路径含会话/排队/阶段延迟/首音/错误/GPU 指标；门户额外暴露
   `simul_multi_gpu_bundle_state`、`simul_multi_gpu_bundle_gpu`、`simul_multi_gpu_allowed_gpus` 等

@@ -1,10 +1,11 @@
 import os
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app import auth
+from app import auth, main
 from app.gate import SessionGate
 from app.main import app
 
@@ -80,6 +81,11 @@ class GatewaySecurityTests(unittest.TestCase):
         gate = SessionGate()
         app.state.session_gate = gate
         headers = {"Authorization": "Bearer test-token-123"}
+        # The gate checks run before mode availability, but /api/mode first
+        # validates that the requested mode is installed.  CI has no model
+        # weights/external workspaces, so make "cascade-stream" supported here.
+        mode_patch = patch.object(main, "SUPPORTED_MODES", ["cascade-stream"])
+        mode_patch.start()
         try:
             self.assertTrue(gate.try_acquire())
             response = self.client.post(
@@ -109,6 +115,7 @@ class GatewaySecurityTests(unittest.TestCase):
             gate.cancel_waiter(queued)
             gate.release()
         finally:
+            mode_patch.stop()
             if previous is None:
                 delattr(app.state, "session_gate")
             else:

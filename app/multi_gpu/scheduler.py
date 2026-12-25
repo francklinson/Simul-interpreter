@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .specs import (
+    DEFAULT_GPU_RESERVE_MB,
     DEFAULT_GPU_TOTAL_MB,
     DEFAULT_REAPER_INTERVAL_SECONDS,
     BundleSpec,
@@ -110,6 +111,8 @@ class BundleScheduler:
         reaper_interval: float = DEFAULT_REAPER_INTERVAL_SECONDS,
         on_event: Callable[[dict[str, Any]], None] | None = None,
         event_history: int = 200,
+        reserved_mb: Mapping[int, int] | None = None,
+        gpu_reserve_mb: int = DEFAULT_GPU_RESERVE_MB,
     ) -> None:
         self._specs: dict[str, BundleSpec] = dict(specs)
         self._backend = backend
@@ -122,6 +125,10 @@ class BundleScheduler:
                 log.exception("initial GPU allow-list probe failed")
         self._allowed: list[int] = sorted(set(int(g) for g in initial_allowed))
         self._gpu_memory = gpu_memory_mb
+        self._reserved: dict[int, int] = {
+            int(gpu): max(0, int(mb)) for gpu, mb in (reserved_mb or {}).items()
+        }
+        self._gpu_reserve_mb = max(0, int(gpu_reserve_mb))
         self._clock = clock
         self._reaper_interval = max(0.1, float(reaper_interval))
         self._on_event = on_event
@@ -210,21 +217,45 @@ class BundleScheduler:
             except Exception:  # noqa: BLE001
                 log.exception("scheduler event callback failed for %s", event_type)
 
-    def _active_gpus_locked(self) -> set[int]:
-        used: set[int] = set()
-        for runtime in self._runtime.values():
-            if runtime.state in {"loading", "ready", "stopping"} and runtime.gpu is not None:
-                used.add(runtime.gpu)
-        return used
+    def _bundle_allocated_locked(self, gpu: int) -> int:
+        total = 0
+        for name, runtime in self._runtime.items():
+            if (
+                runtime.gpu == gpu
+                and runtime.state in {"loading", "ready", "stopping"}
+            ):
+                total += self._specs[name].memory_mb
+        return total
+
+    def _reserved_for_locked(self, gpu: int) -> int:
+        return max(0, int(self._reserved.get(gpu, 0)))
+
+    def _available_for_bundles_locked(self, gpu: int) -> int:
+        return max(
+            0,
+            self._gpu_total_mb(gpu)
+            - self._gpu_reserve_mb
+            - self._reserved_for_locked(gpu)
+            - self._bundle_allocated_locked(gpu),
+        )
 
     def _pick_free_gpu_locked(self, spec: BundleSpec) -> int | None:
-        used = self._active_gpus_locked()
-        for gpu in self._allowed:
-            if gpu in used:
-                continue
-            if spec.memory_mb <= self._gpu_total_mb(gpu):
-                return gpu
-        return None
+        """Pick the allowed GPU with enough capacity (best-fit allows co-location)."""
+        candidates = [
+            gpu
+            for gpu in self._allowed
+            if spec.memory_mb <= self._available_for_bundles_locked(gpu)
+        ]
+        if not candidates:
+            return None
+        # Best-fit: leave as little slack as possible, tie-break by lower id.
+        return min(
+            candidates,
+            key=lambda gpu: (
+                self._available_for_bundles_locked(gpu) - spec.memory_mb,
+                gpu,
+            ),
+        )
 
     def _pick_victim_locked(self, exclude: str) -> str | None:
         candidates: list[tuple[float, str]] = []
@@ -626,6 +657,7 @@ class BundleScheduler:
                 }
             memory: dict[int, int] = {}
             allocated: dict[int, int] = {}
+            reserved: dict[int, int] = {}
             for name, runtime in self._runtime.items():
                 if (
                     runtime.gpu is not None
@@ -636,22 +668,36 @@ class BundleScheduler:
                     )
             for gpu in self._allowed:
                 memory[gpu] = self._gpu_total_mb(gpu)
+                reserved[gpu] = self._reserved_for_locked(gpu)
             return {
                 "allowed_gpus": list(self._allowed),
                 "gpu_memory_mb": memory,
                 "gpu_allocated_mb": {
                     gpu: allocated.get(gpu, 0) for gpu in self._allowed
                 },
+                "gpu_reserved_mb": reserved,
                 "gpu_free_mb": {
-                    gpu: max(0, memory[gpu] - allocated.get(gpu, 0))
+                    gpu: max(0, memory[gpu] - allocated.get(gpu, 0) - reserved[gpu])
                     for gpu in self._allowed
                 },
-                "gpu_reserve_mb": 2048,
+                "gpu_available_mb": {
+                    gpu: self._available_for_bundles_locked(gpu)
+                    for gpu in self._allowed
+                },
+                "gpu_reserve_mb": self._gpu_reserve_mb,
                 "waiting": self._waiting,
                 "bundles": bundles,
                 "stats": dict(self._stats),
                 "events": list(self._events)[-50:],
             }
+
+    async def set_reserved_mb(self, reserved: Mapping[int, int]) -> None:
+        """Replace reserved (e.g. shared-infra) budgets per GPU; wakes waiters."""
+        async with self._cond:
+            self._reserved = {
+                int(gpu): max(0, int(mb)) for gpu, mb in reserved.items()
+            }
+            self._cond.notify_all()
 
     async def unload(self, name: str, *, reason: str = "manual") -> str:
         """Manually stop an idle bundle; refuse when it has users or is loading."""

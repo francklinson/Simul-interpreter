@@ -45,6 +45,9 @@ DEFAULT_IDLE_TTL_SECONDS = 600.0
 DEFAULT_GPU_REFRESH_SECONDS = 10.0
 DEFAULT_REAPER_INTERVAL_SECONDS = 5.0
 DEFAULT_GPU_RESERVE_MB = 2048
+INFRA_NAME = "infra"
+INFRA_DEFAULT_MEMORY_MB = 7500
+DEFAULT_INFRA_TTL_SECONDS = 600.0
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,7 @@ class BundleSpec:
     ttl_seconds: float
     gateway_profile: str
     gpu_gateway: bool
+    uses_infra: bool = False
 
     def port(self, service: str) -> int:
         """Return the configured port for ``service`` or raise ``KeyError``."""
@@ -166,6 +170,48 @@ _GPU_GATEWAY: dict[str, bool] = {
     "simul": False,
 }
 
+# P2 shared-infra layout: one shared Ollama + MT adapter + audio.cpp TTS
+# ("infra", 7.5GB budget) serves cascade/stream/cosy; bundles keep only their
+# mode-specific services.  The smaller bundle budgets allow co-location:
+# 3 GPUs can then host infra + all four modes (e.g. infra+stream+cosy on GPU0,
+# cascade on GPU1, simul on GPU2), whereas the P1 self-contained bundles need
+# one GPU each.
+_SHARED_PORTS: dict[str, Ports] = {
+    "cascade": Ports(gateway=8861, seamless=8898),
+    "stream": Ports(gateway=8862, stream_asr=8894),
+    "cosy": Ports(gateway=8863, cosyvoice=8895),
+    "simul": Ports(gateway=8864, simul=8896),
+}
+
+_SHARED_SERVICES: dict[str, tuple[str, ...]] = {
+    "cascade": ("seamless", "gateway"),
+    "stream": ("stream_asr", "gateway"),
+    "cosy": ("cosyvoice", "gateway"),
+    "simul": ("simul", "gateway"),
+}
+
+_SHARED_MEMORY_MB: dict[str, int] = {
+    "cascade": 14000,
+    "stream": 5200,
+    "cosy": 8800,
+    "simul": 16000,
+}
+
+_SHARED_USES_INFRA: dict[str, bool] = {
+    "cascade": True,
+    "stream": True,
+    "cosy": True,
+    "simul": False,
+}
+
+_INFRA_PORTS = Ports(
+    gateway=8850,
+    mt=8851,
+    ollama=8852,
+    audiocpp=8853,
+)
+_INFRA_SERVICES = ("ollama", "mt", "audiocpp")
+
 
 def _env_int(
     env: Mapping[str, str],
@@ -205,19 +251,40 @@ def _env_float(
     return value
 
 
-def build_bundle_specs(env: Mapping[str, str] | None = None) -> dict[str, BundleSpec]:
-    """Build bundle specs, applying memory/TTL environment overrides."""
+def _env_flag(env: Mapping[str, str], key: str, default: bool = False) -> bool:
+    raw = env.get(key, "").strip().lower()
+    if not raw:
+        return default
+    return raw in {"1", "true", "yes", "on"}
+
+
+def shared_infra_enabled(env: Mapping[str, str] | None = None) -> bool:
+    """Whether the P2 shared-infra layout (``SIMUL_SHARED_INFRA=1``) is enabled."""
+    return _env_flag(os.environ if env is None else env, "SIMUL_SHARED_INFRA")
+
+
+def build_bundle_specs(
+    env: Mapping[str, str] | None = None,
+    *,
+    shared_infra: bool | None = None,
+) -> dict[str, BundleSpec]:
+    """Build bundle specs, applying memory/TTL and shared-infra overrides."""
     source = os.environ if env is None else env
+    shared = shared_infra_enabled(source) if shared_infra is None else shared_infra
     default_ttl = _env_float(
         source, "SIMUL_IDLE_TTL_SECONDS", DEFAULT_IDLE_TTL_SECONDS, minimum=0.0
     )
+    ports_map = _SHARED_PORTS if shared else _DEFAULT_PORTS
+    services_map = _SHARED_SERVICES if shared else _DEFAULT_SERVICES
+    memory_map = _SHARED_MEMORY_MB if shared else _DEFAULT_MEMORY_MB
+    uses_infra_map = _SHARED_USES_INFRA if shared else {}
     specs: dict[str, BundleSpec] = {}
     for name in BUNDLE_ORDER:
         upper = name.upper()
         memory_mb = _env_int(
             source,
             f"SIMUL_{upper}_MEMORY_MB",
-            _DEFAULT_MEMORY_MB[name],
+            memory_map[name],
             minimum=1,
         )
         ttl = _env_float(
@@ -229,14 +296,52 @@ def build_bundle_specs(env: Mapping[str, str] | None = None) -> dict[str, Bundle
         specs[name] = BundleSpec(
             name=name,
             modes=_BUNDLE_MODES[name],
-            ports=_DEFAULT_PORTS[name],
-            services=_DEFAULT_SERVICES[name],
+            ports=ports_map[name],
+            services=services_map[name],
             memory_mb=memory_mb,
             ttl_seconds=ttl,
             gateway_profile=_DEFAULT_GATEWAY_PROFILE[name],
             gpu_gateway=_GPU_GATEWAY[name],
+            uses_infra=uses_infra_map.get(name, False),
         )
     return specs
+
+
+def build_infra_spec(
+    env: Mapping[str, str] | None = None,
+    *,
+    shared_infra: bool | None = None,
+) -> BundleSpec | None:
+    """Return the shared infra process group spec, or ``None`` when P1 layout."""
+    source = os.environ if env is None else env
+    shared = shared_infra_enabled(source) if shared_infra is None else shared_infra
+    if not shared:
+        return None
+    memory_mb = _env_int(
+        source, "SIMUL_INFRA_MEMORY_MB", INFRA_DEFAULT_MEMORY_MB, minimum=1
+    )
+    ttl = _env_float(
+        source,
+        "SIMUL_INFRA_TTL_SECONDS",
+        _env_float(
+            source,
+            "SIMUL_IDLE_TTL_SECONDS",
+            DEFAULT_INFRA_TTL_SECONDS,
+            minimum=0.0,
+        ),
+        minimum=0.0,
+    )
+    return BundleSpec(
+        name=INFRA_NAME,
+        modes=(),
+        ports=_INFRA_PORTS,
+        services=_INFRA_SERVICES,
+        memory_mb=memory_mb,
+        ttl_seconds=ttl,
+        gateway_profile="",
+        gpu_gateway=False,
+        uses_infra=False,
+    )
 
 
 def parse_gpu_pool(raw: str) -> list[int] | None:
@@ -342,7 +447,11 @@ def resolve_gpu_pool(
     return sorted(discover())
 
 
-def validate_bundle_specs(specs: Mapping[str, BundleSpec]) -> None:
+def validate_bundle_specs(
+    specs: Mapping[str, BundleSpec],
+    *,
+    infra: BundleSpec | None = None,
+) -> None:
     """Validate port uniqueness, mode coverage and per-GPU fit."""
     seen_modes: set[str] = set()
     seen_ports: dict[int, str] = {}
@@ -371,6 +480,26 @@ def validate_bundle_specs(specs: Mapping[str, BundleSpec]) -> None:
     missing = set(ALL_MODES) - seen_modes
     if missing:
         raise ValueError(f"modes missing from bundle specs: {sorted(missing)}")
+    if infra is not None:
+        if infra.name != INFRA_NAME or infra.modes:
+            raise ValueError("invalid infra spec name/modes")
+        if infra.memory_mb + DEFAULT_GPU_RESERVE_MB > DEFAULT_GPU_TOTAL_MB:
+            raise ValueError(
+                f"infra budget {infra.memory_mb}MB leaves less than "
+                f"{DEFAULT_GPU_RESERVE_MB}MB reserve on a {DEFAULT_GPU_TOTAL_MB}MB GPU"
+            )
+        for service, port in infra.ports.items():
+            if port in LEGACY_PORTS:
+                raise ValueError(
+                    f"infra.{service} port {port} collides with the legacy stack"
+                )
+            if port in seen_ports:
+                raise ValueError(
+                    f"port {port} used by both {seen_ports[port]} and infra.{service}"
+                )
+            seen_ports[port] = f"infra.{service}"
+        for service in infra.services:
+            infra.port(service)
 
 
 def bundle_for_mode(mode: str, specs: Mapping[str, BundleSpec]) -> BundleSpec:

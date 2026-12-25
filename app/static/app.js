@@ -40,6 +40,11 @@ const els = {
   stopPlaybackBtn: document.getElementById("stopPlaybackBtn"),
   shell: document.getElementById("shell"),
   modeSelect: document.getElementById("modeSelect"),
+  modeSummary: document.getElementById("modeSummary"),
+  modeGuideBtn: document.getElementById("modeGuideBtn"),
+  modeGuidePanel: document.getElementById("modeGuidePanel"),
+  modeGuideBody: document.getElementById("modeGuideBody"),
+  modeGuideClose: document.getElementById("modeGuideClose"),
   gpuPanelBtn: document.getElementById("gpuPanelBtn"),
   gpuPanel: document.getElementById("gpuPanel"),
   gpuPanelMeta: document.getElementById("gpuPanelMeta"),
@@ -104,6 +109,7 @@ const state = {
   loading: false,
   cancelRequested: false,
   gpuPanelOpen: false,
+  modeGuideOpen: false,
   gpuPanelTimer: null,
   gpuStatus: null,
   gpuActionBusy: false,
@@ -658,6 +664,7 @@ function applyModeUi() {
   els.shell.classList.toggle("is-cascade-stream", cascadeStream);
   els.e2eNote.hidden = !(streaming || cosyvoice || cascadeStream);
   els.modeSelect.value = state.mode;
+  updateModeSummary();
   if (state.mode === "e2e") {
     els.brandSubtitle.textContent = "离线端到端语音翻译 · SeamlessStreaming";
     els.emptyTitle.textContent = "准备就绪（端到端）";
@@ -2368,6 +2375,176 @@ function finishStop(timedOut) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Mode guide: backend explainer                                       */
+/* ------------------------------------------------------------------ */
+
+const MODE_GUIDES = [
+  {
+    id: "cascade",
+    name: "级联（标准）",
+    tag: "默认 · 稳定",
+    short: "VAD 切段 → 整段 ASR → MT → 流式 TTS；最稳、可回退。",
+    steps: [
+      ["浏览器 16kHz PCM", false],
+      ["Silero VAD 400ms", true],
+      ["Qwen3-ASR 1.7B", true],
+      ["Hy-MT2 7B Q4", true],
+      ["audio.cpp Qwen3-TTS 0.6B", true],
+      ["耳机", false],
+    ],
+    backend:
+      "网关进程内 Qwen3-ASR 1.7B + Python TTS 回退；Hy-MT2 7B 经 Ollama；audio.cpp 流式 TTS；Seamless 同栈可选。",
+    latency: "首音 P50 约 0.73s / P90 约 0.74s；VAD 400ms 是最大的固定等待。",
+    langs: "10 种目标语言、23 种源语言（含 22 种中文方言输入）、9 种音色。",
+    best: "通用会议、需要稳定/可回退、多语言或固定音色。",
+    cost: "等一段说完才出音；长句 5.5s 硬切；显存约 19–21GB（含 Seamless）。",
+  },
+  {
+    id: "cascade-stream",
+    name: "流式级联（实验）",
+    tag: "边说边出音",
+    short: "Confucius4-R2T2 增量识别 + 标点/稳定前缀提交；7.44s 中文 3.47s 出首音。",
+    steps: [
+      ["浏览器 PCM", false],
+      ["Confucius4-R2T2 流式 ASR", true],
+      ["标点 / 0.55s 稳定提交", true],
+      ["Hy-MT2 7B Q4", true],
+      ["audio.cpp TTS", true],
+      ["耳机", false],
+    ],
+    backend:
+      "audio.cpp 流式 ASR（320ms chunk）+ 增量 MT + 流式 TTS；无 VAD 断句，改为稳定前缀提交；与标准级联共用 MT/TTS/术语/音色。",
+    latency: "首音可早于说完：7.44s 中文音频约 3.47s 出音（早约 3.95s）；4.14s 短句只早 0.066s。",
+    langs: "10 目标 / 23 源语言；主要优化中英文，其他目标为跨语言迁移、未验证。",
+    best: "中英长句、追求最低首音、能接受按短句提交的实验场景。",
+    cost: "译文可能碎片化；无未提交 partial 字幕/重译；无 VAD 保护，外放易回采；Confucius 权重为 NetEase 许可。",
+  },
+  {
+    id: "e2e",
+    name: "端到端 SeamlessStreaming",
+    tag: "36 目标 · 实验",
+    short: "语音直接 → 译文语音；无独立 ASR/MT，源语言自动识别。",
+    steps: [
+      ["浏览器 PCM（200ms 聚合）", false],
+      ["SeamlessStreaming 2.5B", true],
+      ["译文语音 PCM", true],
+      ["耳机", false],
+    ],
+    backend:
+      "独立 Python 3.9 / fairseq2 服务（Socket.IO）；网关把 32ms 帧聚合成 200ms 送入模型，直接产出译文语音；无独立 ASR 文本和 MT 步骤。",
+    latency: "模型流式输出（本页未纳入统一首音基准）；只显示译文，没有双语原文行。",
+    langs: "36 种目标语音语言；源语言自动识别（中文方言明确支持粤语源语）。",
+    best: "多语种探索、研究演示；需要直接语音翻译而不要求音色控制。",
+    cost: "无源语言/音色/TTS 开关；日语目标在当前权重不稳定；权重 CC-BY-NC-4.0（非商用）；与级联同栈约 21GB。",
+  },
+  {
+    id: "simul",
+    name: "端到端 SimulS2ST-Omni（中英）",
+    tag: "中英 · 真同传节奏",
+    short: "VAD 分段直接语音→语音；约 2s 缓冲，仅中↔英。",
+    steps: [
+      ["浏览器 PCM", false],
+      ["Silero VAD 分段", true],
+      ["Qwen2.5-Omni-3B + OmniTalker", true],
+      ["VoiceBox / Vocos 24kHz PCM", true],
+      ["耳机", false],
+    ],
+    backend:
+      "官方 SimulS2ST-Omni demo server（Qwen2.5-Omni-3B Thinker + OmniTalker + VoiceBox/Vocos）；网关按 VAD 段建上游会话、200ms 批量、段尾发 EOS。",
+    latency: "首音约 2.78s（含约 2s 模型缓冲）；中文→英文实测翻译正常。",
+    langs: "仅中文↔英语；选择目标语言即确定方向；无源语言/音色选择。",
+    best: "中英双向、想体验真正“同时传译”节奏的演示或会议。",
+    cost: "仅中英；无级联回退；外放回声/长静音需注意；整栈约 15GB；上游为外部工作区。",
+  },
+  {
+    id: "cosyvoice",
+    name: "级联（CosyVoice 方言 / 克隆）",
+    tag: "17 方言 · 音色克隆",
+    short: "级联 ASR/MT + CosyVoice3 TTS；首段源音克隆，支持 17 种中文方言。",
+    steps: [
+      ["浏览器 PCM", false],
+      ["Silero VAD", true],
+      ["Qwen3-ASR 0.6B", true],
+      ["Hy-MT2 7B Q4", true],
+      ["CosyVoice3 0.5B（方言/克隆）", true],
+      ["耳机", false],
+    ],
+    backend:
+      "仍是级联；TTS 换成 CosyVoice3-0.5B；方言 = 标准中文译文 + 方言口音；克隆用第一段源语音做零样本参考（可关）。",
+    latency: "TTS 首块约 1.26–1.61s、完整 1.4–2.5s；首音明显慢于标准级联（实测首音 7.4–8.9s）。",
+    langs: "9 种标准语言（无葡语）+ 17 种中文方言；源语言仍用原 23 种。",
+    best: "需要方言输出、保留源说话人音色；能接受更高首音。",
+    cost: "TTS 首块慢；单说话人/只取第一段；17 方言未全量听感；克隆开启每段 prompt 临时落盘（即删）；约 14.5GB。",
+  },
+];
+
+function updateModeSummary() {
+  if (!els.modeSummary) return;
+  const guide = MODE_GUIDES.find((item) => item.id === state.mode);
+  els.modeSummary.textContent = guide ? `${guide.name}：${guide.short}` : "";
+}
+
+function renderModeGuide() {
+  if (!els.modeGuideBody) return;
+  els.modeGuideBody.replaceChildren();
+  const intro = gpuEl("div", "mode-guide-intro");
+  intro.innerHTML =
+    "五种模式共用同一个页面、麦克风、耳机和队列；<strong>区别在后端模型与出音方式</strong>。" +
+    "标准级联与流式级联是“ASR → MT → TTS”的模块化链路，端到端模式直接由模型生成译文语音，CosyVoice 则是在级联上替换 TTS。" +
+    "多卡门户下每种模式的后端按需加载，空闲后按 TTL 卸载；首音数据来自本机 RTX 3090 实测，远程还需加网络 RTT。" +
+    (state.config && state.config.shared_infra
+      ? "<br /><strong>当前布局：共享推理层（Ollama + MT + TTS 共用）。</strong>cascade/stream/cosy 只启动各自的 ASR/Seamless/Cosy 与网关，因此更省显存；3 张卡即可容纳全部四套后端（需按页面显示的预算排布）。"
+      : "<br /><strong>当前布局：每模式自包含后端。</strong>每个模式自带 Ollama/MT/TTS；一卡一套，3 张卡最多 3 套热后端，空闲/压力时驱逐。");
+  els.modeGuideBody.append(intro);
+  const list = gpuEl("div", "mode-guide-list");
+  for (const guide of MODE_GUIDES) {
+    const card = gpuEl("section", "mode-guide-card");
+    if (guide.id === state.mode) card.classList.add("is-current");
+    const head = gpuEl("div", "mode-guide-head");
+    head.append(gpuEl("h3", "", guide.name));
+    head.append(gpuEl("span", "mode-guide-tag", guide.tag));
+    card.append(head);
+    const flow = gpuEl("div", "mode-flow");
+    guide.steps.forEach(([label, isModel], index) => {
+      flow.append(gpuEl("span", `mode-step${isModel ? " is-model" : ""}`, label));
+      if (index < guide.steps.length - 1) flow.append(gpuEl("span", "mode-arrow", "→"));
+    });
+    card.append(flow);
+    const dl = gpuEl("dl", "mode-guide-kv");
+    for (const [label, value] of [
+      ["后端", guide.backend],
+      ["首音", guide.latency],
+      ["语言", guide.langs],
+      ["适合", guide.best],
+      ["代价", guide.cost],
+    ]) {
+      dl.append(gpuEl("dt", "", label));
+      dl.append(gpuEl("dd", "", value));
+    }
+    card.append(dl);
+    list.append(card);
+  }
+  els.modeGuideBody.append(list);
+}
+
+function openModeGuide() {
+  if (!els.modeGuidePanel) return;
+  renderModeGuide();
+  state.modeGuideOpen = true;
+  els.modeGuidePanel.hidden = false;
+}
+
+function closeModeGuide() {
+  state.modeGuideOpen = false;
+  if (els.modeGuidePanel) els.modeGuidePanel.hidden = true;
+}
+
+function toggleModeGuide() {
+  if (state.modeGuideOpen) closeModeGuide();
+  else openModeGuide();
+}
+
+/* ------------------------------------------------------------------ */
 /* Multi-GPU management panel                                          */
 /* ------------------------------------------------------------------ */
 
@@ -2488,10 +2665,15 @@ function renderGpuPanel(data) {
       for (const gpu of allowed) {
         const total = ((data.gpus.memory_mb || {})[gpu] || 0) / 1024;
         const alloc = ((data.gpus.allocated_mb || {})[gpu] || 0) / 1024;
+        const reserved = ((data.gpus.reserved_mb || {})[gpu] || 0) / 1024;
         const free = ((data.gpus.free_mb || {})[gpu] || 0) / 1024;
         const chip = gpuEl("span", "gpu-chip");
         chip.append(gpuEl("strong", "", `GPU ${gpu}`));
-        chip.append(document.createTextNode(` 已分配 ${alloc.toFixed(1)} / ${total.toFixed(1)} GB · 余 ${free.toFixed(1)} GB`));
+        chip.append(document.createTextNode(
+          reserved > 0
+            ? ` 已分配 ${alloc.toFixed(1)} + 预留 ${reserved.toFixed(1)} / ${total.toFixed(1)} GB · 余 ${free.toFixed(1)} GB`
+            : ` 已分配 ${alloc.toFixed(1)} / ${total.toFixed(1)} GB · 余 ${free.toFixed(1)} GB`
+        ));
         pool.append(chip);
       }
       const waiters = data.gpus.waiting || 0;
@@ -2502,6 +2684,33 @@ function renderGpuPanel(data) {
   // Bundle cards
   if (els.gpuBundles) {
     els.gpuBundles.replaceChildren();
+    if (data.shared_infra && data.infra) {
+      const infra = data.infra;
+      const infraCard = gpuEl("div", `gpu-card${infra.ready ? " is-active" : ""}`);
+      const infraHead = gpuEl("div", "gpu-card-head");
+      infraHead.append(gpuEl("strong", "", "infra（共享推理层）"));
+      infraHead.append(
+        gpuEl("span", `gpu-state gpu-state-${infra.ready ? "ready" : "stopped"}`,
+          infra.ready ? "就绪" : "未启动")
+      );
+      infraCard.append(infraHead);
+      const infraMeta = gpuEl("div", "gpu-kv");
+      infraMeta.append(gpuEl("strong", "", infra.gpu != null ? `GPU ${infra.gpu}` : "未占用 GPU"));
+      infraMeta.append(document.createTextNode(
+        ` · 预算 ${((infra.memory_mb || 0) / 1024).toFixed(1)}GB · ${(infra.services || []).join(" + ")} 共用`
+      ));
+      infraCard.append(infraMeta);
+      let infraTtl = "按需启动";
+      if (infra.ready) {
+        if (typeof infra.ttl_remaining_seconds === "number") {
+          infraTtl = `空闲 TTL 剩余约 ${Math.ceil(infra.ttl_remaining_seconds)}s`;
+        } else {
+          infraTtl = "使用中（TTL 暂停）";
+        }
+      }
+      infraCard.append(gpuEl("div", "gpu-kv", infraTtl));
+      els.gpuBundles.append(infraCard);
+    }
     for (const bundle of ["cascade", "stream", "cosy", "simul"]) {
       const info = (data.bundles || {})[bundle];
       if (!info) continue;
@@ -2704,6 +2913,18 @@ function bindEvents() {
     });
   }
 
+  if (els.modeGuideBtn) {
+    els.modeGuideBtn.addEventListener("click", toggleModeGuide);
+  }
+  if (els.modeGuideClose) {
+    els.modeGuideClose.addEventListener("click", closeModeGuide);
+  }
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeModeGuide();
+      if (state.gpuPanelOpen) closeGpuPanel();
+    }
+  });
   if (els.gpuPanelBtn) {
     els.gpuPanelBtn.addEventListener("click", toggleGpuPanel);
   }

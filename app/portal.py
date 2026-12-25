@@ -59,10 +59,12 @@ from .multi_gpu.specs import (
     PORTAL_PORT,
     BundleSpec,
     build_bundle_specs,
+    build_infra_spec,
     discover_gpu_memory_mb,
     parse_gpu_pool,
     read_gpu_pool,
     resolve_gpu_pool,
+    shared_infra_enabled,
     validate_bundle_specs,
 )
 
@@ -351,6 +353,10 @@ def build_health(
         "gpus": {
             "allowed": allowed_list,
             "memory_mb": snapshot.get("gpu_memory_mb") or {},
+            "allocated_mb": snapshot.get("gpu_allocated_mb") or {},
+            "reserved_mb": snapshot.get("gpu_reserved_mb") or {},
+            "free_mb": snapshot.get("gpu_free_mb") or {},
+            "available_mb": snapshot.get("gpu_available_mb") or {},
             "reserve_mb": snapshot.get("gpu_reserve_mb", 2048),
             "waiting": snapshot.get("waiting", 0),
         },
@@ -432,13 +438,124 @@ def _on_scheduler_event(event: dict[str, object]) -> None:
         )
 
 
+def _infra_payload() -> dict[str, Any]:
+    """Describe the shared inference layer for health/config/status/UI."""
+    backend = app.state.backend
+    spec = getattr(backend, "infra_spec", None)
+    if spec is None:
+        return {"enabled": False}
+    info = backend.infra_info()
+    idle_since = getattr(app.state, "infra_idle_since", None)
+    idle_seconds: float | None = None
+    ttl_remaining: float | None = None
+    if backend.infra_ready and idle_since is not None:
+        idle_seconds = round(max(0.0, time.monotonic() - idle_since), 1)
+        if spec.ttl_seconds > 0:
+            ttl_remaining = round(max(0.0, spec.ttl_seconds - idle_seconds), 1)
+    info.update(
+        {
+            "idle_seconds": idle_seconds,
+            "ttl_remaining_seconds": ttl_remaining,
+            "shared": True,
+        }
+    )
+    return info
+
+
+async def _infra_reaper() -> None:
+    """Stop idle shared infra after TTL and relocate it when its GPU is removed."""
+    try:
+        while True:
+            await asyncio.sleep(REAPER_INTERVAL_SECONDS)
+            if not app.state.shared_infra:
+                continue
+            backend = app.state.backend
+            manager: BundleScheduler = app.state.manager
+            gates: Mapping[str, SessionGate] = app.state.gates
+            spec = app.state.infra_spec
+            snapshot = await manager.snapshot()
+            allowed = sorted(snapshot.get("allowed_gpus") or [])
+            infra_gpu = app.state.infra_gpu
+            dependent = ("cascade", "stream", "cosy")
+            bundles = snapshot.get("bundles") or {}
+            busy = any(
+                (bundles.get(name) or {}).get("state") in {"loading", "ready", "stopping"}
+                for name in dependent
+            ) or any(
+                gates[name].locked or gates[name].has_waiters for name in dependent
+            )
+            if infra_gpu not in allowed:
+                if busy:
+                    app.state.infra_idle_since = None
+                    continue
+                if backend.infra_ready:
+                    await backend.stop_infra()
+                if allowed and spec is not None:
+                    memory = snapshot.get("gpu_memory_mb") or {}
+                    allocated = snapshot.get("gpu_allocated_mb") or {}
+                    headroom = int(snapshot.get("gpu_reserve_mb") or 0)
+                    candidates = [
+                        gpu
+                        for gpu in allowed
+                        if int(memory.get(gpu, 0))
+                        - headroom
+                        - int(allocated.get(gpu, 0))
+                        >= spec.memory_mb
+                    ]
+                    if candidates:
+                        new_gpu = candidates[0]
+                        backend.set_infra_gpu(new_gpu)
+                        app.state.infra_gpu = new_gpu
+                        await manager.set_reserved_mb({new_gpu: spec.memory_mb})
+                        app.state.infra_idle_since = None
+                        log.info("shared infra GPU moved to %s", new_gpu)
+                else:
+                    await manager.set_reserved_mb({})
+                    app.state.infra_gpu = 0
+                continue
+            if busy or not backend.infra_ready:
+                app.state.infra_idle_since = None
+                continue
+            now = time.monotonic()
+            if app.state.infra_idle_since is None:
+                app.state.infra_idle_since = now
+                continue
+            ttl = spec.ttl_seconds if spec is not None else 0.0
+            if ttl > 0 and now - app.state.infra_idle_since >= ttl:
+                await backend.stop_infra()
+                app.state.infra_idle_since = None
+                log.info("shared infra stopped reason=ttl")
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("shared infra reaper failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    specs = build_bundle_specs()
-    validate_bundle_specs(specs)
-    backend = ProcessBundleBackend(specs)
-    memory = discover_gpu_memory_mb()
+    shared_infra = shared_infra_enabled()
+    specs = build_bundle_specs(shared_infra=shared_infra)
+    infra_spec = build_infra_spec(shared_infra=shared_infra)
+    validate_bundle_specs(specs, infra=infra_spec)
     provider = _gpu_pool_provider()
+    try:
+        initial_allowed = sorted(provider())
+    except Exception:  # noqa: BLE001
+        log.exception("initial GPU pool probe failed")
+        initial_allowed = []
+    infra_gpu = initial_allowed[0] if (shared_infra and initial_allowed) else 0
+    backend = ProcessBundleBackend(
+        specs,
+        shared_infra=shared_infra,
+        infra_gpu=infra_gpu,
+        infra_spec=infra_spec,
+    )
+    memory = discover_gpu_memory_mb()
+    reserved = (
+        {infra_gpu: infra_spec.memory_mb}
+        if shared_infra and infra_spec is not None and infra_gpu in initial_allowed
+        else {}
+    )
     scheduler = BundleScheduler(
         specs,
         backend,
@@ -446,6 +563,7 @@ async def lifespan(app: FastAPI):
         gpu_memory_mb=memory,
         reaper_interval=REAPER_INTERVAL_SECONDS,
         on_event=_on_scheduler_event,
+        reserved_mb=reserved,
     )
     support = _detect_support(backend)
     gates = {
@@ -461,12 +579,20 @@ async def lifespan(app: FastAPI):
         max_sessions=USER_MAX_SESSIONS,
         enabled=bool(auth.USER_TOKENS),
     )
+    app.state.shared_infra = shared_infra
+    app.state.infra_spec = infra_spec
+    app.state.infra_gpu = infra_gpu
+    app.state.infra_idle_since = None
+    app.state.infra_task = None
     await scheduler.start()
+    if shared_infra:
+        app.state.infra_task = asyncio.create_task(_infra_reaper())
     startup_snapshot = await scheduler.snapshot()
     log.info(
-        "multi-GPU portal ready: modes=%s allowed_gpus=%s ttl=%s",
+        "multi-GPU portal ready: modes=%s allowed_gpus=%s layout=%s ttl=%s",
         support.supported_modes,
         startup_snapshot.get("allowed_gpus"),
+        "shared-infra" if shared_infra else "self-contained",
         ", ".join(
             f"{name}={spec.ttl_seconds:.0f}s" for name, spec in specs.items()
         ),
@@ -475,7 +601,13 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         log.info("multi-GPU portal shutting down; stopping bundles")
+        infra_task = app.state.infra_task
+        if infra_task is not None and not infra_task.done():
+            infra_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await infra_task
         await scheduler.shutdown()
+        await backend.stop_infra()
 
 
 app = FastAPI(title="本地同声传译 · 多卡门户", lifespan=lifespan)
@@ -565,7 +697,10 @@ async def logout() -> RedirectResponse:
 async def health() -> dict[str, Any]:
     snapshot = await app.state.manager.snapshot()
     _update_gpu_metrics(snapshot, app.state.gates)
-    return build_health(snapshot, app.state.support, app.state.gates)
+    payload = build_health(snapshot, app.state.support, app.state.gates)
+    payload["shared_infra"] = bool(app.state.shared_infra)
+    payload["infra"] = _infra_payload()
+    return payload
 
 
 @app.get("/api/ready")
@@ -601,6 +736,9 @@ async def config(request: Request) -> dict[str, Any]:
     _update_gpu_metrics(snapshot, app.state.gates)
     payload = build_config(snapshot, app.state.support)
     payload["user"] = auth.request_user(request)
+    payload["shared_infra"] = bool(app.state.shared_infra)
+    payload["infra"] = _infra_payload()
+    payload["multi_gpu"]["shared_infra"] = bool(app.state.shared_infra)
     return payload
 
 
@@ -677,10 +815,14 @@ async def multi_gpu_status(request: Request) -> dict[str, Any]:
             "allowed": snapshot.get("allowed_gpus") or [],
             "memory_mb": snapshot.get("gpu_memory_mb") or {},
             "allocated_mb": snapshot.get("gpu_allocated_mb") or {},
+            "reserved_mb": snapshot.get("gpu_reserved_mb") or {},
             "free_mb": snapshot.get("gpu_free_mb") or {},
+            "available_mb": snapshot.get("gpu_available_mb") or {},
             "reserve_mb": snapshot.get("gpu_reserve_mb", 2048),
             "waiting": snapshot.get("waiting", 0),
         },
+        "shared_infra": bool(app.state.shared_infra),
+        "infra": _infra_payload(),
         "bundles": snapshot.get("bundles") or {},
         "queues": {
             name: {
@@ -1087,6 +1229,21 @@ async def stream(websocket: WebSocket) -> None:
             await websocket.close(code=1002)
             return
         bundle = MODE_TO_BUNDLE[mode]
+        if app.state.shared_infra and specs[bundle].uses_infra:
+            snapshot = await manager.snapshot()
+            allowed = set(snapshot.get("allowed_gpus") or [])
+            if app.state.infra_gpu not in allowed:
+                metrics.SESSION_STATUS.labels(status="rejected").inc()
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "message": (
+                            "共享推理层所在 GPU 暂不可用（正在调度切换），请稍后重试。"
+                        ),
+                    }
+                )
+                await websocket.close(code=1013)
+                return
         gate = gates[bundle]
         if quota.is_limited(user):
             quota_error = quota.check(user)

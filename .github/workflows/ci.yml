@@ -31,10 +31,25 @@ jobs:
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
 
-      - name: Run checks (ruff, mypy, unit, JS, shell, frontend smoke)
-        env:
-          PYTHON: python
-          RUFF: ruff
-          MYPY: mypy
-          RUN_FRONTEND_SMOKE: "1"
-        run: ./scripts/ci_check.sh
+      # Steps mirror scripts/ci_check.sh so a failure's step name identifies the
+      # failing gate directly in the Actions UI / API.
+      - name: Ruff (app, tests, scripts)
+        run: ruff check app tests scripts
+
+      - name: Mypy (app)
+        run: mypy app
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests
+
+      - name: Frontend JS syntax
+        run: node --check app/static/app.js
+
+      - name: Shell syntax
+        run: |
+          for file in scripts/*.sh; do
+            bash -n "$file"
+          done
+
+      - name: Frontend browser smoke
+        run: python scripts/frontend_smoke.py

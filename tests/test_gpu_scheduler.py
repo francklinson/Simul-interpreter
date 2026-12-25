@@ -8,7 +8,7 @@ from app.multi_gpu.scheduler import (
     BundleTimeoutError,
     Lease,
 )
-from app.multi_gpu.specs import BundleSpec, build_bundle_specs
+from app.multi_gpu.specs import BundleSpec, build_bundle_specs, build_infra_spec
 
 
 class FakeBackend:
@@ -356,6 +356,90 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         snap = await self.scheduler.snapshot()
         self.assertGreaterEqual(snap["stats"]["timeouts"], 1)
         self.assertTrue(any(e["type"] == "acquire_timeout" for e in snap["events"]))
+
+
+    async def test_shared_infra_colocates_four_modes_on_three_gpus(self) -> None:
+        specs = build_bundle_specs({"SIMUL_SHARED_INFRA": "1"})
+        infra = build_infra_spec({"SIMUL_SHARED_INFRA": "1"})
+        assert infra is not None
+        backend = FakeBackend()
+        scheduler = BundleScheduler(
+            specs,
+            backend,
+            allowed_provider=lambda: [0, 1, 2],
+            gpu_memory_mb={0: 24576, 1: 24576, 2: 24576},
+            clock=lambda: self.now[0],
+            reserved_mb={0: infra.memory_mb},
+        )
+        try:
+            leases = {}
+            for name in ("cascade", "stream", "cosy", "simul"):
+                leases[name] = await scheduler.acquire(name, timeout=2)
+            snap = await scheduler.snapshot()
+            for name in leases:
+                self.assertEqual(snap["bundles"][name]["state"], "ready")
+            self.assertEqual(snap["gpu_reserved_mb"][0], 7500)
+            self.assertEqual(snap["gpu_allocated_mb"][0], 14000)
+            self.assertEqual(snap["gpu_allocated_mb"][1], 14000)
+            self.assertEqual(snap["gpu_allocated_mb"][2], 16000)
+            self.assertEqual(backend.stops, [])
+            self.assertEqual(len(backend.starts), 4)
+            for lease in leases.values():
+                await scheduler.release(lease)
+        finally:
+            await scheduler.shutdown()
+
+    async def test_shared_gpu_packs_stream_and_cosy_then_evicts_both(self) -> None:
+        specs = build_bundle_specs({"SIMUL_SHARED_INFRA": "1"})
+        infra = build_infra_spec({"SIMUL_SHARED_INFRA": "1"})
+        assert infra is not None
+        backend = FakeBackend()
+        scheduler = BundleScheduler(
+            specs,
+            backend,
+            allowed_provider=lambda: [0],
+            gpu_memory_mb={0: 24576},
+            clock=lambda: self.now[0],
+            reserved_mb={0: infra.memory_mb},
+        )
+        try:
+            stream = await scheduler.acquire("stream", timeout=2)
+            cosy = await scheduler.acquire("cosy", timeout=2)
+            snap = await scheduler.snapshot()
+            self.assertEqual(snap["gpu_allocated_mb"][0], 14000)
+            self.assertEqual(snap["gpu_reserved_mb"][0], 7500)
+            self.assertEqual(snap["gpu_free_mb"][0], 3076)
+            self.assertEqual(snap["gpu_available_mb"][0], 1028)
+            with self.assertRaises(BundleTimeoutError):
+                await scheduler.acquire("cascade", timeout=0.05)
+            await scheduler.release(stream)
+            await scheduler.release(cosy)
+            cascade = await scheduler.acquire("cascade", timeout=2)
+            self.assertEqual(cascade.gpu, 0)
+            self.assertIn("stream", backend.stops)
+            self.assertIn("cosy", backend.stops)
+            await scheduler.release(cascade)
+        finally:
+            await scheduler.shutdown()
+
+    async def test_set_reserved_mb_updates_capacity(self) -> None:
+        scheduler = BundleScheduler(
+            self.specs,
+            self.backend,
+            allowed_provider=lambda: [0],
+            gpu_memory_mb={0: 24576},
+            clock=lambda: self.now[0],
+        )
+        try:
+            await scheduler.set_reserved_mb({0: 1000})
+            snap = await scheduler.snapshot()
+            self.assertEqual(snap["gpu_reserved_mb"][0], 1000)
+            self.assertEqual(snap["gpu_free_mb"][0], 23576)
+            await scheduler.set_reserved_mb({})
+            snap = await scheduler.snapshot()
+            self.assertEqual(snap["gpu_reserved_mb"][0], 0)
+        finally:
+            await scheduler.shutdown()
 
     async def test_snapshot_contains_gpu_pool_and_bundle_metadata(self) -> None:
         snap = await self.scheduler.snapshot()

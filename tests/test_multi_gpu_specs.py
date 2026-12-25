@@ -8,15 +8,18 @@ from app.multi_gpu.specs import (
     BUNDLE_ORDER,
     DEFAULT_GPU_RESERVE_MB,
     DEFAULT_GPU_TOTAL_MB,
+    INFRA_NAME,
     LEGACY_PORTS,
     MODE_TO_BUNDLE,
     PORTAL_PORT,
     build_bundle_specs,
+    build_infra_spec,
     bundle_for_mode,
     parse_gpu_memory,
     parse_gpu_pool,
     read_gpu_pool,
     resolve_gpu_pool,
+    shared_infra_enabled,
     validate_bundle_specs,
 )
 
@@ -170,6 +173,80 @@ class GpuPoolTests(unittest.TestCase):
                     os.environ.pop("SIMUL_GPU_POOL_FILE", None)
                 else:
                     os.environ["SIMUL_GPU_POOL_FILE"] = previous
+
+
+class SharedInfraSpecTests(unittest.TestCase):
+    def test_shared_layout_removes_per_bundle_infra_services(self) -> None:
+        specs = build_bundle_specs({"SIMUL_SHARED_INFRA": "1"})
+        infra = build_infra_spec({"SIMUL_SHARED_INFRA": "1"})
+        assert infra is not None
+        validate_bundle_specs(specs, infra=infra)
+        self.assertEqual(infra.name, INFRA_NAME)
+        self.assertEqual(infra.services, ("ollama", "mt", "audiocpp"))
+        self.assertEqual(infra.memory_mb, 7500)
+        self.assertEqual(specs["cascade"].services, ("seamless", "gateway"))
+        self.assertEqual(specs["stream"].services, ("stream_asr", "gateway"))
+        self.assertEqual(specs["cosy"].services, ("cosyvoice", "gateway"))
+        self.assertEqual(specs["simul"].services, ("simul", "gateway"))
+        self.assertTrue(specs["cascade"].uses_infra)
+        self.assertTrue(specs["stream"].uses_infra)
+        self.assertTrue(specs["cosy"].uses_infra)
+        self.assertFalse(specs["simul"].uses_infra)
+        self.assertIsNone(specs["cascade"].ports.port("mt"))
+        self.assertIsNone(specs["cascade"].ports.port("ollama"))
+        self.assertIsNone(specs["cascade"].ports.port("audiocpp"))
+        self.assertEqual(specs["cascade"].ports.port("seamless"), 8898)
+        self.assertEqual(specs["stream"].ports.port("stream_asr"), 8894)
+        self.assertEqual(specs["cosy"].ports.port("cosyvoice"), 8895)
+        self.assertEqual(specs["simul"].ports.port("simul"), 8896)
+        self.assertEqual(infra.ports.port("ollama"), 8852)
+        self.assertEqual(infra.ports.port("mt"), 8851)
+        self.assertEqual(infra.ports.port("audiocpp"), 8853)
+
+    def test_shared_layout_ports_stay_unique(self) -> None:
+        specs = build_bundle_specs({"SIMUL_SHARED_INFRA": "1"})
+        infra = build_infra_spec({"SIMUL_SHARED_INFRA": "1"})
+        assert infra is not None
+        ports: list[int] = []
+        for spec in specs.values():
+            ports.extend(port for _service, port in spec.ports.items())
+        ports.extend(port for _service, port in infra.ports.items())
+        self.assertEqual(len(ports), len(set(ports)))
+        self.assertFalse(set(ports) & LEGACY_PORTS)
+
+    def test_shared_budgets_allow_four_modes_on_three_gpus(self) -> None:
+        specs = build_bundle_specs({"SIMUL_SHARED_INFRA": "1"})
+        infra = build_infra_spec({"SIMUL_SHARED_INFRA": "1"})
+        assert infra is not None
+        usable = DEFAULT_GPU_TOTAL_MB - DEFAULT_GPU_RESERVE_MB
+        self.assertLessEqual(
+            infra.memory_mb
+            + specs["stream"].memory_mb
+            + specs["cosy"].memory_mb,
+            usable,
+        )
+        self.assertLessEqual(specs["cascade"].memory_mb, usable)
+        self.assertLessEqual(specs["simul"].memory_mb, usable)
+
+    def test_shared_env_overrides_and_disable(self) -> None:
+        self.assertTrue(shared_infra_enabled({"SIMUL_SHARED_INFRA": "yes"}))
+        self.assertFalse(shared_infra_enabled({"SIMUL_SHARED_INFRA": "0"}))
+        self.assertIsNone(build_infra_spec({}))
+        specs = build_bundle_specs(
+            {
+                "SIMUL_SHARED_INFRA": "1",
+                "SIMUL_STREAM_MEMORY_MB": "6000",
+                "SIMUL_INFRA_MEMORY_MB": "7000",
+                "SIMUL_INFRA_TTL_SECONDS": "120",
+            }
+        )
+        infra = build_infra_spec(
+            {"SIMUL_SHARED_INFRA": "1", "SIMUL_INFRA_MEMORY_MB": "7000", "SIMUL_INFRA_TTL_SECONDS": "120"}
+        )
+        assert infra is not None
+        self.assertEqual(specs["stream"].memory_mb, 6000)
+        self.assertEqual(infra.memory_mb, 7000)
+        self.assertEqual(infra.ttl_seconds, 120.0)
 
 
 if __name__ == "__main__":

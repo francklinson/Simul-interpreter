@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from app.multi_gpu.runtime import ProcessBundleBackend, _port_free
-from app.multi_gpu.specs import build_bundle_specs
+from app.multi_gpu.specs import build_bundle_specs, build_infra_spec
 
 
 class RuntimeHelperTests(unittest.TestCase):
@@ -63,6 +63,56 @@ class RuntimeHelperTests(unittest.TestCase):
             self.assertEqual(data["port"], self.specs["stream"].port("stream_asr"))
             self.assertTrue(os.path.isabs(data["models"][0]["path"]))
             self.assertTrue(Path(data["models"][0]["path"]).exists())
+
+
+    def test_shared_infra_gateway_env_points_to_shared_services(self) -> None:
+        specs = build_bundle_specs({"SIMUL_SHARED_INFRA": "1"})
+        infra = build_infra_spec({"SIMUL_SHARED_INFRA": "1"})
+        assert infra is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            backend = ProcessBundleBackend(
+                specs,
+                log_dir=Path(tmp),
+                shared_infra=True,
+                infra_gpu=2,
+                infra_spec=infra,
+            )
+            self.assertTrue(backend.shared_infra)
+            self.assertEqual(backend.infra_info()["gpu"], 2)
+            self.assertEqual(backend.infra_info()["memory_mb"], 7500)
+            cascade = backend._gateway_env(specs["cascade"], 2)
+            self.assertEqual(
+                cascade["SIMUL_MT_URL"],
+                f"http://127.0.0.1:{infra.port('mt')}",
+            )
+            self.assertEqual(
+                cascade["SIMUL_AUDIOCPP_URL"],
+                f"http://127.0.0.1:{infra.port('audiocpp')}",
+            )
+            self.assertEqual(cascade["SIMUL_PROFILE"], "cascade")
+            self.assertEqual(cascade["CUDA_VISIBLE_DEVICES"], "2")
+            stream = backend._gateway_env(specs["stream"], 3)
+            self.assertEqual(
+                stream["SIMUL_AUDIOCPP_URL"],
+                f"http://127.0.0.1:{infra.port('audiocpp')}",
+            )
+            self.assertEqual(
+                stream["SIMUL_STREAM_ASR_URL"],
+                f"http://127.0.0.1:{specs['stream'].port('stream_asr')}",
+            )
+            self.assertEqual(stream["CUDA_VISIBLE_DEVICES"], "")
+            cosy = backend._gateway_env(specs["cosy"], 1)
+            self.assertEqual(
+                cosy["SIMUL_MT_URL"],
+                f"http://127.0.0.1:{infra.port('mt')}",
+            )
+            self.assertEqual(
+                cosy["SIMUL_COSYVOICE_URL"],
+                f"http://127.0.0.1:{specs['cosy'].port('cosyvoice')}",
+            )
+            self.assertNotIn("SIMUL_AUDIOCPP_URL", cosy)
+            simul = backend._gateway_env(specs["simul"], 0)
+            self.assertNotIn("SIMUL_MT_URL", simul)
 
     def test_gateway_env_for_each_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

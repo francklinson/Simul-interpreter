@@ -80,6 +80,33 @@ def main() -> int:
         )
         start_nav = navigations["count"]
 
+        # Mode guide explains each backend with a pipeline diagram.
+        summary = page.evaluate("() => document.getElementById('modeSummary').textContent")
+        _check(bool(summary and "级联" in summary), f"mode summary missing: {summary!r}", errors)
+        page.click("#modeGuideBtn")
+        page.wait_for_selector("#modeGuidePanel:not([hidden])", timeout=5_000)
+        guide = page.evaluate(
+            """() => ({
+                cards: document.querySelectorAll('.mode-guide-card').length,
+                flowSteps: document.querySelectorAll('.mode-step').length,
+                current: document.querySelectorAll('.mode-guide-card.is-current').length,
+                text: document.getElementById('modeGuideBody').innerText,
+            })"""
+        )
+        result["modeGuide"] = {
+            "cards": guide["cards"],
+            "flowSteps": guide["flowSteps"],
+            "current": guide["current"],
+        }
+        _check(guide["cards"] == 5, f"mode guide cards={guide['cards']}", errors)
+        _check(guide["flowSteps"] >= 20, f"mode guide flow steps={guide['flowSteps']}", errors)
+        _check(guide["current"] == 1, f"mode guide current={guide['current']}", errors)
+        _check("Qwen3-ASR" in guide["text"], "mode guide lacks ASR backend", errors)
+        _check("SeamlessStreaming" in guide["text"], "mode guide lacks Seamless backend", errors)
+        _check("CosyVoice3" in guide["text"], "mode guide lacks CosyVoice backend", errors)
+        page.click("#modeGuideClose")
+        page.wait_for_function("() => document.getElementById('modeGuidePanel').hidden", timeout=5_000)
+
         # Select a cold mode: prewarm must not reload the page.
         page.select_option("#modeSelect", "simul")
         page.wait_for_function("() => state.mode === 'simul'", timeout=10_000)

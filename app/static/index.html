@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b1019" />
     <title>本地同声传译</title>
-    <link rel="stylesheet" href="/static/style.css?v=8" />
+    <link rel="stylesheet" href="/static/style.css?v=9" />
   </head>
   <body>
     <div class="ambient ambient-a"></div>
@@ -126,6 +126,10 @@
                   <option value="cascade-stream">级联（流式同传 · 实验）</option>
                 </select>
               </label>
+              <div class="mode-summary-row">
+                <p class="mode-summary" id="modeSummary"></p>
+                <button class="text-btn" id="modeGuideBtn" type="button">模式说明</button>
+              </div>
               <label class="field cascade-only">
                 <span class="field-label">源语言</span>
                 <select id="sourceSelect" aria-label="源语言"></select>
@@ -171,6 +175,19 @@
         </aside>
       </main>
 
+      <aside class="mode-guide-panel" id="modeGuidePanel" hidden aria-label="模式说明">
+        <div class="gpu-panel-head">
+          <div>
+            <h2>五种模式：后端怎么工作</h2>
+            <p class="mini-note" id="modeGuideMeta">同一页面、麦克风与耳机；区别在后端模型与出音方式</p>
+          </div>
+          <div class="gpu-panel-actions">
+            <button class="ghost-btn" id="modeGuideClose" type="button">关闭</button>
+          </div>
+        </div>
+        <div class="gpu-panel-body" id="modeGuideBody"></div>
+      </aside>
+
       <aside class="gpu-panel" id="gpuPanel" hidden aria-label="多卡调度">
         <div class="gpu-panel-head">
           <div>
@@ -199,6 +216,6 @@
       </footer>
     </div>
 
-    <script src="/static/app.js?v=20" defer></script>
+    <script src="/static/app.js?v=21" defer></script>
   </body>
 </html>
