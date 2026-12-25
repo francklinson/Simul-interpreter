@@ -1201,8 +1201,10 @@ flowchart LR
 - 模型供应链：未 pin upstream revision；`trust_remote_code=True`；外部工作区；
   CosyVoice/Confucius 许可以及权重目录缺独立 LICENSE 需复核。
 - 部署复现：`modelscope`、stream 配置相对路径、audio.cpp 构建脚本、自检脚本已补；
-  upstream revision 未固定、外部工作区/权重/许可仍需手工、无完整 lockfile；TTS 回退重复
-  加载；启动/切换 6–20s；真实 3/8 卡未验收。
+  外部权重 ModelScope 固定 revision + 关键文件 sha256 校验、许可归档 `licenses/`、
+  `prepare_external.py`/`pack_external_bundle.sh` 已补；仍存：Simul 权重/四个代码仓库/
+  Python env 不在 ModelScope（需离线包/内部镜像/内部 PyPI）、官方 Confucius MODEL_LICENSE
+  待补、项目 LICENSE 待定、无完整 lockfile、真实 3/8 卡未验收。
 - 质量：流式译文碎片；CosyVoice 方言/MOS；Seamless 日语；Simul 仅中英；VAD fast
   更大回归集；MT context 的多段 A/B 未在当前基准覆盖。
 - 测试/CI：前端 P1-7 等仍无自动化；VAD、LiveSession fake 端到端测试缺失；GitHub
@@ -1223,7 +1225,8 @@ flowchart LR
 
 ## 13. 参考与原始资料
 
-- 复现：[REPRODUCING.md](../../REPRODUCING.md)、[deployment.md §9](../deployment.md)
+- 复现：[REPRODUCING.md](../../REPRODUCING.md)、[deployment.md §9](../deployment.md)、
+  [model-sources.md](../model-sources.md)、[THIRD_PARTY_LICENSES.md](../../THIRD_PARTY_LICENSES.md)
 - 部署：[deployment.md](../deployment.md)、[remote-caddy-acceptance-2026-12-25.md](../remote-caddy-acceptance-2026-12-25.md)
 - 性能：[performance.md](../performance.md)、[benchmarks/](../benchmarks/)、
   [scripts/fixtures/benchmark/README.md](../../scripts/fixtures/benchmark/README.md)

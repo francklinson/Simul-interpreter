@@ -2,7 +2,11 @@
 
 本清单记录当前工作区实际使用的模型/权重/二进制、来源、本地路径、体积、许可证据和
 sha256，以及本轮清理结果。**不是法律意见**；对外分发或商用前请按各上游许可原文复核。
-权重不纳入 Git；路径中的 `~` 指 `/home/zhouchenghao`（本机）。
+权重不纳入 Git；路径中的 `~` 指 `/home/zhouchenghao`（本机）。**固定 revision、关键文件
+sha256、ModelScope 可用性与外部代码 commit 现在统一记录在
+[`config/model_revisions.json`](../config/model_revisions.json)**；许可/模型卡归档在
+[`licenses/`](../licenses/) 与 [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)；
+权重来源与“仅 ModelScope”方案见 [`docs/model-sources.md`](model-sources.md)。
 
 ## 1. 各 profile 实际加载的组件
 
@@ -33,8 +37,9 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
   `~/.ollama/models`）。`ollama show --modelfile` 的 FROM blob 为
   `sha256-9f962565…9f77b`，与上表 GGUF 的 sha256 一致；许可沿用 Hy-MT2-7B-GGUF
   Apache-2.0。`models/Hy-MT2-7B-GGUF` 是本地 GGUF 源文件，Ollama 另有一份副本。
-- 权重为 2026-12-17/21 下载；`download_models.py` **未固定 revision**（只记录本地
-  sha256），详见 §6。
+- 权重为 2026-12-17/21 下载；2026-12-25 核对本地关键文件 sha256 与 ModelScope 固定 revision
+  （见 `config/model_revisions.json`）**全部一致**；`download_models.py` 现默认按锁文件 revision
+  下载并支持 `--verify`。
 
 ## 3. 研究/可选权重（`~/Audio/cascade-research/weights`，清理后约 18GB）
 
@@ -91,9 +96,13 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
    会验证该路径可解析。历史研究报告中保留的 `/home/zhouchenghao` 仅作记录。
 5. 研究权重 `Confucius4-R2T2` 的 `MODEL_LICENSE` 未随权重目录落盘（README 指向 GitHub
    URL）；对外提供前请下载并归档许可原文。CosyVoice 权重目录亦无独立 LICENSE。
-6. 本次仅记录本地权重哈希；上游 HF/ModelScope API 在测试时网络超时，未核对上游
-   commit/sha。本清单中的“来源”来自本地下载日志、README、模型卡和 `download_models.py`。
-7. audio.cpp 构建命令已沉淀为 `scripts/build_audiocpp.sh`（自动架构/CUDA/GCC13 检测，
+6. **已补**：2026-12-25 通过 ModelScope API 获取各 repo 的 master commit SHA 与关键文件
+   sha256，并与本地文件逐一比对通过（见 `config/model_revisions.json`）；
+   `scripts/prepare_external.py` 可按固定 revision 下载外部模型并校验。
+7. 许可归档：`licenses/` 已归档 23 个上游许可/模型卡/清单文件（见 `THIRD_PARTY_LICENSES.md`）；
+   **仍缺**官方 Confucius4-R2T2 `MODEL_LICENSE`（不在 ModelScope、GitHub raw 不可达；记录在
+   `licenses/Confucius4-R2T2.MODEL_LICENSE.MISSING.md`）以及项目自身 LICENSE（待负责人选择）。
+8. audio.cpp 构建命令已沉淀为 `scripts/build_audiocpp.sh`（自动架构/CUDA/GCC13 检测，
    默认含 `confucius4_r2t2`，支持 `--tts-only`/`--dry-run`）；源码 commit `11937ed` 与
    二进制 sha256 见上表。本次在独立目录 `/tmp/audiocpp-build-verify` 实际完成 553 目标
    完整构建（exit 0，产物 sha256 `23ca2209…`，`/health` 加载 `confucius4_r2t2` 成功，

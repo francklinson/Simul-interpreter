@@ -111,6 +111,8 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
 - [复现指南 REPRODUCING.md](REPRODUCING.md)：分层复现步骤、自检脚本、audio.cpp 构建、外部资产与仍存缺口
+- [模型来源与仅 ModelScope 方案](docs/model-sources.md)：各权重/代码从哪下载、哪些不在 ModelScope、离线打包与内部镜像流程
+- [第三方许可与模型版本归档](THIRD_PARTY_LICENSES.md)：固定 revision、许可文本归档（`licenses/`）、分发限制
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针、排障，以及**完全复现的环境/模型/库版本/许可边界（§9）**
 - [多卡弹性门户（P1）](docs/multi-gpu.md)：GPU 池/动态允许卡、bundle 租约、LRU 压力驱逐、空闲 TTL、队列/loading、3/8 卡与验收
 - [代码评审修复记录（2026-12-24）](docs/code-review-fixes-2026-12-24.md)
@@ -385,7 +387,9 @@ Caddy 在这里只负责 TLS 和反向代理，不负责访问控制；完整远
 ```bash
 cd ~/Audio/simul-interpreter
 ./scripts/install_envs.sh
-.venv/bin/python scripts/download_models.py all   # 固定上游可加 --revision <commit>
+.venv/bin/python scripts/download_models.py all --verify   # 按 config/model_revisions.json 固定 revision 并校验
+.venv/bin/python scripts/prepare_external.py --list-sources # 外部权重/代码来源与 ModelScope 可用性
+.venv/bin/python scripts/prepare_external.py --only cosy,confucius,seamless  # 可在 ModelScope 下载的部分
 ./scripts/build_audiocpp.sh                        # 首次/换卡时构建 audio.cpp
 ./scripts/install_ollama_mt.sh
 ./scripts/preflight_check.sh --level cascade       # 逐项自检
@@ -397,6 +401,11 @@ cd ~/Audio/simul-interpreter
 **新机器/同事复现前请先读 [REPRODUCING.md](REPRODUCING.md) 与
 [docs/deployment.md §9](docs/deployment.md#9-完全复现的边界环境模型下载库版本与外部资产)**：
 其中列出分层步骤、自检脚本、未随仓库提供的模型/外部工作区、库版本、数据与许可缺口。
+**如果目标服务器只能连 ModelScope**：项目模型 + CosyVoice3/Confucius/Seamless 权重可直接从
+ModelScope 固定 revision 下载；**SimulS2ST-Omni 权重、四个代码仓库、Python/PyTorch/CUDA 依赖
+不在 ModelScope**，需用 `scripts/pack_external_bundle.sh` 打包带入或上传到内部 ModelScope 仓库，
+Python 环境走内部 PyPI/离线 wheels；完整对照表与步骤见
+[docs/model-sources.md](docs/model-sources.md)。
 
 网关的端到端适配器额外使用 `python-socketio`/`aiohttp`，已写入
 `scripts/install_envs.sh`。SeamlessStreaming 服务位于独立工作区

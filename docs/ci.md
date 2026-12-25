@@ -72,9 +72,13 @@ workflow 也拆成与 `ci_check.sh` 等价的分步检查。后续推送 **`7420
   token 登录、alice 二次启动被配额拒绝、bob 排队并在 alice 停止后自动 active 通过
 - P2 共享推理层实测（单卡）：stream+cosy 同时 ready 共置（约 21.1GB）；cascade shared 正常；
   TTL 后 infra 停止、GPU 回到 1.3GB；管理面板 5 卡；3 卡装箱由 scheduler 模拟测试覆盖
-- 复现自检：`preflight_check.sh --level code` PASS；`--level cascade` / `--level all` PASS
-  （当前机器有 2–3 个 WARN：cmake 未装、download_manifest 未生成、env 文件缺失；
+- 复现自检：`preflight_check.sh --level code` PASS（含 `config/model_revisions.json` 与
+  `licenses/` 检查；当前唯一 WARN 是官方 Confucius `MODEL_LICENSE` 待补）；
+  `--level cascade` / `--level all` PASS（WARN：`download_manifest.json` 未生成、env 文件缺失；
   `--level multi-gpu` 在单卡上按预期 FAIL）
+- 外部资产脚本：`prepare_external.py --list-sources` / `--dry-run` 通过；`pack_external_bundle.sh
+  --code-only` 生成 141MB code bundle，并用 `prepare_external.py --code-bundle` 实测解包/
+  CosyVoice 补丁检测通过（未实际重下 18GB Simul 权重/21GB 项目权重）
 - GitHub Actions：`74208f1` → run 51799511297 **success**；`f6eaaae` → run 51799751944
   **success**；`878690c` → run 51800960089 **success**；`979c53d`（含 preflight 步骤）→
   run 51802413788 **success**（14 个检查步骤，含 `Preflight self-check (code level)`）。

@@ -15,7 +15,7 @@
 |---|---|---|---|
 | A. 代码/测试/CI | 任何开发机 | `./scripts/preflight_check.sh --level code` | 无需 GPU/模型；与 GitHub Actions 相同 |
 | B. 单卡级联 + P1 门户 | 24GB NVIDIA 卡 | `./scripts/preflight_check.sh --level cascade` | 需要模型、audio.cpp、Ollama |
-| C. 五种模式全量 | 24GB NVIDIA 卡 + 外部工作区 | `./scripts/preflight_check.sh --level all` | CosyVoice/Confucius/Seamless/Simul 需手工准备 |
+| C. 五种模式全量 | 24GB NVIDIA 卡 + 外部工作区 | `./scripts/preflight_check.sh --level all` | ModelScope 权重用 `prepare_external.py`；Simul/代码/Python env 见 §5 与 `docs/model-sources.md` |
 | D. 8×4090/3 卡多卡 | 3 张以上 24GB 卡 | `./scripts/preflight_check.sh --level multi-gpu` | P1/P2 逻辑已有模拟测试；**真实多卡未验收** |
 
 自检脚本逐项打印 `[PASS]/[WARN]/[FAIL]/[INFO]`，退出码：0 = 无 FAIL（`--strict` 时 WARN 也算失败），
@@ -148,6 +148,31 @@ cosy 8.8 / simul 16GB；单卡实测 stream+cosy 同时 active（约 21.1GB）�
 
 ## 5. 步骤 C：五种模式全量（外部工作区）
 
+新增了外部资产准备脚本（2026-12-25）：
+
+```bash
+# 查看每个权重/代码的来源、ModelScope 可用性、固定 revision 与许可
+.venv/bin/python scripts/prepare_external.py --list-sources
+
+# 可直接从 ModelScope 下载（固定 revision + 关键文件 SHA-256 校验）：
+.venv/bin/python scripts/prepare_external.py --only cosy,confucius,seamless
+# 若目标机只能连 ModelScope，Simul 权重（HF-only）与全部代码仓库需离线/内部镜像：
+#   打包机：./scripts/pack_external_bundle.sh    -> dist/external-bundle/
+#   目标机：.venv/bin/python scripts/prepare_external.py \
+#             --code-bundle /path/external-code.tar.gz --simul-bundle /path/simul-weights.tar.gz
+#   或上传到内部 ModelScope 仓库后：--code-model ORG/REPO --simul-model ORG/REPO --simul-file simul-weights.tar.gz
+```
+
+固定 revision 与许可归档：`config/model_revisions.json`、`THIRD_PARTY_LICENSES.md`、`licenses/`；
+完整来源/仅 ModelScope 方案见 [docs/model-sources.md](docs/model-sources.md)。
+
+> **仅 ModelScope 的重要限制**：SimulS2ST-Omni 权重不在 ModelScope（HF-only）；audio.cpp、
+> CosyVoice、seamless_communication、SimulS2ST-Omni 四个代码仓库不在 ModelScope；Python 包、
+> PyTorch CUDA wheel、CUDA 工具链与系统依赖也不在 ModelScope。仅放行 ModelScope 时，模型
+> 权重可固定 revision 下载，但代码/Simul 权重需离线包或内部 ModelScope 镜像，Python 环境需
+> 内部 PyPI/离线 wheels/预置环境。官方 Confucius4-R2T2 `MODEL_LICENSE` 也不在 ModelScope
+> （需单独带入；见 `licenses/Confucius4-R2T2.MODEL_LICENSE.MISSING.md`）。
+
 仓库不包含以下工作区/权重的一键安装；按对应文档准备后，运行
 `./scripts/preflight_check.sh --level all` 应无 FAIL：
 
@@ -181,8 +206,18 @@ cosy 8.8 / simul 16GB；单卡实测 stream+cosy 同时 active（约 21.1GB）�
 
 ## 8. 本次已修掉的缺口 vs 仍存在的缺口
 
-**已修（本次提交）**
+**已修（本轮及上一轮）**
 
+- 新增 `scripts/prepare_external.py`：按 `config/model_revisions.json` 从 ModelScope 固定 revision
+  下载 CosyVoice3/Confucius/Seamless 并校验；支持离线 `--code-bundle`/`--simul-bundle`、内部
+  ModelScope `--code-model`/`--simul-model`；自动归档 code bundle 里的 `MODEL_LICENSE`。
+- 新增 `scripts/pack_external_bundle.sh`：生成 `external-code.tar.gz`（约 141MB）与
+  `simul-weights.tar.gz`（约 18GB），供仅 ModelScope 目标机使用；已实测 code bundle 打包/解包
+  与 CosyVoice 补丁检测。
+- 新增 `config/model_revisions.json`（6 项目模型 + 4 外部权重固定 revision/关键文件 sha256 +
+  4 个代码 commit）、`THIRD_PARTY_LICENSES.md`、`licenses/`（23 个许可/模型卡/清单文件）与
+  `docs/model-sources.md`；本地关键权重哈希与 ModelScope 固定 revision 文件哈希逐一比对通过。
+- `download_models.py` 默认使用锁文件 revision，支持 `--verify`/`--dry-run`、写 manifest。
 - `config/audiocpp-stream-asr.json`：个人绝对路径 → 相对路径（`../../cascade-research/...`），
   保留 `SIMUL_STREAM_ASR_CONFIG`/`SIMUL_STREAM_ASR_MODEL_PATH` 覆盖；自检会验证解析。
 - `scripts/research/*.py`：去掉 `/home/zhouchenghao/...` 硬编码，改用 `SIMUL_PROJECT_ROOT` /
@@ -199,12 +234,14 @@ cosy 8.8 / simul 16GB；单卡实测 stream+cosy 同时 active（约 21.1GB）�
 
 | 缺口 | 原因/现状 | 建议 |
 |---|---|---|
-| CosyVoice/Confucius/Seamless/Simul 外部工作区 | 仓库外代码/权重/环境，许可各不同 | 按 §5 文档手工准备；后续可补 setup 脚本/离线包 |
-| 模型 revision 未固定 | 上游 commit 未确认；本次只支持 `--revision` 并记录 manifest | 确认上游 commit 后写入发布记录并固定下载；补哈希校验 |
-| 依赖 lockfile | 多套 venv + system-site-packages，未全量锁定 | 导出网关/MT/Cosy 等环境 lock；补 CUDA/torch 组合矩阵 |
+| SimulS2ST-Omni 权重不在 ModelScope | HF-only（18GB）；`prepare_external.py` 已支持 `--simul-bundle`/`--simul-model` | 打包带入或上传内部 ModelScope 镜像 |
+| 四个代码仓库不在 ModelScope | audio.cpp/CosyVoice/seamless_communication/SimulS2ST-Omni；`pack_external_bundle.sh` + `prepare_external.py` 已支持离线包/内部镜像 | 打包带入或内部 ModelScope 仓库；`--allow-git` 仅限能出公网的机器 |
+| 外部 Python 环境 | Cosy/Seamless/Simul 独立 env 的 pip 依赖不在 ModelScope | 内部 PyPI 镜像/离线 wheelhouse/预置 venv 包；`prepare_external.py` 不创建 env |
+| 官方 Confucius MODEL_LICENSE | ModelScope 仓库无该文件、GitHub raw 不可达 | 从可访问 GitHub 的机器带入 `licenses/Confucius4-R2T2.MODEL_LICENSE`；当前已记录 MISSING 说明 |
+| 依赖 lockfile | 多套 venv + system-site-packages，未全量锁定（cmake/ninja/modelscope 已 pin） | 导出网关/MT/Cosy 等环境 lock；补 CUDA/torch 组合矩阵 |
 | 真实 8×4090/3 卡验收 | 仅单卡 3090 + 模拟调度 | 在目标机器跑 `--level multi-gpu`、验收与压测，记录显存/OOM/动态删卡 |
 | 历史基准/原始音频 | 原始非真人音频丢失；数字随硬件漂移 | 以 fixtures + 本机复测为准；保留重建说明 |
-| 许可与项目 LICENSE | Confucius=NetEase，Seamless=CC-BY-NC；仓库无项目级 LICENSE | 归档上游许可；补项目 LICENSE/第三方声明 |
+| 项目 LICENSE | 仓库无项目级 LICENSE | 由项目负责人选择并补 LICENSE；第三方已在 `licenses/` 归档 |
 | 多卡/P2 限制 | 只共享 infra；ASR/Cosy/Seamless/Simul 仍每 bundle；无每模式副本 | 见 docs/multi-gpu.md §9/§10 |
 
 ## 9. 上机自检顺序

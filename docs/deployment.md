@@ -510,6 +510,15 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 | `mt` / `mt_quality` | Hy-MT2-1.8B / Hy-MT2-7B-GGUF（Q4_K_M） | 3.9 / 4.6GB | 是 |
 | 全部 | `.venv/bin/python scripts/download_models.py all`（可加 `--revision <commit>`） | ~21GB | 是（支持 `--revision` + `models/download_manifest.json`） |
 
+**获取外部资产的脚本（2026-12-25 新增）**：
+- `scripts/prepare_external.py`：按 `config/model_revisions.json` 固定 revision 从 ModelScope
+  下载 CosyVoice3 / Confucius4-R2T2 / SeamlessStreaming 并校验 key files；支持离线 `--code-bundle`/
+  `--simul-bundle` 或内部 ModelScope `--code-model`/`--simul-model`；`--list-sources` 打印来源。
+- `scripts/pack_external_bundle.sh`：打包 `external-code.tar.gz`（约 141MB）与
+  `simul-weights.tar.gz`（约 18GB），用于仅 ModelScope 目标机。
+- 权重/代码来源与“仅 ModelScope”可行性总表见 [model-sources.md](model-sources.md)；
+  固定 revision 与许可归档见 `config/model_revisions.json`、`THIRD_PARTY_LICENSES.md`、`licenses/`。
+
 **未覆盖的资产**（不在 `models/`、不在 Git；`download_models.py` 不会下载）：
 
 | 资产 | 路径/来源 | 体积 | 现状/步骤 | 缺口 |
@@ -602,7 +611,7 @@ MT 回退：把 `SIMUL_MT_BACKEND` 设为 `transformers` 并重启
 | Confucius4-R2T2 | **NetEase Model Use License**（非 Apache；`license: other`） | **不可当作 Apache 随意再分发/商用**；上线前复核 |
 | SeamlessStreaming | 代码/权重 **CC-BY-NC-4.0**（研究用途） | 非商用；对外使用需评估 |
 | SimulS2ST-Omni | 代码 MIT、权重 Apache-2.0（按上游 README） | 按上游条款；工作区不入库 |
-| 本仓库代码/文档 | 仓库当前未附项目级 LICENSE 文件；分发前需明确项目许可 | 建议补充 LICENSE/第三方声明 |
+| 本仓库代码/文档 | 仓库当前未附项目级 LICENSE 文件；分发前需明确项目许可 | 第三方许可/模型卡已归档 `licenses/` + `THIRD_PARTY_LICENSES.md`；项目 LICENSE 待负责人选择 |
 | 模型/数据集/用户 token/音频 | 用户数据不出机；token/Caddy/env 不入 Git | 禁止提交/镜像内置 |
 
 ### 9.8 按等级复现的推荐步骤
@@ -637,11 +646,19 @@ python -m unittest discover -s tests       # 无模型时 131 tests，2 skipped
 7. 期望：`/api/ready`=200、`ready=true`；级联首音约 0.7s 级（本机）；131 tests 通过；无模型
    的 CI 不覆盖此级。
 
-**C. 五种模式全量**：在 B 基础上按 `docs/cosyvoice-mode.md`、
-`docs/cascade-stream-mode.md`、`docs/e2e-reproduction-2026-12-22.md`、
-`docs/simuls2st-mode.md` 准备 CosyVoice env/权重、Confucius 权重、Seamless/Simul 外部工作区；
-audio.cpp 重建含 `confucius4_r2t2`；逐模式跑 `acceptance_check.sh` 与 `frontend_portal_smoke.py`；
-确认许可。当前仓库不提供这些工作区的一键安装。
+**C. 五种模式全量**：在 B 基础上：
+
+```bash
+.venv/bin/python scripts/prepare_external.py --list-sources
+.venv/bin/python scripts/prepare_external.py --only cosy,confucius,seamless   # ModelScope 可直接下载
+# 仅 ModelScope 目标机：打包机跑 ./scripts/pack_external_bundle.sh，目标机 --code-bundle/--simul-bundle
+# 或上传内部 ModelScope 仓库后 --code-model/--simul-model（见 docs/model-sources.md）
+```
+
+再按 `docs/cosyvoice-mode.md`、`docs/cascade-stream-mode.md`、
+`docs/e2e-reproduction-2026-12-22.md`、`docs/simuls2st-mode.md` 准备外部 Python env（不在
+ModelScope，需内部 PyPI/离线 wheels/预置环境）；audio.cpp 重建用 `build_audiocpp.sh`（默认含
+`confucius4_r2t2`）；逐模式跑 `acceptance_check.sh` 与 `frontend_portal_smoke.py`；确认许可。
 
 **D. 多卡/P2**：`SIMUL_GPU_POOL` 或 `SIMUL_GPU_POOL_FILE` 配允许卡；
 `SIMUL_SHARED_INFRA=1` 启用 P2 共享层；验证 3 卡/8 卡、动态删卡、OOM、显存峰值前，
@@ -659,17 +676,23 @@ audio.cpp 重建含 `confucius4_r2t2`；逐模式跑 `acceptance_check.sh` 与 `
 - 新增 `scripts/build_audiocpp.sh`（audio.cpp 构建，自动架构/CUDA/编译器，TTS/全量，`--dry-run`）；
   已在独立目录实际构建 553 目标成功并加载 `confucius4_r2t2`（产物 sha256 `23ca2209…`，未覆盖现有二进制）；
 - 新增 `scripts/preflight_check.sh`（code/cascade/all/multi-gpu 四级自检，接入 CI 的 code 级）；
-- 新增 [REPRODUCING.md](../REPRODUCING.md)。
+- 新增 [REPRODUCING.md](../REPRODUCING.md)；
+- 新增 `scripts/prepare_external.py` + `scripts/pack_external_bundle.sh`（ModelScope 优先的外部资产
+  准备/离线打包；已实测 code bundle 打包/解包与 CosyVoice 补丁检测）；
+- 新增 `config/model_revisions.json`（固定 revision + 关键文件 sha256）、`THIRD_PARTY_LICENSES.md`、
+  `licenses/`（23 个许可/模型卡/清单），以及 `docs/model-sources.md`；本地权重哈希与 ModelScope
+  固定 revision 文件哈希逐一比对通过；`download_models.py` 默认用锁文件 revision 并支持 `--verify`。
 
 **仍需补齐（按优先级）**
 
 | 优先级 | 缺口 | 影响 | 建议 |
 |---|---|---|---|
-| **P0** | 外部工作区无仓库内安装脚本（Confucius/Cosy/Seamless/Simul） | C 级不可一键复现 | 增加分模式 setup 脚本/离线包；记录外部 repo commit/权重 revision/哈希 |
-| **P0** | 模型 revision 未固定（脚本支持 `--revision`，但上游 commit 待确认）；无自动哈希校验 | 模型可能漂移；结果不可比 | 确认上游 commit 后固定下载并校验 sha256；写入发布记录 |
-| **P0** | 无完整 lockfile；system-site-packages；多套环境 | 版本漂移 | 导出网关/MT/Cosy/Seamless/Simul 的 lock；记录 CUDA/torch 组合 |
+| **P0** | SimulS2ST-Omni 权重不在 ModelScope（HF-only） | 仅 ModelScope 无法直接获取 | 用 `pack_external_bundle.sh` 离线带入或上传内部 ModelScope 镜像；脚本已支持 |
+| **P0** | 四个代码仓库不在 ModelScope | 仅 ModelScope 无法 clone | `pack_external_bundle.sh` + `prepare_external.py --code-bundle/--code-model`；`--allow-git` 仅限能出公网 |
+| **P0** | 外部 Python env（Cosy/Seamless/Simul）依赖不在 ModelScope；无完整 lockfile | 仅 ModelScope 无法从零 pip 安装；版本漂移 | 内部 PyPI/离线 wheels/预置 venv；导出各环境 lock；记录 CUDA/torch 组合 |
+| **P1** | 官方 Confucius4-R2T2 `MODEL_LICENSE` 未归档 | 对外分发/合规风险 | 从可访问 GitHub 的机器带入 `licenses/Confucius4-R2T2.MODEL_LICENSE`；当前为 MISSING 说明 |
+| **P1** | 项目自身 LICENSE 未定 | 分发/合规风险 | 项目负责人选择并补 LICENSE；第三方已归档 `licenses/` |
 | **P1** | 基准原始用例丢失、历史数字不可逐毫秒复现 | 旧数字对照误导 | 固定 fixtures（已做）并标注历史口径；保留真人同源 A/B |
-| **P1** | 许可归档不完整（Confucius/Cosy/项目 LICENSE） | 对外分发/合规风险 | 归档 `MODEL_LICENSE`/上游许可；补项目 LICENSE 与第三方声明 |
 | **P2** | 无 GPU 集成 CI；多卡真实验收缺失 | 不能证明真实多卡/OOM | 增加可选 GPU runner 验收；记录 3/8 卡验收报告 |
 | **P2** | 外部目录布局仍默认 `~/Audio`（部分脚本/systemd 假设） | 迁移成本 | 统一 `SIMUL_HOME`/路径 env 与配置模板 |
 
@@ -682,6 +705,7 @@ audio.cpp 重建含 `confucius4_r2t2`；逐模式跑 `acceptance_check.sh` 与 `
 ./scripts/preflight_check.sh --level all         # 五模式全量（含外部工作区）
 ./scripts/preflight_check.sh --level multi-gpu   # 3/8 卡目标（单卡会 FAIL）
 ./scripts/preflight_check.sh --level cascade --run-tests
+.venv/bin/python scripts/prepare_external.py --list-sources   # 权重/代码来源与 ModelScope 可用性
 
 # 等价手工核对（脚本已覆盖，便于排障）
 nvidia-smi; nvcc --version; gcc-13 --version; cmake --version; ninja --version

@@ -141,6 +141,41 @@ PYCHECK
   else
     fail "personal /home paths remain in code/config: $(printf '%s' "$personal_hits" | head -1)"
   fi
+  section "Model revisions and license archive"
+  if "$PY" - "$PROJECT/config/model_revisions.json" <<'PYCHECK' 2>/dev/null
+import json, sys
+d=json.load(open(sys.argv[1]))
+assert d.get("schema") == 1
+assert len(d.get("project_models", [])) >= 6
+assert len(d.get("external_models", [])) >= 4
+assert all(m.get("revision") for m in d["project_models"])
+PYCHECK
+  then
+    ok "config/model_revisions.json present and parseable (pinned revisions)"
+    info "$("$PY" - "$PROJECT/config/model_revisions.json" <<'PYINFO'
+import json, sys
+d=json.load(open(sys.argv[1]))
+print(f"project models={len(d['project_models'])}, external models={len(d['external_models'])}, code repos={len(d['external_code'])}")
+PYINFO
+)"
+  else
+    fail "config/model_revisions.json missing/invalid; model revisions are not pinned"
+  fi
+  if [[ -f "$PROJECT/THIRD_PARTY_LICENSES.md" && -f "$PROJECT/licenses/Apache-2.0.txt" ]]; then
+    n="$(find "$PROJECT/licenses" -maxdepth 1 -type f | wc -l | tr -d ' ')"
+    ok "license archive present: licenses/ ($n files) + THIRD_PARTY_LICENSES.md"
+  else
+    fail "license archive missing (licenses/ or THIRD_PARTY_LICENSES.md)"
+  fi
+  if [[ -f "$PROJECT/licenses/Confucius4-R2T2.MODEL_LICENSE" ]]; then
+    ok "official Confucius4-R2T2 MODEL_LICENSE archived"
+  else
+    warn "official Confucius4-R2T2 MODEL_LICENSE not archived (not hosted on ModelScope; see licenses/Confucius4-R2T2.MODEL_LICENSE.MISSING.md)"
+  fi
+  if [[ -f "$PROJECT/licenses/Confucius4-R2T2.MODEL_LICENSE.MISSING.md" ]]; then
+    ok "Confucius MODEL_LICENSE missing-status documented"
+  fi
+  info "Sources/ModelScope-only plan: docs/model-sources.md; external prep: scripts/prepare_external.py --list-sources"
   info "Full runtime/asset checks: ./scripts/preflight_check.sh --level cascade|all|multi-gpu"
   if [[ "$RUN_TESTS" == "1" ]]; then
     section "Unit tests"
