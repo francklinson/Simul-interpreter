@@ -2,7 +2,7 @@
 
 ![CosyVoice3 方言 / 音色克隆模式](images/cosyvoice-mode-2026-12-24.png)
 
-页面「翻译模式」新增可选的第 4 个模式：**级联（方言 / 音色克隆）**。
+页面「翻译模式」新增可选的第 5 个模式：**级联（方言 / 音色克隆）**。
 它仍是级联（ASR → MT → TTS），不是端到端模型；与标准级联的区别是 TTS 改用
 [Fun-CosyVoice3-0.5B-2512](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512)，
 并提供 **17 种中文方言输出** 和 **用源说话人第一段语音做音色克隆**。

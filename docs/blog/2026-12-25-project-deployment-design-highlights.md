@@ -1,0 +1,802 @@
+# 本地同声传译项目：部署方式、系统设计与工程亮点
+
+> 博文写作底稿 · 2026-12-25 · 对应代码 `c7ba536`（当前 profile：`cascade-stream`）
+>
+> **使用说明**：本文不是一篇可以直接发布的成稿，而是给博文写作准备的"素材库 + 骨架"。
+> 第 0 节是一页速览；第 1–9 节是技术事实与实测数据；第 10 节给出选题、结构、Demo
+> 脚本和表述红线；第 11–12 节是边界与原始资料。文中的数字都能在仓库文档/JSON 中
+> 找到出处；写作时可按目标读者裁剪。
+
+---
+
+## 0. 一页速览
+
+**一句话**：在单张 RTX 3090 24GB 上，完全本地运行一套支持**五种模式**的实时同声传译
+系统——从标准级联、端到端模型，到"首音早于说完"的流式级联与方言/音色克隆——并配有
+离线部署、访问令牌、单会话排队、观测与验收。
+
+**关键数字（当前版本）**
+
+| 指标 | 数值 |
+|---|---:|
+| 标准级联首音（VAD fast + MT context=2） | P50 **729 ms**，P90 **742 ms**（5 用例，15 轮） |
+| 同源真人用例首音 | 923.8 ms → **742.6 ms**（-19.6%） |
+| 流式级联首音（7.44 s 中文→英文） | **3.47–3.49 s**，早于说完约 **3.95 s** |
+| 流式级联短句（4.14 s 英→中） | 首音 4.074 s，仅早于说完 0.066 s |
+| CosyVoice 首块 / 完整合成 | 约 **1.26–1.61 s** / 1.4–2.5 s |
+| 显存占用（单卡 24GB） | stream 约 13GB；CosyVoice 约 14.5GB；Simul 约 15GB；级联+Seamless 约 19–20GB |
+| 模型/权重体积 | 仓库内模型 21GB；研究权重 18GB；外部 Seamless 15GB / Simul 19GB |
+| 模式切换 | 约 **6–20 s**（自动切栈并重载页面） |
+| 自动化检查 | **64 tests**；ruff + mypy + 前端冒烟 + 排队 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
+
+**三个真正的卖点**
+
+1. **不是"把模型串起来"，而是把延迟拆开做工程**：TTS 流式化、VAD/MT 调参、流式
+   ASR 稳定前缀、浏览器 WebAudio 输出，每一步都有数据闭环。
+2. **五种模式 + 一套产品壳**：同一页面、同一鉴权、同一会话协议；24GB 单卡通过
+   profile 切换共存，而不是要求多卡/多机。
+3. **可运维的本地服务**：Caddy + 应用令牌、登录限流、Origin 校验、FIFO 排队、
+   健康探针、Prometheus、验收脚本、CI、模型清单与许可记录。
+
+**可用的标题方向**
+
+- 《一张 24GB 显卡上的本地同传：五种模式、多套运行时与 0.73 秒首音》
+- 《从 0.87 秒到"首音早于说完"：本地同声传译的延迟工程（续）》
+- 《不上云的同传服务：部署、安全、排队与踩坑复盘》
+- 《为什么我没有把所有模型塞进一个进程：本地同传的工程取舍》
+
+---
+
+## 1. 项目起源与目标
+
+### 1.1 要解决的问题
+
+- **不能出网**：会议/访谈内容敏感，音频、字幕、译文都不能离开本机。
+- **要能听、能看、能选设备**：浏览器显示双语字幕，译文用本机 TTS 合成，并播放到
+  用户选择的耳机（`setSinkId`），而不是强迫使用系统默认输出。
+- **要低延迟**：说话人说完后尽快听到译文；进一步尝试在说话过程中就出声。
+- **要一台机器跑起来**：单张 RTX 3090 24GB，不依赖云端 API。
+- **要多模式可切换**：不同场景对语言、音色、延迟、模型能力要求不同，不能只做一种。
+
+### 1.2 非目标 / 边界
+
+- 不是严格意义的逐字同传：标准级联是**句级准实时**；流式级联是实验性稳定前缀增量；
+  两者都依赖 VAD/提交策略，不是"每个字实时翻译"。
+- 不是多人同时说话的真并发：当前是**单活跃会话 + FIFO 排队轮流**（见 §5.6）。
+- 不是公网多租户 SaaS：认证是共享 token，无每用户账号/独立配额；默认只绑定回环地址。
+- 不是"所有模型都常驻"：24GB 放不下全部五种模式，靠 profile 切换释放旧模型。
+
+### 1.3 大致演进时间线
+
+| 时间 | 进展 |
+|---|---|
+| 2026-12-17/18 | 初始级联 + 浏览器 WebAudio + audio.cpp 流式 TTS；首音从 2.6s 降到 0.8s（见旧博文） |
+| 2026-12-21 | 开源数据评测、模型 A/B、生产验收；Caddy + token 首次远程形态验证 |
+| 2026-12-22 | SeamlessStreaming 端到端模式接入；候选方案调研 |
+| 2026-12-23 | SimulS2ST-Omni 中英端到端接入；VAD/MT context 实验；CosyVoice 调研 |
+| 2026-12-24 | CosyVoice3 方言/克隆模式；cascade-stream 流式级联；VAD fast 与 MT context=2 成为默认 |
+| 2026-12-25 | 代码评审 P0/P1 修复；Caddy 远程形态复验；模型清单；CI/lint/前端冒烟；默认值基准；多人 FIFO 排队 |
+
+> 注：更早的 3 模式版本有独立文章
+> [从 2.6 秒到 0.8 秒](../blog/2026-12-18-local-simultaneous-interpretation.md)；
+> 本文覆盖的是演进后的五模式版本。
+
+---
+
+## 2. 系统总览
+
+### 2.1 架构图
+
+```mermaid
+flowchart LR
+    B["浏览器<br/>16 kHz PCM 采集 / WebAudio 输出"]
+    C["Caddy<br/>TLS / 反向代理"]
+    G["网关 8765<br/>FastAPI / WS / 鉴权 / 排队 / 模式切换"]
+
+    ASR["Qwen3-ASR 1.7B<br/>（网关进程内）"]
+    MT["Hy-MT2 7B Q4<br/>MT 适配器 8002 → Ollama 11434"]
+    TTS["audio.cpp Qwen3-TTS 0.6B<br/>流式 PCM 8093"]
+    S1["SeamlessStreaming<br/>8000"]
+    S2["SimulS2ST-Omni<br/>8766"]
+    S3["Confucius4-R2T2<br/>流式 ASR 8094"]
+    S4["CosyVoice3 0.5B<br/>8095"]
+
+    B -->|"https / wss"| C --> G
+    G --> ASR
+    G --> MT
+    G --> TTS
+    G -.->|"mode=e2e"| S1
+    G -.->|"mode=simul"| S2
+    G -.->|"mode=cascade-stream"| S3
+    G -.->|"mode=cosyvoice"| S4
+    G -->|"字幕 / PCM / 状态"| B
+
+    classDef prox fill:#fde68a,stroke:#b45309,color:#111;
+    class C prox;
+```
+
+- 所有模型服务只监听 `127.0.0.1`；公网只暴露 Caddy 的 443（或内网 8443）。
+- 浏览器只需要连一个 8765 网关；鉴权、会话、模式切换、排队都在网关统一处理。
+- 当前默认 profile 是 `cascade-stream`；`cascade`/`e2e` 共享 cascade profile，其余模式
+  各有独立 profile，互切时由 `POST /api/mode` 自动调用切换脚本并重载页面。
+
+### 2.2 服务与端口
+
+| 单元 | 端口 | 作用 | 何时加载 |
+|---|---:|---|---|
+| `simul-interpreter.service` | 8765 | 标准级联/Seamless 网关；进程内 Qwen3-ASR 1.7B + Python Qwen3-TTS 回退 | cascade profile |
+| `simul-interpreter-mt.service` | 8002 | Hy-MT2 HTTP 适配器（默认 Ollama 7B） | 多种 profile |
+| 系统 `ollama.service` | 11434 | 常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`） | 常驻 |
+| `simul-interpreter-audiocpp.service` | 8093 | audio.cpp Qwen3-TTS 0.6B 流式 | cascade / stream |
+| `simul-interpreter-seamless.service` | 8000 | SeamlessStreaming 实时服务 | cascade profile |
+| `simul-interpreter-simul.service` | 8766 | SimulS2ST-Omni 3B 模型服务 | simul profile |
+| `simul-interpreter-simul-gateway.service` | 8765 | Simul 网关（不加载级联 ASR/TTS） | simul profile |
+| `simul-interpreter-cosyvoice.service` | 8095 | CosyVoice3 TTS | cosyvoice profile |
+| `simul-interpreter-cosyvoice-gateway.service` | 8765 | Cosy 网关 | cosyvoice profile |
+| `simul-interpreter-stream-asr.service` | 8094 | audio.cpp + Confucius4-R2T2 流式 ASR | cascade-stream profile |
+| `simul-interpreter-stream-gateway.service` | 8765 | 流式级联网关 | cascade-stream profile |
+
+> 同一时间只运行一个 profile 的 8765 网关；各 profile 其余模型服务按需启动/停止。
+
+### 2.3 五种模式一览
+
+| 模式 | 技术路线 | 目标语言 | 源语言/音色 | 首音特征 | 显存 | 最适合 |
+|---|---|---|---:|---|---:|---|
+| 级联（标准） | Qwen3-ASR → Hy-MT2 → audio.cpp TTS | 10 种 | 23 源语言；9 音色 | 说完后 P50 ~0.73s | ~19GB（含 Seamless） | 通用、稳定、可回退 |
+| 流式级联（实验） | Confucius4-R2T2 流式 ASR → 增量 MT → 流式 TTS | 10 种（主验中英） | 23 源语言；9 音色 | 可早于说完；7.44s 音频首音 3.47s | ~13GB | 低延迟中英、边听边译 |
+| 端到端 Seamless | SeamlessStreaming 直接语音→语音 | 36 种 | 自动识别；无音色/仅译文 | 模型流式输出 | ~21GB（与级联同栈） | 多语种/研究探索 |
+| 端到端 SimulS2ST-Omni | Qwen2.5-Omni-3B + OmniTalker/VoiceBox/Vocos | 仅中↔英 | 目标决定方向；无音色选择 | ~2.78s（含约 2s 缓冲） | ~15GB | 中英双向、真实同传体验 |
+| CosyVoice 方言/克隆 | Qwen3-ASR → Hy-MT2 → CosyVoice3 | 9 标准（无葡）+17 方言 | 23 源语言；首段源音克隆 | TTS 首块 1.26–1.61s | ~14.5GB | 方言输出、音色克隆 |
+
+### 2.4 为什么是多进程、多运行时
+
+这不是"过度设计"，而是依赖冲突与显存预算共同决定：
+
+- Qwen3-ASR / Python Qwen3-TTS 需要 `transformers==4.57.x`（网关环境为 4.57.6）；
+- Hy-MT2 的 transformers 后端需要更高的 transformers，因此单独 HTTP 适配器；生产用
+  **Ollama + 7B Q4_K_M**，兼顾质量和 24GB 显存；
+- CosyVoice3 必须固定在 `transformers==4.51.3`（5.x 会输出乱码），且使用独立
+  Python 环境与自定义 CUDA 依赖；
+- audio.cpp 用 C++/CUDA 直接流式生成 PCM，不依赖 Python 音频生成速度；与 Python
+  Qwen3-TTS 共享同一份 0.6B 权重文件；
+- SeamlessStreaming 需要旧 fairseq2/Python 3.9 环境，与级联栈隔离；
+- SimulS2ST-Omni 是外部官方仓库/环境，按需单独启动。
+
+**结果**：一个网关进程内同时加载 ASR + Python TTS 回退 + Seamless，再加上独立 MT、
+audio.cpp，就已经接近 19–20GB；五种模式不可能全常驻，profile 切换是必然设计。
+
+---
+
+## 3. 五种模式的设计与实测
+
+### 3.1 标准级联（默认生产路径，当前代码保留）
+
+**链路**：VAD 切段 → 整段 ASR → 整段 MT → 流式 TTS → 浏览器 WebAudio 播放。
+
+- VAD：Silero；当前默认 `fast` = **400ms** 静音确认、最长段 5.5s；`balanced` 550ms /
+  `accurate` 700ms 可配。VAD 是标准级联首音中最大的固定等待。
+- ASR：Qwen3-ASR-1.7B（Python，网关进程内），约 **160–220ms**。
+- MT：Hy-MT2-7B Q4_K_M（Ollama），约 **140–215ms**；当前默认带最近 2 段上下文。
+- TTS：audio.cpp Qwen3-TTS-0.6B 流式，首块约 **17–27ms**（历史基线）；完整合成
+  约 0.6–1.1s，不影响首音但影响总耗时/后续段排队。
+- 回退：audio.cpp 不可用 → 整段合成（首音会回到约 2.4–3.3s）；Python Qwen3-TTS
+  保留；MT 可切回 Hy-MT2-1.8B。
+
+**当前默认复测**（2026-12-25，VAD fast + context=2，用例重建说明见
+[基准 fixture](../../scripts/fixtures/benchmark/README.md)）：
+
+| 指标 | 5 用例 / 15 轮 |
+|---|---:|
+| 首音 P50 / P90 | **729.0 / 742.2 ms** |
+| 首音范围 | 686.1–744.3 ms |
+| 首个原文 P50 | 533.4 ms |
+| 首个译文 P50 | 713.1 ms |
+| 同源真人用例首音 | 923.8 → **742.6 ms**（-19.6%） |
+
+历史对照：2026-12-21 旧默认（balanced 550ms、context=0、TTS 1.7B 质量档）P50 865.2 /
+P90 922.8ms；0.6B TTS 基线 829.8 / 929.0ms；最初 Python 整段 TTS 为 2574.7 / 3326.5ms。
+详见 [performance.md](../performance.md)。
+
+### 3.2 流式级联 `cascade-stream`（实验）
+
+**动机**：Qwen3-ASR 在 audio.cpp 的 streaming 是 buffered，不能提前出字；改用
+**Confucius4-R2T2**（网易有道，基于 Qwen3-ASR-1.7B 的 LSP 稳定前缀流式微调）后，
+可以边听边提交。
+
+**链路**：浏览器 PCM → 网关 → audio.cpp live ASR（8094，320ms chunk，SSE 增量）→
+标点/稳定前缀提交 → Hy-MT2 → audio.cpp TTS（8093）→ 浏览器。
+
+**提交策略**：
+
+1. 每个 delta 后，取未提交文本中最后一个标点（`。！？，；：.!?,;:`）之前的部分提交；
+2. 若约 **0.55s** 没有新文本且未提交片段 ≥4 字，作为稳定前缀提交；
+3. 停止时提交剩余文本，等待 final ASR/TTS 后 `done`。
+
+**实测**（7.44s 中文→英文，当前连接/环境）：
+
+| 事件 | 时间 |
+|---|---:|
+| 首个 ASR partial（直连 audio.cpp 实测；原型记录 2.08s） | 约 2.6s |
+| 首个提交/原文 | 3.29–3.31s |
+| 首个译文 | 3.44–3.47s |
+| 首音 | **3.466–3.489s**（早于说完约 3.95s） |
+| 共提交段 | 5 段（3.31/5.26/7.76/9.00/10.05s） |
+| 首音前 MT+TTS | 约 0.15s |
+
+- 4.14s 英→中首音 4.074s，仅早于说完 0.066s：短句收益有限，长句更明显。
+- 3s 中途停止：正常提交剩余文本、翻译、TTS、`done`，无卡死。
+- 首个 partial → 提交约 0.67s，是首音前最大的"策略等待"；见 §6 优化空间。
+
+**限制**：主要优化中英，其他目标语言为跨语言迁移未系统验证；译文按标点/稳定窗口
+切分，可能碎片化（如"使得巨龟 / 成为克隆群岛主主要 / 的食草动物"）；没有未提交
+文本的 partial 字幕，也没有稳定前缀重译/修订；TTS 与识别并行，建议耳机；权重许可为
+**NetEase Model Use License**（非 Apache），上线前必须复核。详见
+[cascade-stream-mode.md](../cascade-stream-mode.md)。
+
+### 3.3 端到端 SeamlessStreaming（实验）
+
+- 浏览器 → 网关 8765 → Socket.IO → 本机 SeamlessStreaming（8000，独立 Python 3.9 /
+  fairseq2 环境）；网关把 32ms 帧聚合成 **200ms** 批量（更小帧会重复译文）。
+- 目标 **36 种**；源语言自动识别；只有译文，不提供级联的源语言/音色/TTS 开关；
+  `noiseSuppression` 默认开启；`echoCancellation` 关闭。
+- 权重/代码许可为 **CC-BY-NC-4.0**（研究用途）；日语目标在当前权重上不稳定（乱码/
+  重复/混合语言），中文→日语请用级联；中文方言仅明确支持粤语作为源语。
+- 与级联同栈同时运行约 21GB，因此纳入 cascade profile，页面切换即时完成。
+
+### 3.4 端到端 SimulS2ST-Omni（中英）
+
+- 独立 profile；上游是官方 demo server（Qwen2.5-Omni-3B Thinker + OmniTalker +
+  VoiceBox + Vocos）；网关 `simul_session.py` 复用网页/鉴权/播放协议。
+- 仅中→英 / 英→中，由目标语言决定方向；每个 VAD 语音段开独立上游连接，32ms 帧
+  聚合成 200ms 批量；VAD 分段避免静音被模型继续"续写"。
+- 之前出现过"说完不停止、模型递归复读"的问题：根因是静音持续喂给模型且不按段
+  发 EOS；改成按 VAD 段处理、段尾补 EOS 后解决。
+- 历史测试首音约 **2.78s**（含约 2s 模型缓冲；当前默认 VAD fast 下可能略低），
+  整栈约 **15GB**；24GB 单卡可运行。
+- 仅中英、无音色/源语言选择；长静音/外放回声仍可能有问题，建议耳机。详见
+  [simuls2st-mode.md](../simuls2st-mode.md)。
+
+### 3.5 CosyVoice3 方言 / 音色克隆
+
+- 仍是级联：Qwen3-ASR（engine 默认 0.6B）→ Hy-MT2-7B → CosyVoice3-0.5B；独立
+  `cosyvoice` profile，不加载 Seamless/audio.cpp，约 **14.5GB**。
+- 目标：**9 种标准语言**（中/英/日/韩/德/西/法/意/俄，**无葡语**）+ **17 种中文方言**
+  （四川、广东、东北、上海、陕西、闽南等）；方言做法是"标准中文译文 + 方言音色/
+  口音"，不是把文本翻译成方言文字；日语先转片假名。
+- 克隆：用本会话**第一段源语音**作零样本参考；开关可关闭（用默认参考音）；只支持
+  单说话人/第一段，不自动跟踪换人。
+- 隐私：不再跨请求按 hash 缓存；服务启动建私有 `0700` 临时目录，每请求写自己的
+  `0600` prompt 文件，合成/异常/断开即删；克隆开启时网关每段都会带 `prompt_audio`，
+  因此**每段落盘一次、随即删除**，这是不跨段缓存的代价。
+- 实测：TTS 首块 **1.26–1.61s**，完整 1.4–2.5s；中文→四川话（克隆开）首音 7.435s，
+  中→英（克隆开）8.859s；克隆输出与源说话人 campplus 相似度 **0.804**，默认参考音
+  0.250；英文克隆 0.728；方言/克隆输出经 ASR 回听可懂。
+- 首音比标准级联慢（TTS 首块是主要成本），适合方言/克隆场景，不适合追求最低首音
+  的标准 10 语言。详见 [cosyvoice-mode.md](../cosyvoice-mode.md)。
+
+### 3.6 怎么选
+
+| 场景 | 建议 |
+|---|---|
+| 日常中英/多语言会议，要稳定、可回退 | 标准级联 |
+| 中英为主，想"边说边出音" | 流式级联（实验） |
+| 需要 36 语种直接语音翻译 / 研究 | Seamless（注意非商用与日语限制） |
+| 中英双向、想体验真同传节奏 | SimulS2ST-Omni（仅中英，首音约 2.78s） |
+| 方言输出、保留源说话人音色 | CosyVoice3 |
+| 多个同事轮流用一台机器 | 任意模式 + FIFO 排队（§4.9） |
+
+---
+
+## 4. 部署方式（详细）
+
+### 4.1 两种部署拓扑
+
+**本机/单人**：
+
+```
+Chrome（localhost） ── http://127.0.0.1:8765 ── 网关/模型（同一台机器）
+```
+
+本机默认无认证；只建议在受信环境使用。
+
+**远程/小团队**：
+
+```
+客户端浏览器（HTTPS/WSS，麦克风与耳机在客户端）
+        │
+        ▼
+Caddy（公网 443 或内网 8443；TLS + 反代）── 127.0.0.1:8765 ── 网关/模型
+```
+
+- 浏览器麦克风要求安全上下文：远程必须 HTTPS（或用 localhost/VPN）。
+- 只暴露 Caddy；**不要暴露 8765/8002/8093/8094/8095/11434**。
+- 模型推理全部留在服务器；客户端不需要 GPU。
+
+### 4.2 前置条件
+
+- Linux + NVIDIA GPU；当前验证环境：**RTX 3090 24GB、驱动 570.211.01、CUDA 12.8**。
+- Python 3.12（网关 `.venv`）、GCC 13、CMake 4.x、Ninja（构建 audio.cpp）。
+- 系统级 **Ollama**（11434），用于 7B MT；`keep_alive=-1` 常驻。
+- Caddy 2.x（可选，远程部署用；当前验证 v2.11.9）。
+- 外部工作区：
+  - `~/Audio/audio.cpp`（Apache-2.0，commit `11937ed`，含 `confucius4_r2t2` 的构建）；
+  - `~/Audio/cascade-research`（CosyVoice/Confucius 的环境、代码与权重）；
+  - `~/Audio/e2e-repro/seamless_streaming`、`~/Audio/e2e-repro/simuls2st`（可选模式）。
+- 显存：24GB（按 profile 约 13–20GB）；磁盘：模型/外部工作区另计（约 60GB+，视启用模式）。
+
+### 4.3 模型与磁盘/显存账本
+
+| 项 | 体积/占用 | 说明 |
+|---|---:|---|
+| 仓库内模型（`models/`） | 21GB | Qwen3-ASR 0.6/1.7B、Qwen3-TTS 0.6/1.7B、Hy-MT2 1.8B/7B GGUF |
+| 研究权重（`~/Audio/cascade-research/weights`） | 18GB | Confucius4-R2T2 3.9G、CosyVoice3 5.1G，另 FireRedASR2/Index-Translate 各约 4.5/4.3G（未使用） |
+| 外部 Seamless / Simul 工作区 | 15GB / 19GB | 可选模式；含模型缓存 |
+| audio.cpp 工作区 | 0.9GB | 含二进制 76MB 及备份 |
+| Ollama 模型副本 | 4.6GB | `simul-hy-mt2-7b-q4`（blob sha256 与本地 GGUF 一致） |
+| GPU：stream profile | ~13GB | Confucius 流式 ASR + audio.cpp TTS + Ollama + 网关 |
+| GPU：CosyVoice profile | ~14.5GB | ASR + CosyVoice3 + Ollama + 网关 |
+| GPU：Simul profile | ~15GB | Simul 上游 + 网关 |
+| GPU：cascade + Seamless | ~19–20GB | 三服务约 13.6GB + Seamless 等 |
+
+逐文件哈希/许可/路径见 [model-manifest.md](../model-manifest.md)。
+许可提醒：**Confucius4-R2T2 是 NetEase Model Use License（非 Apache）**；CosyVoice
+权重目录无独立 LICENSE（研究记录标 Apache-2.0，需按上游模型卡复核）；Seamless 为
+CC-BY-NC-4.0；Qwen3/Hy-MT2/audio.cpp 为 Apache-2.0；Simul 代码 MIT、权重 Apache-2.0。
+
+### 4.4 首次安装步骤（命令级）
+
+```bash
+# 1) 克隆/进入项目；准备外部 audio.cpp 构建（命令见 README）
+cd ~/Audio/simul-interpreter
+
+# 2) 下载模型（ModelScope；当前脚本未固定 revision）
+python3 scripts/download_models.py all
+
+# 3) 重建网关/MT Python 环境（依赖系统 CUDA/PyTorch）
+./scripts/install_envs.sh
+
+# 4) 导入 Hy-MT2-7B GGUF 到已运行的 Ollama
+./scripts/install_ollama_mt.sh
+
+# 5) 可选模式的权重/环境
+#    - CosyVoice：见 patches/cosyvoice 与 docs/cosyvoice-mode.md
+#    - Confucius：权重放 ~/Audio/cascade-research/weights/Confucius4-R2T2
+#    - Seamless/Simul：放 ~/Audio/e2e-repro/...
+
+# 6) 安装并启动 systemd 用户服务（首次自动生成单元）
+./scripts/install_services.sh
+
+# 7) 登录会话保持（服务器上非交互用户）
+loginctl show-user "$USER" -p Linger
+sudo loginctl enable-linger "$USER"
+
+# 8) 选择并设为开机默认的 profile（示例：流式级联）
+./scripts/use_stream_stack.sh --enable
+
+# 9) 验收
+./scripts/acceptance_check.sh
+```
+
+> 说明：`install_envs.sh` 目前不含 `modelscope`；`download_models.py` 未固定 upstream
+> revision；`config/audiocpp-stream-asr.json` 的权重路径是本机绝对路径。新机器部署需
+> 按 [model-manifest.md](../model-manifest.md) 的缺口清单调整；这些已知问题不影响本机
+> 已验证部署，但影响"一条命令在干净机器复现"。
+
+### 4.5 Profile 与切换
+
+| 页面模式 | profile | 启动脚本 | 启动单元 |
+|---|---|---|---|
+| 级联 / Seamless | `cascade` | `use_cascade_stack.sh` | gateway + mt + audiocpp + seamless |
+| 流式级联 | `cascade-stream` | `use_stream_stack.sh` | stream-gateway + stream-asr + audiocpp + mt |
+| CosyVoice | `cosyvoice` | `use_cosyvoice_stack.sh` | cosyvoice-gateway + cosyvoice + mt |
+| SimulS2ST | `simul` | `use_simul_stack.sh` | simul-gateway + simul（并卸载 Ollama） |
+
+- 页面选择模式时：`POST /api/mode` 校验当前会话/队列，调用对应 `use_*_stack.sh --enable`
+  （通过 `systemd-run` 在临时单元里执行，保证旧网关被停掉后切换仍继续），页面轮询到
+  新 profile 就绪后自动重载；最后一次选择成为开机默认。
+- 级联 ↔ Seamless 同 profile，无需重载；跨 profile 约 10–20s（Simul 约 20s）。
+- 手动切换与回滚：
+  ```bash
+  ./scripts/use_cascade_stack.sh --enable   # 回到标准级联/Seamless
+  ./scripts/use_simul_stack.sh --enable
+  ./scripts/use_cosyvoice_stack.sh --enable
+  ./scripts/use_stream_stack.sh --enable
+  ./scripts/stop_services.sh                # 停止并禁用全部用户服务
+  ```
+- 切换期间的并发安全：会话/排队期间 `POST /api/mode` 返回 409；旧网关在成功切换后
+  保持 `switching`，若脚本在停旧网关前失败，默认 30s 后自动过期
+  （`SIMUL_SWITCH_TIMEOUT_SECONDS`），避免永久拒绝新会话。
+
+### 4.6 远程访问：Caddy + 应用内令牌
+
+- 实际部署可用 [deploy/Caddyfile.example](../../deploy/Caddyfile.example)（公网域名 +
+  ACME）或 [deploy/Caddyfile.internal.example](../../deploy/Caddyfile.internal.example)
+  （内网/自签，8443）。
+- 访问控制由**应用自身**完成（不是 Caddy Basic Auth）：
+  - 在 `~/.config/simul-interpreter.env` 写入 `SIMUL_ACCESS_TOKEN`（`0600`）；
+  - 四个网关单元都内置 `EnvironmentFile=-%h/.config/simul-interpreter.env`，切换
+    profile 后认证不会丢；
+  - 登录页 → `POST /api/login` → HttpOnly/Secure/SameSite=strict 的 12h 会话 cookie；
+    API 支持 `Authorization: Bearer`；`/api/ready` 保持匿名；
+  - 非回环 `SIMUL_HOST` 未设置 token 时网关拒绝启动；
+  - `POST /logout`（GET 405）；登录按 IP/全局限流（默认 5/60s/IP、30/60s 全局）；
+  - `/ws/stream` 在 accept 前校验认证与 `Origin`（同源或
+    `SIMUL_ALLOWED_ORIGINS`）；XFF 仅在直连回环（Caddy 本机反代）或
+    `SIMUL_TRUST_PROXY=1` 时信任。
+- 远程验收记录：本机 Caddy 2.11.9 + `tls internal`（`localhost:8443`）：
+  - 未登录 `/api/health`=401，匿名 `/api/ready`=200，登录 200 + Secure cookie；
+  - 5 次错误登录 → 第 6 次 429；`GET/POST /logout` = 405/303；
+  - `wss` 无 cookie / 错 Origin = 403，正确 = 101；完整流式会话首音 3.466s；
+  - 经 Caddy 切四个 profile，认证持续有效。
+  - **注意**：这是 localhost 内部 CA 模拟，不是公网域名/ACME 实测；公网部署仍需真实
+    域名复核。详见 [remote-caddy-acceptance-2026-12-25.md](../remote-caddy-acceptance-2026-12-25.md)。
+
+### 4.7 观测、验收与排障
+
+```bash
+# 服务/就绪
+systemctl --user status simul-interpreter-stream-gateway.service
+curl -s http://127.0.0.1:8765/api/ready | jq '{ready, queue, tts_backend}'
+
+# 组件与 GPU
+curl -s http://127.0.0.1:8765/api/health | jq '.asr, .mt, .audiocpp, .stream_asr'
+nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu --format=csv,noheader
+ollama ps
+
+# 日志
+journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-stream-asr \
+  -u simul-interpreter-audiocpp -u simul-interpreter-mt -n 100 --no-pager
+
+# 一键验收（自动读 env；启用 token 时断言未认证 401）
+./scripts/acceptance_check.sh
+```
+
+- `/api/ready`：200 且 `ready=true` 才可开会话；`degraded=true` 表示 audio.cpp 不可用、
+  正在 Python TTS 回退（能工作但首音变慢）。
+- `/api/health`：`cascade_ready` / `cosyvoice_ready` / `cascade_stream_ready` / `simul`、
+  `queue`、各服务健康与错误。
+- `/metrics`：会话、排队深度/等待、阶段延迟、首音、TTS 模式、错误、GPU 显存/利用率。
+- `/api/config`：五种模式的 `available` / `available_without_tts`、目标语言、音色、
+  方言、服务健康；前端只读该字段决定是否可用。
+
+### 4.8 多人轮流用：单活跃会话 + FIFO 排队
+
+- 设计目标：一台 24GB 机器、小团队共享，不做昂贵且风险高的真并发。
+- 行为：同一时间 1 个 active；其他人排队，服务端推送位置；A 停止/断开后队首自动
+  获得会话；排队期间不申请麦克风；可取消；`/api/mode` 在会话/排队期间 409。
+- 配置：`SIMUL_QUEUE_MAX=8`、`SIMUL_QUEUE_TIMEOUT_SECONDS=900`、
+  `SIMUL_MAX_SESSION_SECONDS=0`（多人轮流建议设 600）；`/api/health.queue` 可观测。
+- 验证：单测 4 项；3 客户端实机队列/取消/前移/轮转；临时网关闭环测试容量 2、超时 3s、
+  单次会话 4s；Playwright 双页面 + 假麦克风 `FRONTEND_QUEUE_SMOKE_OK`。
+- 限制：共享 token（无每用户账号/配额/审计）；队列在进程内，切换 profile/重启清空；
+  不是多人同时说话。详见 [multi-user.md](../multi-user.md)。
+
+### 4.9 当前默认与开关
+
+当前（2026-12-25）运行/开机默认：**`cascade-stream` profile，无认证，队列为空**。
+若想回到标准级联：`./scripts/use_cascade_stack.sh --enable`；远程/共享使用前：
+写 `~/.config/simul-interpreter.env`、`systemctl --user daemon-reload`、重启当前网关、
+按 §4.6 用 Caddy 暴露，并把 `SIMUL_MAX_SESSION_SECONDS=600` 加入 env（可选）。
+
+---
+
+## 5. 关键工程决策与取舍
+
+### 5.1 延迟拆解：先解决 TTS 等待，再解决 VAD/提交
+
+- 最初瓶颈是 **TTS 整段合成**（约 1.8–2.5s），首音 P50 2.57s；换成 audio.cpp 流式
+  PCM 后首块 17–27ms，P50 0.83s（2026-12-18 基线）。
+- 之后最大固定等待变成 **VAD 静音确认**；从 550ms 调到 400ms 后同源真人首音
+  923.8 → 742.6ms（-19.6%）。
+- 流式级联进一步把 ASR 变成增量；首音前只剩"ASR 首 partial + 提交策略"（约 3.3s
+  开始出音，7.44s 语音结束前 3.95s）。
+- 结论：**先测量，再优化最大的那一段**；不要凭直觉先重写模型/网关。
+
+### 5.2 为什么保留 Python TTS 回退
+
+- 优点：audio.cpp 服务异常时仍可工作（降级到 2.4–3.3s 首音），不影响可用性；
+- 代价：同一份 0.6B 权重被 Python 与 audio.cpp 各加载一次，显存更高（cascade 栈
+  约 19–20GB 含 Seamless）；
+- 这是一个有意的可靠性/显存取舍；可选优化是懒加载回退（见 §11）。
+
+### 5.3 浏览器音频：为什么走 MediaStreamDestination + `<audio>`
+
+- 浏览器需要"选择耳机输出"（`setSinkId`）；直接 `AudioContext.destination` 不能指定
+  物理输出，因此用 `MediaStreamDestination` → 隐藏 `<audio>` 元素 → `setSinkId`；
+- 代价：存在一个隐藏 `<audio>` 状态机；曾出现 CosyVoice 路径暂停后不恢复导致"有字幕
+  无声"的 bug。修复：
+  - 服务端 `ready` 显式下发 `pcm_stream`；前端只对 PCM 模式保持播放器；
+  - 收到 PCM 时恢复 AudioContext 并确保 `<audio>.play()`；
+  - 播放器初始化失败对 PCM 模式直接报错，不静默继续；
+  - 奇数字节 PCM 做跨块 carry，避免爆音；队列错误只丢当前条目。
+- 这是一个"浏览器兼容性比模型更难"的典型案例。
+
+### 5.4 流式级联：提交策略是质量/延迟的旋钮
+
+- 标点优先 + 0.55s 稳定 + 结束兜底；chunk 320ms；
+- 收益：首音可以早于说完；代价：译文碎片、无重译；
+- 进一步优化方向：chunk 160–240ms、稳定窗口 0.35–0.45s、partial 字幕、单句重译；
+  必须同时看碎片数/译文质量和延迟，不能只追首音。
+
+### 5.5 CosyVoice：方言/克隆单独成模式，而不是替换主 TTS
+
+- 原因：无葡语、TTS 首块 1.3–1.6s、显存/运行环境独立、transformers 版本冲突；
+- 克隆用第一段源音，支持"保留源说话人音色"；隐私优先：每请求私有临时文件、不做
+  跨请求缓存（代价是每段 prompt 落盘一次，约百 KB、即删）；
+- 质量/方言覆盖面（17 种）只有抽样验证，未做全量 MOS；上线前需按场景评估。
+
+### 5.6 排队而不是并发
+
+- `AppEngine._lock`、MT `_lock`、CosyVoice `VAULT_LOCK` 都是串行；audio.cpp 多路
+  并发未压测；24GB 下 cascade 只剩约 5GB 余量；
+- 因此先做**单活跃 + FIFO**：无需改模型服务锁、风险低、可观测（queue 指标）、
+  自动轮转；在"多人轮流用"场景下覆盖真实需求。
+- 真并发 2–4 人应优先只做 `cascade-stream`（13GB、余量约 11GB），需要另做有界信号量、
+  MT/Ollama 并行、audio.cpp 多路压测、每用户配额；不能只删锁。
+
+### 5.7 安全加固：从代码评审到逐项验证
+
+- 代码评审发现并修复了 P0/P1：认证在 profile 切换后丢失、WS Origin/登录限流、
+  CosyVoice 播放器暂停、单会话门闸 TOCTOU、克隆 prompt 共享 /tmp、stream speech_ms
+  语义错误、音频队列错误、PCM 奇数字节、TTS 日期/货币/Markdown 规范化、MT 无输入
+  上限/硬超时/加载错误、`speech_ms`、XFF 信任、token 进 argv 等。
+- 重要设计：所有网关统一读 env、Origin 在 accept 前校验、非回环无 token 拒绝启动、
+  失败登录只记 IP、安全 cookie、`/logout` POST、prompt 私有临时文件、curl 配置文件
+  传 token、切换状态 30s 过期。
+- 修补后新增 28 个单测（36→64）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §11。
+
+### 5.8 质量与可复现性：不只看"能跑"
+
+- 开源评测：ASR 1.7B vs 0.6B 宏平均主指标 0.0638 → 0.0446（-30.1% 相对误差）；
+  MT 7B vs 1.8B chrF 45.83 → 47.49、COMET 0.8751 → 0.8849；
+  术语表遵循 20.76% → 76.27%；TTS 0.6B 回听宏平均 0.0280（1.7B 为 0.0364）。
+- 默认选择：ASR 1.7B、TTS 0.6B、MT 7B Q4；用数据决定，而不是"越大越好"。
+- 模型清单：记录路径/来源/许可/哈希；清理 1.7GB `.incomplete` 权重与临时文件；
+  明确未固定 upstream revision、`trust_remote_code`、绝对路径等缺口。
+- CI：64 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队 UI 冒烟；
+  GitHub Actions workflow 已写但尚未在 GitHub 实际运行。
+
+---
+
+## 6. 踩坑清单（适合做博文的"故事"）
+
+1. **"首音"不是"总耗时"**：TTS 首块 20ms 不等于整段 TTS 结束；首音指标要定义清楚
+   （从最后一个语音采样到浏览器收到第一块译文音频）。
+2. **改用 audio.cpp 不等于省显存**：C++ 流式 TTS 首块快，但显存仍要算；Python 回退
+   还加载同一份权重。
+3. **WebAudio 选设备**：必须走 MediaStreamDestination + `<audio>` + `setSinkId`；
+   隐藏 `<audio>` 的 `paused` 状态会引发"有字幕无声"。
+4. **CosyVoice 的 transformers 版本陷阱**：4.51.3 才能正常发声，5.x 乱码；固定独立
+   环境；加载耗时 8–10s。
+5. **Qwen3-ASR 的 audio.cpp streaming 是 buffered**：不能提前出字；改 Confucius4-R2T2
+   稳定前缀模型后才有"首音早于说完"。
+6. **端到端模型不是"更先进所以更好"**：Seamless 的日语目标不稳定；Simul 仅中英、
+   2s 缓冲、外放回声/续写问题；所以保留五种模式而不是替换。
+7. **SimulS2ST 递归复读**：根因是静音持续喂进模型且不按段发 EOS；按 VAD 分段 +
+   200ms 批 + 段尾 EOS 后解决。
+8. **VAD 参数不是越小越好**：550→400ms 省 0.15–0.18s，但 300–350ms 需更大回归集；
+   长句 5.5s 强制切段影响完整性。
+9. **安全是"配置一致性"问题**：每个网关只给一个加 EnvironmentFile，切 profile 就会
+   静默失去认证；统一 env + 401 验收才闭合。
+10. **隐私 vs 性能**：CosyVoice prompt 不跨请求缓存是隐私优先，代价是每段重写临时
+    文件/重编码；这是可讨论的取舍，不是"忘了缓存"。
+11. **共享 token 的边界**：登录限流/XFF/Origin 能挡住常见问题，但没有每用户身份与
+    配额；要写进部署文档和博文限制，不要宣称"多租户"。
+12. **"多用户"先说清楚**：轮流排队 ≠ 同时说话；真并发需要服务层改造，不能只删
+    SessionGate。
+
+---
+
+## 7. 安全、隐私与许可
+
+- **访问控制**：共享 `SIMUL_ACCESS_TOKEN` + HttpOnly/Secure/Strict cookie；API/WS
+  认证；`/api/ready` 匿名；非回环无 token 拒绝启动；登录限流；Origin 校验；XFF
+  仅信任回环/显式 proxy；`POST /logout`；token 不进 argv；登录失败不记录 token。
+- **数据流**：默认不持久化音频/字幕；CosyVoice prompt 每请求临时文件（0700/0600）
+  即删；日志不记录原文/译文（模型服务日志也不主动记录文本）；浏览器只在本地处理
+  设备与播放。
+- **模型许可**：Qwen3/Hy-MT2/audio.cpp Apache-2.0；CosyVoice 代码 Apache-2.0、
+  权重待按上游模型卡复核；**Confucius4-R2T2 为 NetEase Model Use License**；
+  Seamless CC-BY-NC-4.0（非商用）；Simul 代码 MIT、权重 Apache-2.0。
+- **合规提醒**：克隆需要说话人同意；不要用 Seamless/Confucius 做未授权商用；
+  对外分发前归档 MODEL_LICENSE、固定模型 revision/哈希、审查 `trust_remote_code`。
+
+---
+
+## 8. 测试、CI 与可复现性
+
+- 单测：**64 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
+  与队列、MT 校验/生成上限、TTS 规范化、E2E/Simul 文本/PCM、CosyVoice catalog、
+  stream 提交切分、语言等。
+- 静态：`ruff check app tests scripts`、`mypy app`（16 源文件）、`node --check`、
+  `bash -n`。
+- 浏览器：`scripts/frontend_smoke.py`（stub config，无模型）验证 UI 与 PCM/奇数字节
+  回归；`scripts/frontend_queue_smoke.py`（真实 stream 网关 + 假麦克风）验证 A/B 排队。
+- CI：`.github/workflows/ci.yml` 安装 CPU torch + Python 依赖 + Playwright Chromium，
+  运行 `scripts/ci_check.sh`；**尚未在 GitHub 实际运行**。
+- 模型清单：`docs/model-manifest.md` 记录 sha256/尺寸/许可/路径；已知不固定 revision、
+  `install_envs.sh` 缺 modelscope、外部权重路径绝对等缺口。
+- 基准：`scripts/benchmark_pipeline.py` + `scripts/fixtures/benchmark/` + 原始 JSON；
+  历史基准见 `docs/performance.md`。
+
+---
+
+## 9. 性能优化空间（为"续集"留的伏笔）
+
+- VAD 400→300–350ms：预估省 50–100ms；需噪声/断句回归，性价比最高。
+- 流式 chunk 320→160–240ms、稳定 0.55→0.35–0.45s：提交/首音可能提前 0.1–0.4s；
+  代价是碎片与 ASR 负载。
+- 流式 partial 字幕：不降首音但明显降感知延迟，低风险。
+- MT context 自适应：首段/短句不带或少带上下文，省后续段约 160ms p50；需质量 A/B。
+- 流水线化：worker 目前逐段等完 TTS 再处理下一段；连续短句可能积压；需多段基准。
+- 懒加载 Python TTS 回退：cascade 省约 2–3GB 显存/部分启动时间。
+- CosyVoice prompt 编码耗时需先 profile，再讨论会话内缓存（隐私权衡）。
+- 模型降档：ASR 1.7B→0.6B 只省约 13ms，MT 7B→1.8B 约 23ms，不建议为这点延迟降质量。
+- 真并发/多用户：先做多段/多路压测与服务层并发化，不是单卡直接开。
+
+---
+
+## 10. 博文写作建议
+
+### 10.1 选题与受众
+
+| 选题 | 适合读者 | 核心叙事 | 建议篇幅 |
+|---|---|---|---:|
+| A. 本地同传的延迟工程（续） | 后端/语音/系统工程师 | 从 0.87s 到 0.73s，再到"首音早于说完"；如何拆延迟、如何取舍 | 5000–7000 字 |
+| B. 一张 24GB 显卡上的五模式同传架构 | 架构师/技术负责人 | 依赖冲突、显存账本、profile 切换、为什么不做大一统 | 4500–6000 字 |
+| C. 不上云的同传服务化 | 产品/运维/安全 | Caddy + token、排队、观测、CI、许可与隐私 | 4000–5500 字 |
+| D. 踩坑集 | 一线工程师 | WebAudio 无声、CosyVoice 乱码、Simul 复读、认证漂移… | 3500–5000 字 |
+
+### 10.2 推荐结构（选题 A/B 通用）
+
+1. **开场钩子**（约 300 字）：为什么"本地同传"难？一句话给出结果（五模式 + 0.73s +
+   流式早于说完）。配图：页面截图/架构图。
+2. **问题定义与边界**（400 字）：句级准实时 vs 逐字同传；单卡 24GB；不联网；五模式
+   为什么都要留。避免把"实时"说过头。
+3. **总览：一个网关、多套运行时、五个 profile**（900 字）：架构图、端口表、模式矩阵。
+4. **把延迟拆开**（1200 字）：VAD/ASR/MT/TTS 占比；audio.cpp 改造；0.87→0.73；流式
+   提交策略与 3.47s 首音；配首音表/瀑布图。
+5. **五种模式各自的取舍**（1200 字）：标准/stream/Seamless/Simul/CosyVoice；各一段
+   "它擅长什么、代价是什么"；不要平均用力。
+6. **部署与运维**（1000 字）：Caddy + token、env 一致性、profile 切换、验收、排队、
+   观测、模型清单/许可。
+7. **踩坑与反思**（700 字）：选 4–5 个最有画面感的故事（WebAudio、Cosy 版本、Simul
+   复读、认证漂移、隐私 vs 缓存）。
+8. **边界与下一步**（400 字）：非真并发、共享 token、许可、基准方法限制、partial
+   字幕/看板/文件同传等路线。
+
+### 10.3 开场与收尾可用句
+
+- 开场："如果同传要跑在自己的 3090 上、而且音频一个字都不能出网，你会发现真正难的不是
+  模型，而是等待、显存和一堆版本冲突。"
+- 中段："把首音从 2.6 秒压到 0.73 秒之后，最大的瓶颈不再是模型推理，而是那 400ms
+  的静音确认——工程优化常常是把旧瓶颈换成新瓶颈。"
+- 流式："在 7.44 秒的语音里，我们在第 3.47 秒就开始播放译文，这比说完早了三秒多。"
+- 收尾："单卡跑五种模式，最后限制我们的不是模型能力，而是显存、依赖和可靠性边界；
+  把边界写清楚，比把 demo 做大更难。"
+
+### 10.4 5 分钟现场 Demo 脚本
+
+1. 打开 `http://127.0.0.1:8765`（stream profile）；说一段 5–8s 中文，展示**首音早于
+   说完**、5 段增量、字幕/译文；停。
+2. 页面切到 CosyVoice3，选四川话 + 保留音色，说同一段；展示方言/克隆输出；对比
+   首音更慢但音色/方言能力。
+3. 页面切回标准级联/Seamless（说明约 10–20s 切栈）；对比"说完再出音"的稳定性；
+   `curl /api/health` 展示 ready/显存/服务状态。
+4. 开第二个标签页点开始，展示"排队中/取消排队"；停第一个，第二个自动开始。
+5. 可选：`curl` 经 Caddy/HTTPS + token 展示未认证 401/登录/WS；展示 `/metrics`。
+6. 收尾：打开 `/api/config` 或 `nvidia-smi` 展示五种模式/显存账本，讲"为什么不是
+   所有模型常驻"。
+
+### 10.5 现有素材与图建议
+
+已有素材（仓库内）：
+
+- 旧博文封面/架构/延迟/轨迹/显存/UI 图：`docs/blog/images/cover.png`、
+  `fig1-architecture.png`、`fig2-latency-summary.png`、`fig3-latency-by-case.png`、
+  `fig4-trace.png`、`fig5-memory.png`、`fig6-ui.png`；
+  **注意**：旧图对应 3 模式/旧默认值，直接复用会失真，建议重绘。
+- 新页面截图：`docs/images/cascade-stream-mode-2026-12-24.png`、
+  `docs/images/cosyvoice-mode-2026-12-24.png`、
+  `docs/images/simuls2st-mode-2026-12-23.png`。
+- 生成脚本：`docs/blog/make_figures.py`（旧数据；可复用样式，数据需更新）。
+
+建议新增/重绘的图：
+
+1. **五模式架构与 profile 显存图**：2.1 的 Mermaid 可转 PNG；标注每个 profile 的
+   进程/显存/端口；配色区分"常驻/按需"。
+2. **首音瀑布/时间线图**：标准级联（VAD 400 + ASR + MT + TTS 首块）对比流式
+   （partial → commit → MT → TTS），并标注"说完"位置。
+3. **流式提交时间线**：partial/commit/source/translation/tts_start/首音；显示
+   "早于说完 3.95s"与 5 个提交段。
+4. **部署拓扑图**：本机 vs Caddy + token；可把 §2.1 简化为部署视角。
+5. **排队状态机**：active → queued(position) → ready/active；或时序图
+   A/B/C 与 server。
+6. **显存/磁盘账本**：按 profile 的堆叠柱状图；数据见 §4.3。
+7. **安全/验收清单**：可选，非必需。
+
+### 10.6 事实核查与表述红线
+
+- **不要写**："实现逐字实时同传" → 应写"句级准实时 + 实验性稳定前缀流式"。
+- **不要写**："0.73 秒是端到端到扬声器" → 首音是**到浏览器收到第一块音频**，不含
+  客户端/耳机输出延迟；远程另有 RTT。
+- **不要写**："首音早于说完"是通用结论 → 仅在测试的 7.44s 中文长句；4.14s 短句只早
+  0.066s；不同语言/长度差别大。
+- **不要写**："五种模式同时常驻" → 是 profile 切换，约 10–20s；cascade 含 Seamless
+  约 19–20GB。
+- **不要写**："VAD 550ms 是当前默认" → 当前 fast 400ms；550/865.2 等是历史/旧默认。
+  Simul 文档里的 550ms 也是历史值（当前共用 fast 400ms）。
+- **不要写**："多人并发" → 当前是单活跃 + FIFO 排队；共享 token；无每用户账号/配额。
+- **不要写**："Caddy 公网已验证" → 目前是 localhost + `tls internal` 模拟；公网 ACME/
+  远程客户端待实测。
+- **不要写**："Confucius Apache-2.0" → NetEase Model Use License；Seamless 是
+  CC-BY-NC-4.0；CosyVoice 权重许可需复核。
+- **不要写**："模型已固定版本、可完全离线复现" → download 未 pin revision、依赖外部
+  工作区、install envs 缺 modelscope、stream 配置绝对路径；这些是已知缺口。
+- **不要写**："64 个测试覆盖所有路径 / CI 已通过 GitHub" → 64 单测；前端/排队是
+  浏览器冒烟；CI workflow 尚未在 GitHub 运行；VAD/LiveSession 等仍有测试盲区。
+- 基准：非真人 4 条用例是重建的，只有真人用例与历史同源；context=2 对单段首音无
+  影响；TTS 完整合成在当前基准约 1.0–1.14s，首音与总耗时要分开写。
+- 质量：CosyVoice 17 方言未逐一人工听感、无 MOS；克隆只取第一段；E2E 日语不可用；
+  不要用"支持 36 语种"暗示 36 语种质量一致。
+
+### 10.7 可引用的"金句"
+
+- "真正的延迟优化，不是把模型换小，而是把等待拆开。"
+- "首音是用户感知，总耗时是系统账本；两个指标必须分开记账。"
+- "单卡多模式的关键不是模型能装下，而是知道什么时候必须卸载。"
+- "隐私不是一句'本地运行'，而是每个临时文件什么时候删。"
+- "多用户不一定要并发；轮流排队也是一种负责任的产品设计。"
+- "把限制写进文档，是本地 AI 系统能长期运行的一部分。"
+
+---
+
+## 11. 局限与后续路线
+
+**当前明确不做/未完成**
+
+- 真并发多用户：当前 1 active + FIFO 排队；服务层仍有串行锁，audio.cpp 多路并发未
+  压测；共享 token，无每用户账号/配额/审计。
+- 流式 partial 字幕/稳定前缀重译、单句重译/重播：未实现；当前只有已提交段。
+- 文件/录音批量同传、会后纪要/导出、系统音频/视频会议同传、旁听广播：未实现，
+  是下一步产品化方向（见 2026-12-25 讨论）。
+- 模型供应链：未 pin upstream revision；`trust_remote_code=True`；外部工作区；
+  CosyVoice/Confucius 许可以及权重目录缺独立 LICENSE 需复核。
+- 部署复现：`install_envs.sh` 缺 modelscope；stream ASR 配置绝对路径；TTS 回退重复
+  加载；启动/切换 6–20s。
+- 质量：流式译文碎片；CosyVoice 方言/MOS；Seamless 日语；Simul 仅中英；VAD fast
+  更大回归集；MT context 的多段 A/B 未在当前基准覆盖。
+- 测试/CI：前端 P1-7 等仍无自动化；VAD、LiveSession fake 端到端测试缺失；GitHub
+  Actions 尚未实际运行；mypy 为增量非 strict。
+
+**可能的下一步（按性价比）**
+
+1. 流式 partial 字幕 + 单句重译（体验/质量）；
+2. 只读旁听 + 字幕条/二维码（会议室同传站，单卡多听众）；
+3. VAD/提交策略 A/B + 多段 backlog 测量；
+4. 模型 revision/哈希固定 + 许可归档 + 一条命令离线部署；
+5. 真并发 2 人 stream profile 压测（如果确有同时说话需求）。
+
+---
+
+## 12. 参考与原始资料
+
+- 部署：[deployment.md](../deployment.md)、[remote-caddy-acceptance-2026-12-25.md](../remote-caddy-acceptance-2026-12-25.md)
+- 性能：[performance.md](../performance.md)、[benchmarks/](../benchmarks/)、
+  [scripts/fixtures/benchmark/README.md](../../scripts/fixtures/benchmark/README.md)
+- 评测：[evaluation.md](../evaluation.md)
+- 模式：[cascade-stream-mode.md](../cascade-stream-mode.md)、
+  [cosyvoice-mode.md](../cosyvoice-mode.md)、[simuls2st-mode.md](../simuls2st-mode.md)、
+  [e2e-mode.md](../e2e-mode.md)
+- 多人排队：[multi-user.md](../multi-user.md)
+- 安全/评审：[code-review-2026-12-24.md](../code-review-2026-12-24.md)、
+  [code-review-fixes-2026-12-24.md](../code-review-fixes-2026-12-24.md)
+- 模型/许可：[model-manifest.md](../model-manifest.md)
+- CI：[ci.md](../ci.md)、[.github/workflows/ci.yml](../../.github/workflows/ci.yml)
+- 架构/升级研究：[cascade-upgrade-research-2026-12-23.md](../cascade-upgrade-research-2026-12-23.md)、
+  [cascade-upgrade-results-2026-12-24.md](../cascade-upgrade-results-2026-12-24.md)
+- 旧博文：[2026-12-18-local-simultaneous-interpretation.md](2026-12-18-local-simultaneous-interpretation.md)
+- 代码：`./app/`、`./scripts/`、`./systemd/`、`./config/`；提交范围 `53ea64b..c7ba536`
+
+> 本文用于写作素材；技术事实以对应文档/Git 为准；发布前请按 §10.6 再核对一遍数字、
+> 许可与"未完成项"。

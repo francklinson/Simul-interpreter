@@ -96,6 +96,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [模型、许可与路径清单（2026-12-25）](docs/model-manifest.md)
 - [CI、ruff / mypy 与前端冒烟](docs/ci.md)
 - [多人轮流用：FIFO 排队模式](docs/multi-user.md)
+- [博文素材：部署、设计与工程亮点（2026-12-25）](docs/blog/2026-12-25-project-deployment-design-highlights.md)
 - [2026-12-21 生产验收记录](docs/acceptance-2026-12-21.md)：本轮结论、A/B 摘要和验证记录
 - [端到端 SeamlessStreaming 模式](docs/e2e-mode.md)：模式切换、适配链路、36 个目标和限制
 - [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)：中英双向链路、3090 显存、
@@ -175,18 +176,25 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 
 ## 延迟与质量
 
-当前默认使用 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-0.6B 流式 +
-Hy-MT2-7B Q4**。端到端首音基准是在 **TTS 1.7B 质量档**下测得的：同一组 5 个
-用例从最后一个语音采样到浏览器收到第一块译文音频的中位数约 **865.2 毫秒**，
-P90 约 923.8 毫秒；最终 0.6B TTS 的首音块更低（18.2 ms 对 21.2–21.9 ms），
-显存也更低。下面是 2026-12-18 的 0.6B 对照基线，保留用于说明流式 TTS 的收益：
+> 2026-12-25 当前口径：默认 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS-0.6B 流式 +
+> Hy-MT2-7B Q4 + VAD fast(400ms) + MT context=2**；5 用例首音 P50 **729 ms** /
+> P90 **742 ms**，同源真人用例 923.8 → **742.6 ms**。完整数据与用例重建说明见
+> [docs/performance.md](docs/performance.md)。下面 829.8 / 865.2 等数字是 2026-12-21
+> 阶段（TTS 1.7B/旧 VAD 默认）的对照，保留用于说明演进。
+
+2026-12-21 阶段的默认是 **Qwen3-ASR-1.7B + audio.cpp Qwen3-TTS + Hy-MT2-7B Q4**；
+当时端到端首音基准是在 **TTS 1.7B 质量档**下测得的：同一组 5 个用例从最后一个
+语音采样到浏览器收到第一块译文音频的中位数约 **865.2 毫秒**，P90 约 923.8 毫秒；
+最终 0.6B TTS 的首音块更低（18.2 ms 对 21.2–21.9 ms），显存也更低。下面是
+2026-12-18 的 0.6B 对照基线，保留用于说明流式 TTS 的收益：
 
 | 路径 | 中位数 | P90 |
 |---|---:|---:|
 | 改造前：Python Qwen3-TTS 整段合成后返回 WAV | 2574.7 ms | 3326.5 ms |
 | 改造后：audio.cpp Qwen3-TTS 流式 PCM | 829.8 ms | 929.0 ms |
 
-端到端时间包含 VAD 的 0.55 秒静音确认等待。改造后，ASR 约 0.13～0.21 秒，
+端到端时间包含 VAD 静音确认等待（上表历史值为 0.55 秒；当前默认 `fast` 为 0.40 秒）。
+改造后，ASR 约 0.13～0.21 秒，
 Hy-MT2 约 0.11～0.24 秒，audio.cpp TTS 首音在预热后通常约 17～27 毫秒，整段
 TTS 合成约 0.59～0.76 秒。改造前 TTS 整段合成约 1.56～2.46 秒，是主要瓶颈。
 
@@ -194,9 +202,12 @@ TTS 合成约 0.59～0.76 秒。改造前 TTS 整段合成约 1.56～2.46 秒，
 功能不受影响，但从说完到第一段语音会回到约 2.4～3.3 秒。详细方法和原始数据见
 [docs/performance.md](docs/performance.md)。
 
-这是“短句级”准实时同传，不是逐字流式语音翻译：当前版本等一段话说完后才识别、
-翻译并在字幕中成段出现；流式化的是 **TTS 音频输出**。优点是翻译和语音稳定，代价
-是句间仍有 VAD 和整段识别/翻译的延迟。
+这是“短句级”准实时同传，不是逐字流式语音翻译：**标准级联**等一段话说完后才识别、
+翻译并在字幕中成段出现；流式化的是 TTS 音频输出。优点是翻译和语音稳定，代价是
+句间仍有 VAD 和整段识别/翻译的延迟。**流式级联（cascade-stream）**进一步用
+Confucius4-R2T2 增量识别、按标点/稳定前缀提交，首音可在说完前出现（见
+[cascade-stream-mode.md](docs/cascade-stream-mode.md)）；CosyVoice 模式首音更慢
+（TTS 首块约 1.3–1.6s，见 [cosyvoice-mode.md](docs/cosyvoice-mode.md)）。
 
 ## 工程结构
 

@@ -36,7 +36,7 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
 - 权重为 2026-12-17/21 下载；`download_models.py` **未固定 revision**（只记录本地
   sha256），详见 §6。
 
-## 3. 研究/可选权重（`~/Audio/cascade-research/weights`，清理后约 13GB）
+## 3. 研究/可选权重（`~/Audio/cascade-research/weights`，清理后约 18GB）
 
 | 模型 | 本地路径 | 来源 | 体积 | 许可证据 | 使用状态 / sha256 |
 |---|---|---|---:|---|---|
@@ -93,7 +93,7 @@ sha256，以及本轮清理结果。**不是法律意见**；对外分发或商�
 - 删除 CosyVoice 遗留的 3 个未完成下载文件（`*.incomplete`，共约 1.7GB）：
   `flow.decoder.estimator.fp32.onnx.incomplete`、`llm.rl.pt.incomplete`、
   `speech_tokenizer_v3.batch.onnx.incomplete`；`cosyvoice3.yaml` 未引用，删除后模型
-  仍可用（此前服务已多次正常加载）。CosyVoice 目录 6.8G → 5.1G，研究权重 19.5G → 13G。
+  仍可用（此前服务已多次正常加载）。CosyVoice 目录 6.8G → 5.1G，研究权重约 19.5G → 18G（清理后重新统计）。
 - 删除本轮测试产物：`/tmp/chrome-cdp-*`、`/tmp/cdp_*`、`/tmp/simul-*` 测试 cookie/
   profile/acceptance 临时文件、旧 `/tmp/simul-cosyvoice-prompts`（旧版共享缓存）、
   `~/Audio/cascade-research/caddy-test`；Caddy 配置沉淀为仓库
