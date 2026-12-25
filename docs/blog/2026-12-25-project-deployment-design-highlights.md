@@ -1,6 +1,7 @@
 # 本地同声传译项目：部署方式、系统设计与工程亮点
 
-> 博文写作底稿 · 2026-12-25 · 对应代码 `c7ba536`（当前 profile：`cascade-stream`）
+> 博文写作底稿 · 2026-12-25（含多卡门户 P1）· 代码：五模式版 `c7ba536` + 多卡 P1 提交；
+> 当前部署：多卡门户 P1（`simul-interpreter-portal.service`，单卡 3090 验证）
 >
 > **使用说明**：本文不是一篇可以直接发布的成稿，而是给博文写作准备的"素材库 + 骨架"。
 > 第 0 节是一页速览；第 1–9 节是技术事实与实测数据；第 10 节给出选题、结构、Demo
@@ -13,7 +14,8 @@
 
 **一句话**：在单张 RTX 3090 24GB 上，完全本地运行一套支持**五种模式**的实时同声传译
 系统——从标准级联、端到端模型，到"首音早于说完"的流式级联与方言/音色克隆——并配有
-离线部署、访问令牌、单会话排队、观测与验收。
+离线部署、访问令牌、FIFO 排队、观测与验收；进一步用**多卡弹性门户 P1**把同一套能力
+扩展到 8×4090 / 仅 3 张卡可用的动态 GPU 池，支持 LRU 压力驱逐与空闲 TTL 卸载。
 
 **关键数字（当前版本）**
 
@@ -26,8 +28,10 @@
 | CosyVoice 首块 / 完整合成 | 约 **1.26–1.61 s** / 1.4–2.5 s |
 | 显存占用（单卡 24GB） | stream 约 13GB；CosyVoice 约 14.5GB；Simul 约 15GB；级联+Seamless 约 19–20GB |
 | 模型/权重体积 | 仓库内模型 21GB；研究权重 18GB；外部 Seamless 15GB / Simul 19GB |
-| 模式切换 | 约 **6–20 s**（自动切栈并重载页面） |
-| 自动化检查 | **64 tests**；ruff + mypy + 前端冒烟 + 排队 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
+| 模式切换 | 传统 profile 约 **6–20 s**（切栈并重载）；多卡门户同页、不重载，冷启动 6–18s |
+| 多卡门户 P1（单卡实测） | 冷启动 stream **6.1s** / cascade 17.1s / Cosy 17.8s / Simul 14.7s；TTL/压力驱逐/动态删卡/队列/预览通过 |
+| 多卡容量（P1 粗粒度） | 一卡一 bundle：8 卡可同时热 4 套；**3 卡最多 3 套热**，第 4 套等待/驱逐；真实多卡待验 |
+| 自动化检查 | **107 tests**；ruff + mypy + 前端冒烟 + 队列 UI + 门户 UI 冒烟；CI workflow 已写、尚未在 GitHub 运行 |
 
 **方案全景**：部署、认证、多用户、模型选型、监控与优化等每条线上的备选方案、当前选择
 与不选原因，统一见 **§5 方案全景**；每条方案都列出 **特点 / 优点 / 缺点**，§5.8 是
@@ -38,7 +42,7 @@
 1. **不是"把模型串起来"，而是把延迟拆开做工程**：TTS 流式化、VAD/MT 调参、流式
    ASR 稳定前缀、浏览器 WebAudio 输出，每一步都有数据闭环。
 2. **五种模式 + 一套产品壳**：同一页面、同一鉴权、同一会话协议；24GB 单卡通过
-   profile 切换共存，而不是要求多卡/多机。
+   profile 切换共存，8 卡/3 卡通过多卡门户 P1 同页按需共存。
 3. **可运维的本地服务**：Caddy + 应用令牌、登录限流、Origin 校验、FIFO 排队、
    健康探针、Prometheus、验收脚本、CI、模型清单与许可记录。
 
@@ -48,6 +52,7 @@
 - 《从 0.87 秒到"首音早于说完"：本地同声传译的延迟工程（续）》
 - 《不上云的同传服务：部署、安全、排队与踩坑复盘》
 - 《为什么我没有把所有模型塞进一个进程：本地同传的工程取舍》
+- 《8 张 4090 只给 3 张：本地同传的 GPU 池、压力驱逐与闲时卸载》
 
 ---
 
@@ -66,9 +71,12 @@
 
 - 不是严格意义的逐字同传：标准级联是**句级准实时**；流式级联是实验性稳定前缀增量；
   两者都依赖 VAD/提交策略，不是"每个字实时翻译"。
-- 不是多人同时说话的真并发：当前是**单活跃会话 + FIFO 排队轮流**（见 §6.6）。
+- 不是多人同时说话的真并发：传统路径是**单活跃会话 + FIFO 排队轮流**（见 §6.6）；
+  多卡门户 P1 仍是**每 bundle 单活跃**，不同模式可各有一个活跃会话（受 GPU 数限制），
+  不是同一模式多人同时说话。
 - 不是公网多租户 SaaS：认证是共享 token，无每用户账号/独立配额；默认只绑定回环地址。
-- 不是"所有模型都常驻"：24GB 放不下全部五种模式，靠 profile 切换释放旧模型。
+- 不是"所有模型都常驻"：24GB 放不下全部五种模式；传统路径靠 profile 切换，多卡门户 P1
+  按 GPU 数加载 bundle（3 卡最多 3 套热），空闲 TTL/压力驱逐释放。
 
 ### 1.3 大致演进时间线
 
@@ -80,6 +88,7 @@
 | 2026-12-23 | SimulS2ST-Omni 中英端到端接入；VAD/MT context 实验；CosyVoice 调研 |
 | 2026-12-24 | CosyVoice3 方言/克隆模式；cascade-stream 流式级联；VAD fast 与 MT context=2 成为默认 |
 | 2026-12-25 | 代码评审 P0/P1 修复；Caddy 远程形态复验；模型清单；CI/lint/前端冒烟；默认值基准；多人 FIFO 排队 |
+| 2026-12-25 晚 | 多卡弹性门户 P1：GPU 池/动态允许卡、bundle 租约、LRU 压力驱逐、空闲 TTL、同页五模式、loading/取消、试听代理；单卡实测，3/8 卡调度测试 |
 
 > 注：更早的 3 模式版本有独立文章
 > [从 2.6 秒到 0.8 秒](../blog/2026-12-18-local-simultaneous-interpretation.md)；
@@ -139,8 +148,11 @@ flowchart LR
 | `simul-interpreter-cosyvoice-gateway.service` | 8765 | Cosy 网关 | cosyvoice profile |
 | `simul-interpreter-stream-asr.service` | 8094 | audio.cpp + Confucius4-R2T2 流式 ASR | cascade-stream profile |
 | `simul-interpreter-stream-gateway.service` | 8765 | 流式级联网关 | cascade-stream profile |
+| `simul-interpreter-portal.service`（P1） | 8765 | 多卡弹性门户：同页五模式、队列/loading、WS 代理、bundle 生命周期 | 门户路径（一卡一 bundle） |
 
-> 同一时间只运行一个 profile 的 8765 网关；各 profile 其余模型服务按需启动/停止。
+> 传统路径同一时间只运行一个 profile 的 8765 网关；各 profile 其余模型服务按需启动/停止。
+> 多卡门户 P1 是另一条路径：只由 portal 占 8765，bundle 自带 gateway/模型，端口在
+> 8861–8898 且只监听回环；不向公网暴露。
 
 ### 2.3 五种模式一览
 
@@ -167,7 +179,9 @@ flowchart LR
 - SimulS2ST-Omni 是外部官方仓库/环境，按需单独启动。
 
 **结果**：一个网关进程内同时加载 ASR + Python TTS 回退 + Seamless，再加上独立 MT、
-audio.cpp，就已经接近 19–20GB；五种模式不可能全常驻，profile 切换是必然设计。
+audio.cpp，就已经接近 19–20GB；传统单卡路径上五种模式不可能全常驻，profile 切换是必然设计。
+多卡门户 P1 仍是多进程、多运行时，只是把"一个 bundle 绑定一张 GPU"作为调度单位：
+bundle 自带 gateway、Ollama、MT、TTS/ASR 等，一个 GPU 只放一个 bundle（见 §5.9）。
 
 ---
 
@@ -477,10 +491,14 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 ### 4.9 当前默认与开关
 
-当前（2026-12-25）运行/开机默认：**`cascade-stream` profile，无认证，队列为空**。
-若想回到标准级联：`./scripts/use_cascade_stack.sh --enable`；远程/共享使用前：
-写 `~/.config/simul-interpreter.env`、`systemctl --user daemon-reload`、重启当前网关、
-按 §4.6 用 Caddy 暴露，并把 `SIMUL_MAX_SESSION_SECONDS=600` 加入 env（可选）。
+当前（2026-12-25 晚）运行：**多卡门户 P1**（`simul-interpreter-portal.service`，8765，
+单卡 3090，无认证，队列为空）；五种模式同页、按需冷启动/空闲 TTL 卸载，详见
+[multi-gpu.md](../multi-gpu.md) 与 §5.9。传统单卡路径仍保留：`./scripts/use_stream_stack.sh --enable`
+（启动时会停止并禁用门户开机启动）、`./scripts/use_cascade_stack.sh --enable` 等；
+`./scripts/stop_services.sh` 全部停止。远程/共享使用前：写
+`~/.config/simul-interpreter.env`、`systemctl --user daemon-reload`、重启当前服务、按 §4.6
+用 Caddy 暴露（门户只暴露 8765，bundle 端口不可暴露），并把 `SIMUL_MAX_SESSION_SECONDS=600`
+加入 env（可选）。
 
 ---
 
@@ -499,7 +517,8 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | ASR | Qwen3-ASR 0.6B / 1.7B / Confucius4-R2T2 流式 | 级联 1.7B；流式模式 Confucius；Cosy 0.6B | 质量/延迟/流式能力不同 |
 | MT | Hy-MT2 1.8B（transformers）/ 7B Q4（Ollama） | **7B Q4**，1.8B 可回退 | 7B 质量更好，首音只多约 23ms |
 | TTS | Python Qwen3-TTS 整段 / audio.cpp 流式 / CosyVoice3 | audio.cpp 0.6B 主路径 + Python 回退；Cosy 独立模式 | 整段 TTS 是原首音最大瓶颈 |
-| 运行组织 | 单进程全装 / 多 profile 切换 / 多实例多卡 | **单机多 profile + 页面自动切栈** | 24GB 装不下全部，单卡优先可用性 |
+| 运行组织 | 单进程全装 / 多 profile 切换 / 多卡门户 / 多实例多卡 | **单卡多 profile；多卡用门户 P1** | 24GB 装不下全部；多卡一卡一 bundle，动态驱逐/TTL |
+| 多卡/3 卡弹性 | profile 切换 / 门户 + GPU 池 / P2 worker 池 / K8s | **门户 P1：一卡一 bundle、LRU 驱逐、TTL、动态允许卡** | 3 卡最多 3 套热；P1 已实现，P2 细粒度共置未做 |
 | 对外暴露 | 本机回环 / Caddy 公网 / Caddy 内网 / Docker / VPN/SSH | 本机；远程推荐 **Caddy + 应用 token** | 浏览器麦克风要 HTTPS，应用内认证更可控 |
 | 认证 | 无 / Caddy Basic Auth / 应用 token / VPN-only / 每人 token | **应用内共享 token**；每人 token 未做 | Basic Auth 对 WS/fetch 不友好；VPN-only 不够细 |
 | 多人 | FIFO 排队 / 2–4 人真并发 / 多实例 / worker 池 | **FIFO 排队**（已实现） | 服务层串行锁 + 24GB 余量，排队风险最低 |
@@ -558,7 +577,7 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | **C. 内网 Caddy（tls internal）** | `https://主机:8443` 自签/internal CA → 8765；应用 token | 不需要公网域名；内网可用；同样有 HTTPS/WSS | 客户端需信任 CA；仅内网；8443 需放行 | 内网/无域名；**本机 localhost:8443 已验证**（Caddy 2.11.9） |
 | **D. Docker compose** | 容器内 Caddy+网关；host network 访问回环模型服务 | 环境一致、易分发；`deploy/compose.caddy.yaml` 可复用 | GPU 挂载、audio.cpp/Seamless/模型体积、外部权重与 systemd 差异；镜像拉取/网络 | 容器化团队；**未完整验证**（仅提供 compose 示例） |
 | **E. VPN / SSH 隧道** | 通过 WireGuard/Tailscale/SSH 转发访问本机/内网 | 不暴露公网；安全层最强；可沿用本机无认证或加 token | 需要 VPN 客户端/SSH；移动端/临时访问成本；远程仍有 RTT | 最高安全要求/个人；文档建议，**未纳入本轮验收** |
-| **F. 多机/多卡** | 每台/每卡一套栈 + Caddy/LB | 容量/可用性线性扩展；隔离故障 | 需要额外 GPU/机器；证书、队列、状态、监控都要分布式；成本高 | 规模化/高可用；**未实现**（见 §5.4 C） |
+| **F. 多机/多卡** | 每台/每卡一套栈 + Caddy/LB | 容量/可用性线性扩展；隔离故障 | 需要额外 GPU/机器；证书、队列、状态、监控都要分布式；成本高 | 单机多卡用门户 P1（§5.9）；跨机/多实例未实现（§5.4 C） |
 
 **认证方案的特点/优劣**
 
@@ -573,7 +592,8 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 
 | 方式 | 特点 | 优点 | 缺点 | 当前结论 |
 |---|---|---|---|---|
-| 单网关 + 多 profile（当前） | 同页面/端口；选择模式时自动切栈、重载 | 24GB 单卡利用率高；UX 统一；鉴权/队列复用 | 切换 6–20s；不能同时服务不同模式；切换期间不能开会话 | **当前**；适合单机多场景 |
+| 单网关 + 多 profile（传统） | 同页面/端口；选择模式时自动切栈、重载 | 24GB 单卡利用率高；UX 统一；鉴权/队列复用 | 切换 6–20s；不能同时服务不同模式；切换期间不能开会话 | 单卡传统路径；保留 |
+| 多卡门户 P1（已实现） | portal 8765；一卡一 bundle；同页五模式、按需加载/释放 | 无需重载；按 GPU 数共存；TTL/压力驱逐；动态允许卡 | 一卡一 bundle（3 卡最多 3 套热）；每 bundle 自带 Ollama/MT/TTS，显存偏重；真实多卡待验 | **多卡路径**；见 §5.9 |
 | 一 profile 一部署 | 每个模式独立端口/实例 | 互不影响、可并行；故障隔离 | 每个实例要独立 GPU/显存；24GB 单卡不可行；运维多个服务 | 多卡/多机时可选 |
 | 多实例 + 负载均衡 | 多副本 + LB，WS sticky | 水平扩展/高可用；容量线性 | 队列/会话状态不共享；证书/监控/成本；需 LB | 规模化阶段（§5.4 C） |
 
@@ -662,69 +682,72 @@ journalctl --user -u simul-interpreter-stream-gateway -u simul-interpreter-strea
 | VAD/提交调参 | 更快/更早提交 | 首音省 50–400ms | 质量/碎片风险 | 优先 A/B |
 | 懒加载回退 | 按需加载 Python TTS | 省 2–3GB | 回退首次变慢 | 显存优化 |
 | 模型降档 | 换小模型 | 省十几–二十几 ms | 质量明显下降 | 不建议 |
-| GPU 池动态调度 | 允许列表 + 租约 + 驱逐/排队 | 多卡弹性利用、避免显存浪费 | 需管理器/模型 worker/租约；冷启动 | 规划中，未实现 |
-| 闲时 TTL 卸载 | 空闲超时/压力驱逐释放显存 | 闲时不占卡、可让给其他任务 | 冷启动变慢；需 refcount/防误杀 | 规划中，未实现 |
+| 多卡门户 P1 | portal + GPU 池 + 一卡一 bundle | 同页五模式、动态允许卡、按需冷启动 | 粗粒度、3 卡最多 3 热、每 bundle 自带 Ollama 偏重 | **已实现**（单卡验证；3/8 卡测试模拟） |
+| GPU 池动态调度 | 允许列表 + 租约 + 驱逐/排队 | 多卡弹性利用、避免显存浪费 | 需管理器/模型 worker/租约；冷启动 | **P1 已实现**；P2 细粒度未做 |
+| 闲时 TTL 卸载 | 空闲超时/压力驱逐释放显存 | 闲时不占卡、可让给其他任务 | 冷启动变慢；需 refcount/防误杀 | **P1 已实现** |
 
-### 5.9 多卡弹性调度与闲时卸载（规划方案，未实现）
+### 5.9 多卡弹性调度与闲时卸载（P1 已实现，P2/P3 规划）
 
 > 场景：8×4090 服务器，但某一时段**只允许使用其中 3 张卡**，且可用卡会动态变化；
-> 闲时不能长期占着显存；同时仍要支持五种模式/多人。当前单卡 profile 切换只是
-> "1 张卡、粗粒度、无 TTL" 的特例；多卡需要升级成 **GPU 池 + 模型租约 + 空闲回收**。
+> 闲时不能长期占着显存；同时仍要支持五种模式/多人。传统单卡 profile 切换只是
+> "1 张卡、粗粒度、无 TTL" 的特例；多卡升级成 **GPU 池 + bundle 租约 + 空闲回收**。
+> 详细部署/验收见 [multi-gpu.md](../multi-gpu.md)。
 
-**目标与约束**
+**P1 已实现且已在单卡 3090 实测**（真实 8×4090/3 卡硬件待验）：
 
-- 允许卡不是固定 `0..7`：从白名单 / cgroup / 平台接口发现，按空闲显存和外部占用
-  分配；无法独占时按"可用余量"做预算（但 4090 不支持 MIG，MPS/time-slicing 不能
-  可靠隔离显存，**优先独占整卡或按已知 footprint 规划共置**）。
-- 需要同时满足：多模式共存（能热启动的尽量热）、3 卡容量下的公平排队/驱逐、
-  闲时 TTL 卸载、不杀活跃会话、冷启动可观测、GPU 被回收时可 drain。
-- 4090 之间无 NVLink；模型按"一个服务固定一张卡"放，不做跨卡 tensor parallel；
-  预留 CUDA/激活/碎片余量（例如 1–2GB），不要把 24GB 排满。
+- `app/portal.py` 统一 8765：原前端/鉴权/队列/PCM 协议不变；五模式同页、切模式不重载；
+  `/api/mode` 只做预热点；`/api/preview` 代理到级联 bundle；`/ws/stream` 做每 bundle 队列 +
+  lease 获取 + WebSocket 透传。
+- `app/multi_gpu/scheduler.py`：租约/refcount、LRU 压力驱逐、空闲 TTL、动态允许卡、等待/超时；
+  纯状态机，可用模拟 GPU 池单测（17 项）。
+- `app/multi_gpu/runtime.py`：按序启动/停止 bundle 进程，健康检查与日志；所有进程用
+  `CUDA_VISIBLE_DEVICES` 绑卡，端口只监听回环。
+- **P1 实际选择是"A 路线 + 自包含 bundle"**：每个模式一套完整 bundle（自带 gateway、用户级
+  Ollama、MT、audio.cpp/Cosy/Seamless/Simul），一卡一 bundle；不是复用旧共享 MT/TTS 单元，
+  也不是"一个 gpu-manager 进程 + 共享服务"；这样复用现有 profile 后端且不改模型服务锁，
+  代价是每 bundle 多一份 Ollama/MT/TTS 显存。
+- GPU 允许列表：`SIMUL_GPU_POOL` 或 `SIMUL_GPU_POOL_FILE`（reaper/acquire 时重读，默认 5s）；
+  删卡 → 空闲 bundle 立即 `gpu_removed`，活跃 bundle drain 到最后一个 lease 释放；加卡即时可用。
+  不假设卡号连续，也不做 MIG/MPS/time-slicing（4090 无 MIG）。
+- 空闲 TTL：`SIMUL_IDLE_TTL_SECONDS` 默认 600s（可按 bundle 覆盖）；压力驱逐优先于 TTL；
+  无 lease 且无排队需求才计时；加载中/排队中不 idle；卸载 = 杀掉 bundle 全部进程（含 Ollama），
+  验证显存释放；下一次请求重新冷启动。
+- 队列：每 bundle 一个 FIFO gate；同模式 A active 时 B 排队/取消/自动轮转；**不同 bundle 可同时
+  活跃**（受 GPU 数限制）；GPU 不足时请求显示 loading（"正在加载/等待可用 GPU"），前端可
+  「取消启动」，portal 取消等待中的 acquire 并释放 gate/demand。
+- 动态删卡实测（单卡）：文件 `0` → 空时 `/api/ready` 变 503、空闲 stream 以 `gpu_removed`
+  停止；改回 `0` 后 ready 恢复。TTL 实测：25s 测试 TTL 下 stream 约 30s 内停止，GPU 从
+  约 13.97GB 回到约 1.2GB（仅桌面）。
+- 观测：`/api/health` 有 bundle/GPU 池/队列；`/api/ready` 仅最小匿名探针；
+  `simul_multi_gpu_*` 指标；bundle 日志在 `logs/multi-gpu/`。
 
 **四种实现路线**
 
-| 路线 | 特点 | 优点 | 缺点 | 适用 |
+| 路线 | 特点 | 优点 | 缺点 | 当前状态 |
 |---|---|---|---|---|
-| **当前：单网关粗粒度切栈** | `use_*_stack.sh --enable` 停旧栈、启新栈；无 TTL | 简单、已验证；单卡够用 | 不能共存；切换 6–20s；闲时仍占显存（Ollama `keep_alive=-1`）；无 GPU 池概念 | 单卡/当前版本 |
-| **A. 门户 + GPU Manager + 粗粒度 bundle** | 独立 portal 8765 + `gpu-manager`；每个 profile 仍是一套 bundle（gateway+模型），绑一张卡；manager 负责租约、启动/停止、LRU/压力驱逐、TTL、排队；portal 不重载页面，按模式路由到热/冷 bundle | 复用现有 profile 代码；改动可控；3 卡可跑 3 套热 bundle，第 4 套排队/驱逐；TTL/压力回收直观；故障隔离 | 粗粒度共置差（cascade 19–21GB 独占一卡）；3 卡最多 3 套热；冷启动仍需加载；portal 需要代理 WS/队列/loading 状态 | **推荐先做**：3–8 卡、五模式共存 |
-| **B. 模型 worker 池 + 共享服务** | 把 ASR/TTS/MT/Cosy 等拆成独立 worker（每 GPU 可放多个）；统一路由器按模式组合 worker；共享 MT/TTS；细粒度 TTL/驱逐 | 显存利用最高；可把 MT/TTS/ASR 放不同卡；可支持更多并发/副本；统一页面无重载 | 需要拆当前 in-process engine、改会话路由/锁/端口；调度/共置/碎片/故障处理复杂；工作量大 | **目标平台形态**（8 卡/多用户） |
-| **C. 容器编排** | Kubernetes + GPU Operator / 设备插件 / time-slicing / MPS / Slurm | 多机/多租户、声明式、弹性伸缩 | 单节点 8 卡过重；4090 无 MIG；time-slicing/MPS 不是可靠显存隔离；模型权重/镜像/许可复杂 | 多节点/已有集群时再考虑 |
+| **单网关粗粒度切栈** | `use_*_stack.sh --enable` 停旧栈、启新栈；无 TTL | 简单、已验证；单卡够用 | 不能共存；切换 6–20s；闲时仍占显存；无 GPU 池概念 | 传统路径，保留 |
+| **A. 门户 + GPU 池 + 粗粒度 bundle** | portal 8765 + scheduler + 自包含 bundle；一卡一 bundle；租约/LRU/压力驱逐/TTL/队列；同页五模式 | 复用现有后端；3 卡可热 3 套、第 4 套等待/驱逐；TTL/动态卡/loading 已验证 | 粗粒度共置差（cascade 19–21GB 独占一卡）；3 卡最多 3 热；每 bundle 自带 Ollama/MT/TTS；冷启动 6–18s | **P1 已实现**（单卡实测，3/8 卡测试模拟） |
+| **B. 模型 worker 池 + 共享服务** | 拆 ASR/TTS/MT/Cosy 为独立 worker，按 footprint 共置；共享 MT/TTS；统一路由 | 显存利用最高；3 卡可更紧凑；可做副本/并发 | 需要拆 in-process engine、改会话路由/锁/端口；调度/共置/碎片复杂 | P2，未做 |
+| **C. 容器编排** | K8s + GPU Operator / Slurm / time-slicing | 多机/多租户、声明式 | 单节点 8 卡过重；4090 无 MIG；time-slicing/MPS 非可靠显存隔离 | 多节点时再考虑 |
 
-**参考控制面（A/B 共用）**
+**P1 控制面**
 
 ```mermaid
 flowchart LR
-    U["浏览器"] --> P["门户 / 路由 8765<br/>鉴权 / 模式选择 / 队列 / 状态"]
-    P --> M["GPU Manager<br/>允许卡发现 / 租约 / 调度 / TTL / 驱逐"]
-    M --> G0["GPU0: cascade bundle"]
-    M --> G1["GPU1: stream bundle"]
-    M --> G2["GPU2: cosy / simul bundle"]
-    M -.-> GQ["队列 / cold start"]
-    P --> S["模型 worker 健康 / 指标"]
+    U["浏览器"] --> P["Portal 8765<br/>鉴权 / 配置 / 队列 / loading / WS 代理"]
+    P --> S["BundleScheduler<br/>GPU 池 / lease / LRU 驱逐 / TTL / 等待"]
+    S --> C["cascade bundle (GPU)"]
+    S --> T["stream bundle (GPU)"]
+    S --> Y["cosy bundle (GPU)"]
+    S --> M["simul bundle (GPU)"]
 ```
 
-- **状态机**：`cold → loading → warm/ready → draining → stopped`；GPU `free/reserved/draining/revoked`；
-  会话 `queued_for_gpu → loading → active → stopping`。
-- **租约（lease/refcount）**：会话开始向 manager 申请 mode lease；manager 返回绑定 GPU/worker
-  和 endpoint；会话结束/断开 release；manager 记录 `last_used`、`idle_since`、`refcount`。
-- **GPU 发现**：`SIMUL_GPU_POOL` 白名单 + 定期探测（`nvidia-smi`/NVML，检测外部进程与
-  空闲显存）；不假设卡号连续；卡被回收时标记 `draining`，不再发新 lease；活跃会话允许
-  完成或按超时结束；空闲的立即卸载。
-- **队列**：租约不足时排入等待队列（可按模式/全局），显示"等待 GPU / 正在加载模型"、
-  位置与超时；活跃会话不被抢占；空闲会话/模式可被驱逐。
-
-**调度与 TTL 策略**
-
-| 机制 | 规则 | 说明 |
-|---|---|---|
-| 热命中 | 模式/服务已 ready 且 GPU 绑定有效 | 直接 lease，零冷启动 |
-| 冷启动 | 无热实例时选卡 → 预留显存 → 启动/加载 → ready 后放行 | 页面显示加载中；超时/取消要释放预留；profile 级冷启动约 6–20s，Cosy 约 8–10s，Ollama 首次 ~2.8s（实测） |
-| 压力驱逐 | 新需求放不下 → 驱逐**空闲** bundle（LRU/最低优先级/释放量最大）→ 仍放不下则排队 | 绝不驱逐 active/queued；先驱逐 idle 再考虑冷启动 |
-| 空闲 TTL | 无 active、无排队需求持续 `SIMUL_IDLE_TTL_SECONDS`（如 600s）后卸载 | 共享 MT/TTS 可设更长 TTL（如 1800s）或单独 warm 池；队列等待中的模式不算 idle |
-| 卸载方式 | Ollama `keep_alive`/`ollama stop`；audio.cpp/Cosy/Seamless/Simul 停 unit；Python engine 需 worker 化或停 bundle | 进程退出最可靠释放显存；卸载后校验 `nvidia-smi`；记录 unload 耗时/失败 |
-| 预留/余量 | 每卡留 1–2GB；按 footprint + 峰值估算；不做不可控共置 | 避免 OOM 杀掉活跃会话 |
-| 防误杀 | lease/refcount + 代际号；TTL reaper 与 lease 请求原子化 | 防止"刚释放又被卸载"或卸载中接新请求 |
-| 可观测 | `gpu_pool_total/allowed/used`、`mode_state`、`idle_seconds`、`load_seconds`、`evictions_total{reason}`、`queue_wait_seconds` | 页面可显示热/冷/加载中/排队位置；告警：TTL 频繁抖动、OOM、卸载失败 |
+- bundle 状态：`stopped → loading → ready → stopping → stopped`，失败进入 `failed`（下次 acquire
+  重试一次）；`refcount` 保护 active，`demand`（排队+active）保护排队/加载中的 bundle。
+- 压力驱逐：无空闲卡时先选 LRU 的空闲 bundle 停止，再启动新 bundle；全部 active 则等待；
+  超过 `SIMUL_QUEUE_TIMEOUT_SECONDS` 报超时；**不杀 active**。
+- 启动顺序：Ollama → MT（预热）→ audio.cpp/Cosy/Seamless/ASR/Simul → gateway → `/api/ready`；
+  失败会清理已启动进程并回报错误。
 
 **3 张卡/8 张卡下的容量直觉**
 
@@ -732,34 +755,42 @@ flowchart LR
   Simul ≈ 15GB；一张 4090 放一套。
 - **3 张卡**：最多 3 套热 bundle；第 4 套需等空闲驱逐或排队。例如 GPU0 cascade、
   GPU1 stream、GPU2 Cosy；Simul 请求到来时若 Cosy 空闲则驱逐 Cosy 加载 Simul；
-  若 3 套都在活跃，第 4 位排队/超时。共享 MT/TTS 或细粒度 worker 池有机会把
-  4 种模式更紧凑地装进 3 张卡，但需要 B 路线改造与实测，**不要假设开箱即得**。
-- **8 张卡**：4 套热 bundle + 副本/并发/冗余；仍建议保留 TTL 与压力驱逐，避免闲时
-  占显存/功耗，也方便把卡让给其他任务；动态可用卡只需调整白名单/探测。
-- 若只允许 3 张卡且要求"任何模式随时秒开"，要么把 4 套常驻（资源上更紧/需要共置
-  设计），要么接受"从未使用模式冷启动 6–20s"；这是 TTL/容量/体验的三角取舍。
+  若 3 套都在活跃，第 4 位排队/超时。共享 MT/TTS 或细粒度 worker 池（B 路线）有机会把
+  4 种模式更紧凑地装进 3 张卡，但需要 P2 改造与实测，**不要假设开箱即得**。
+- **8 张卡**：4 套热 bundle；多出的 4 张在 P1 **闲置**（不做自动副本/并发）；仍保留 TTL 与压力
+  驱逐，避免闲时占显存/功耗；动态可用卡只需改白名单/文件。
+- 若只允许 3 张卡且要求"任何模式随时秒开"，要么把 4 套常驻（资源上更紧/需要共置设计），
+  要么接受"从未使用模式冷启动 6–18s"；这是 TTL/容量/体验的三角取舍。
 
-**实施路线（建议不要一步到位）**
+**实测记录（2026-12-25，单卡 RTX 3090）**
 
-1. **P1 粗粒度**：portal + `gpu-manager` + 现有 profile bundle；支持 3 卡白名单、lease、
-   队列/loading 状态、LRU/压力驱逐、TTL、指标；验证"不杀活跃、不泄漏显存、冷启动可
-   观测"。改动集中在编排层，不动模型服务锁。
-2. **P2 细粒度**：拆 worker、共享 MT/TTS、统一路由；无页面重载；per-service TTL；
-   去掉/改造 `_lock`；按 footprint 共置；可做多会话副本。
-3. **P3 平台化**：多副本/多用户配额/每用户 token；若跨节点再评估 Kubernetes/Slurm。
+| 项目 | 结果 |
+|---|---|
+| 冷启动 stream / cascade / Cosy / Simul | 6.1s / 17.1s / 17.8s / 14.7s（进程启动+健康检查+预热） |
+| 空闲 TTL（测试 25s） | stream 约 30s 内 `stopped/ttl`；GPU 13.97GB → 1.2GB |
+| 压力驱逐 | A stream active，C cascade 等待；A 停止后 stream 被 `pressure` 驱逐，cascade 加载成功 |
+| 同模式排队 | A active → B queued(1) → A 停止 → B 自动 ready/active；可取消 |
+| 动态允许卡 | `[0]`→`[]`：ready 503、空闲 stream `gpu_removed`；`[]`→`[0]`：ready 恢复 |
+| 浏览器 | 五模式同页、切模式不重载；loading 可「取消启动」；stream active/stop；队列冒烟通过 |
+| 自动化 | **107 tests**（含 scheduler 17、specs 13、runtime 6、portal 7）；ruff/mypy/前端冒烟通过 |
+| 真实 8×4090 / 3 卡 | **未实测**；3 卡/8 卡、动态删卡、LRU、TTL、超时由 scheduler 单测（模拟池）覆盖 |
 
-**主要风险**
+**下一步（P2/P3）**
 
-- TTL 太短 → 冷启动抖动/频繁加载；太长 → 显存被占、别人没卡用；用**双阈值**（压力驱逐优先于
-  TTL）+ 真实冷启动耗时分档。
-- 显存"释放"不彻底：CUDA 缓存、僵尸进程、Ollama 模型驻留；以进程级停止/重启为兜底，
-  并校验 `nvidia-smi`。
-- TTL reaper 与租约竞争；必须 refcount + 锁 + 代际号，不能只看时间戳。
-- Python 网关内 ASR/TTS 无法单独卸载；P1 只能用 bundle 级，P2 必须拆 worker。
-- GPU 被平台收回：要有 drain/超时；不能强杀活跃用户；需要提前通知与排队重试。
-- 共置/碎片/OOM：预留余量、按已知 footprint 部署，不用"总显存够"做激进假设。
+1. **P2 细粒度**：拆 worker、共享 MT/TTS/Ollama、按 footprint 共置；3 卡更紧凑；每模式多副本/
+   并发；去掉/改造 `_lock`；真实 8 卡/3 卡验收（动态增删卡、OOM、显存释放）。
+2. **P3 平台化**：每用户 token/配额、公平队列、管理界面（热/冷/加载/TTL 剩余/驱逐记录）、
+   启动失败退避与运行中 OOM 重启；跨节点再评估 Kubernetes/Slurm。
 
----
+**主要风险/限制**
+
+- P1 一卡一 bundle：3 卡最多 3 热；每 bundle 自带 Ollama/MT/TTS 显存偏重；8 卡多余卡闲置。
+- 冷启动 6–18s；TTL 太短会抖动、太长占卡；当前用压力驱逐优先 + TTL 分档。
+- 显存释放靠进程级停止（比 CUDA 缓存清理可靠），启动失败/停止失败都会记录；未做实时 NVML
+  占用探测，不与别人的 GPU 任务混跑；不检测 OOM。
+- bundle 端口只监听回环且**无单独鉴权**，绝不能直接暴露；远端只反代门户 8765。
+- 共享 token 无每用户身份；portal 单进程（重启清空队列/租约）；试听只支持级联；E2E 走 cascade bundle。
+- Python 网关内 ASR/TTS 无法单独卸载；P1 只能 bundle 级，P2 必须拆 worker。
 
 ---
 
@@ -812,10 +843,13 @@ flowchart LR
 
 - `AppEngine._lock`、MT `_lock`、CosyVoice `VAULT_LOCK` 都是串行；audio.cpp 多路
   并发未压测；24GB 下 cascade 只剩约 5GB 余量；
-- 因此先做**单活跃 + FIFO**：无需改模型服务锁、风险低、可观测（queue 指标）、
+- 因此先做**单活跃 + FIFO**：无需改模型服务锁，风险低、可观测（queue 指标）、
   自动轮转；在"多人轮流用"场景下覆盖真实需求。
+- 多卡门户 P1 仍保持**每 bundle 单活跃**，但不同 bundle 可以同时活跃（每个占一张卡）：
+  例如 4 卡可让 cascade/stream/Cosy/Simul 各有一个会话；同模式第 2 人仍排队。
+  3 卡时最多 3 个 bundle 活跃，第 4 个等待/驱逐。
 - 真并发 2–4 人应优先只做 `cascade-stream`（13GB、余量约 11GB），需要另做有界信号量、
-  MT/Ollama 并行、audio.cpp 多路压测、每用户配额；不能只删锁。
+  MT/Ollama 并行、audio.cpp 多路压测、每用户配额；P2 拆 worker/共享池后再做，不能只删锁。
 
 ### 6.7 安全加固：从代码评审到逐项验证
 
@@ -826,7 +860,11 @@ flowchart LR
 - 重要设计：所有网关统一读 env、Origin 在 accept 前校验、非回环无 token 拒绝启动、
   失败登录只记 IP、安全 cookie、`/logout` POST、prompt 私有临时文件、curl 配置文件
   传 token、切换状态 30s 过期。
-- 修补后新增 28 个单测（36→64）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
+- 修补后新增 28 个单测（36→64）；P1 多卡门户再增 43 项（specs/scheduler/runtime/portal/
+  auth，64→107）；CI 加 ruff/mypy/前端冒烟；仍保留的边界见 §12。
+- P1 多卡安全：portal 仍是唯一对外 8765；bundle 的 gateway/模型端口只监听回环且**没有单独
+  鉴权**，不能暴露；bundle 子进程从干净 env 启动（不继承 portal 的 token）；`/api/ready`
+  只返回最小匿名探针，详细 bundle 错误只在需鉴权的 `/api/health`。
 
 ### 6.8 质量与可复现性：不只看"能跑"
 
@@ -836,8 +874,9 @@ flowchart LR
 - 默认选择：ASR 1.7B、TTS 0.6B、MT 7B Q4；用数据决定，而不是"越大越好"。
 - 模型清单：记录路径/来源/许可/哈希；清理 1.7GB `.incomplete` 权重与临时文件；
   明确未固定 upstream revision、`trust_remote_code`、绝对路径等缺口。
-- CI：64 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队 UI 冒烟；
-  GitHub Actions workflow 已写但尚未在 GitHub 实际运行。
+- CI：107 tests、ruff、mypy、JS/Shell 语法、Playwright 前端冒烟、排队 UI 冒烟；
+  GitHub Actions workflow 已写但尚未在 GitHub 实际运行；多卡门户另有
+  `frontend_portal_smoke.py` 真门户冒烟（单卡实测通过，不放入 stub CI）。
 
 ---
 
@@ -888,13 +927,18 @@ flowchart LR
 
 ## 9. 测试、CI 与可复现性
 
-- 单测：**64 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
+- 单测：**107 passed**（2026-12-25）；覆盖 auth/登录限流/Origin/WS 拒绝、会话门闸
   与队列、MT 校验/生成上限、TTS 规范化、E2E/Simul 文本/PCM、CosyVoice catalog、
-  stream 提交切分、语言等。
-- 静态：`ruff check app tests scripts`、`mypy app`（16 源文件）、`node --check`、
-  `bash -n`。
+  stream 提交切分、语言等；新增多卡：specs 13、scheduler 17（3 卡/动态删卡/LRU/TTL/
+  超时/失败重试/prewarm）、runtime 6、portal 7（config/health/auth/动态池）。
+- 静态：`ruff check app tests scripts`、`mypy app`（含 `app/multi_gpu`、`app/portal.py`）、
+  `node --check`、`bash -n`。
 - 浏览器：`scripts/frontend_smoke.py`（stub config，无模型）验证 UI 与 PCM/奇数字节
-  回归；`scripts/frontend_queue_smoke.py`（真实 stream 网关 + 假麦克风）验证 A/B 排队。
+  回归；`scripts/frontend_queue_smoke.py`（真实网关 + 假麦克风）验证 A/B 排队；
+  `scripts/frontend_portal_smoke.py`（真门户）验证五模式同页、切模式不重载、loading/
+  取消启动、stream active/stop。
+- 多卡实测（单卡 3090）：`acceptance_check.sh` portal 分支、队列/门户冒烟、TTL/压力驱逐/
+  动态允许卡/预览/四模式冷启动均通过；**真实 8×4090/3 卡未验**。
 - CI：`.github/workflows/ci.yml` 安装 CPU torch + Python 依赖 + Playwright Chromium，
   运行 `scripts/ci_check.sh`；**尚未在 GitHub 实际运行**。
 - 模型清单：`docs/model-manifest.md` 记录 sha256/尺寸/许可/路径；已知不固定 revision、
@@ -929,6 +973,7 @@ flowchart LR
 | B. 一张 24GB 显卡上的五模式同传架构 | 架构师/技术负责人 | 依赖冲突、显存账本、profile 切换、为什么不做大一统 | 4500–6000 字 |
 | C. 不上云的同传服务化 | 产品/运维/安全 | Caddy + token、排队、观测、CI、许可与隐私 | 4000–5500 字 |
 | D. 踩坑集 | 一线工程师 | WebAudio 无声、CosyVoice 乱码、Simul 复读、认证漂移… | 3500–5000 字 |
+| E. 多卡弹性调度（8 卡只给 3 张） | 架构/平台/运维 | GPU 池、允许卡动态变化、bundle 租约、LRU 压力驱逐、TTL、3/8 卡容量与冷启动 | 4500–6500 字 |
 
 ### 11.2 推荐结构（选题 A/B 通用）
 
@@ -948,6 +993,11 @@ flowchart LR
 8. **边界与下一步**（400 字）：非真并发、共享 token、许可、基准方法限制、partial
    字幕/看板/文件同传等路线。
 
+**若写多卡选题（E）**：用 §5.9 作为主体——8 卡只给 3 张 → 一卡一 bundle → 3 卡最多 3 热 →
+第 4 个模式压力驱逐/排队 → 空闲 TTL 卸载 → 动态删卡 drain → 单卡实测（6–18s 冷启动、
+13.97→1.2GB 显存释放、动态 `[0]→[]`）→ P1 粗粒度代价（每 bundle 自带 Ollama、8 卡多余卡
+闲置）→ P2 细粒度/共享池。注意不要写成"3 张卡能常驻 4 套模式"。
+
 ### 11.3 开场与收尾可用句
 
 - 开场："如果同传要跑在自己的 3090 上、而且音频一个字都不能出网，你会发现真正难的不是
@@ -964,12 +1014,15 @@ flowchart LR
    说完**、5 段增量、字幕/译文；停。
 2. 页面切到 CosyVoice3，选四川话 + 保留音色，说同一段；展示方言/克隆输出；对比
    首音更慢但音色/方言能力。
-3. 页面切回标准级联/Seamless（说明约 10–20s 切栈）；对比"说完再出音"的稳定性；
-   `curl /api/health` 展示 ready/显存/服务状态。
+3. 多卡门户（P1）Demo：打开门户，演示五模式同页；从标准级联切到 simul/Cosy 不重载；
+   点开始后展示「加载中/取消启动」；`/api/health` 展示 bundle/GPU/TTL，`/api/config`
+   展示五模式 `available` 与 cold 状态；如需多卡，展示 `SIMUL_GPU_POOL_FILE` 从 `0,1,2`
+   改为 `0,1` 后空闲 bundle 被驱逐/ready 变化（单卡可演示 `[0]→[]`）。
 4. 开第二个标签页点开始，展示"排队中/取消排队"；停第一个，第二个自动开始。
-5. 可选：`curl` 经 Caddy/HTTPS + token 展示未认证 401/登录/WS；展示 `/metrics`。
-6. 收尾：打开 `/api/config` 或 `nvidia-smi` 展示五种模式/显存账本，讲"为什么不是
-   所有模型常驻"。
+5. 可选：`curl` 经 Caddy/HTTPS + token 展示未认证 401/登录/WS；展示 `/metrics`
+   （含 `simul_multi_gpu_*`）。
+6. 收尾：`nvidia-smi` 与 `/api/health` 展示"空闲 TTL 卸载后显存回到基线"，讲"为什么不是
+   所有模型常驻、3 卡为什么最多 3 套热 bundle"。
 
 ### 11.5 现有素材与图建议
 
@@ -983,6 +1036,7 @@ flowchart LR
   `docs/images/cosyvoice-mode-2026-12-24.png`、
   `docs/images/simuls2st-mode-2026-12-23.png`。
 - 生成脚本：`docs/blog/make_figures.py`（旧数据；可复用样式，数据需更新）。
+- 多卡资料：`docs/multi-gpu.md`（架构、端口、GPU 池、TTL/驱逐、实测、限制）。
 
 建议新增/重绘的图：
 
@@ -998,7 +1052,9 @@ flowchart LR
 6. **显存/磁盘账本**：按 profile 的堆叠柱状图；数据见 §4.3。
 7. **方案对比矩阵/决策树/速查卡**：把 §5.0、§5.7 或 §5.8 做成"场景/方案 → 特点/
    优点/缺点"表/图，适合方案选型类文章。
-8. **安全/验收清单**：可选，非必需。
+8. **多卡调度图**：3 卡/4 模式的状态图（热/冷/加载/排队/驱逐）或时间线（A stream active，
+   C cascade 等待，A 停止→压力驱逐→C ready）；数据见 §5.9。
+9. **安全/验收清单**：可选，非必需。
 
 ### 11.6 事实核查与表述红线
 
@@ -1007,19 +1063,27 @@ flowchart LR
   客户端/耳机输出延迟；远程另有 RTT。
 - **不要写**："首音早于说完"是通用结论 → 仅在测试的 7.44s 中文长句；4.14s 短句只早
   0.066s；不同语言/长度差别大。
-- **不要写**："五种模式同时常驻" → 是 profile 切换，约 10–20s；cascade 含 Seamless
-  约 19–20GB。
+- **不要写**："五种模式同时常驻" → 传统路径是 profile 切换（约 10–20s）；多卡门户 P1
+  一卡一 bundle，8 卡可同时热 4 套，**3 卡最多 3 套热**，第 4 套排队/驱逐；cascade 含
+  Seamless 约 19–20GB。
 - **不要写**："VAD 550ms 是当前默认" → 当前 fast 400ms；550/865.2 等是历史/旧默认。
   Simul 文档里的 550ms 也是历史值（当前共用 fast 400ms）。
-- **不要写**："多人并发" → 当前是单活跃 + FIFO 排队；共享 token；无每用户账号/配额。
+- **不要写**："多人并发" → 当前每个 bundle 仍是单活跃 + FIFO 排队；多卡门户可让不同模式
+  各有一个活跃会话（受 GPU 数限制）；共享 token；无每用户账号/配额。
 - **不要写**："Caddy 公网已验证" → 目前是 localhost + `tls internal` 模拟；公网 ACME/
   远程客户端待实测。
 - **不要写**："Confucius Apache-2.0" → NetEase Model Use License；Seamless 是
   CC-BY-NC-4.0；CosyVoice 权重许可需复核。
 - **不要写**："模型已固定版本、可完全离线复现" → download 未 pin revision、依赖外部
   工作区、install envs 缺 modelscope、stream 配置绝对路径；这些是已知缺口。
-- **不要写**："64 个测试覆盖所有路径 / CI 已通过 GitHub" → 64 单测；前端/排队是
-  浏览器冒烟；CI workflow 尚未在 GitHub 运行；VAD/LiveSession 等仍有测试盲区。
+- **不要写**："107 个测试覆盖所有路径 / CI 已通过 GitHub" → 107 单测；前端/排队/门户是
+  浏览器冒烟；CI workflow 尚未在 GitHub 运行；VAD/LiveSession、真实多卡等仍有测试盲区。
+- **不要写**："8×4090 / 3 卡已经实测通过" → P1 只在单卡 3090 上实测；3/8 卡调度由测试用
+  模拟 GPU 池覆盖；真实多卡、OOM、显存释放、跨卡行为待验收。
+- **不要写**："多卡门户已经把所有模型共享起来" → P1 是每 bundle 自带 Ollama/MT/TTS 的
+  粗粒度方案；共享池/细粒度共置是 P2。
+- **不要写**："后端端口也可以暴露/反代" → bundle 的 gateway/模型端口只监听回环且无单独
+  鉴权；远端只能反代门户 8765。
 - 基准：非真人 4 条用例是重建的，只有真人用例与历史同源；context=2 对单段首音无
   影响；TTS 完整合成在当前基准约 1.0–1.14s，首音与总耗时要分开写。
 - 质量：CosyVoice 17 方言未逐一人工听感、无 MOS；克隆只取第一段；E2E 日语不可用；
@@ -1040,8 +1104,11 @@ flowchart LR
 
 **当前明确不做/未完成**
 
-- 真并发多用户：当前 1 active + FIFO 排队；服务层仍有串行锁，audio.cpp 多路并发未
-  压测；共享 token，无每用户账号/配额/审计。
+- 真并发多用户：每个 bundle 仍是 1 active + FIFO 排队；服务层仍有串行锁，audio.cpp 多路
+  并发未压测；共享 token，无每用户账号/配额/审计。
+- 多卡 P1：一卡一 bundle（3 卡最多 3 套热、8 卡多余卡闲置）；每 bundle 自带 Ollama/MT/TTS；
+  未做 worker 池/共享池/每模式副本；真实 8×4090/3 卡、OOM、动态回收未实测；无管理 UI；
+  GPU 占用按静态预算，不检测外部进程；`SIMUL_GPU_POOL` 自动探测不热更新（用文件）。
 - 流式 partial 字幕/稳定前缀重译、单句重译/重播：未实现；当前只有已提交段。
 - 文件/录音批量同传、会后纪要/导出、系统音频/视频会议同传、旁听广播：未实现，
   是下一步产品化方向（见 2026-12-25 讨论）。
@@ -1061,8 +1128,8 @@ flowchart LR
 3. VAD/提交策略 A/B + 多段 backlog 测量；
 4. 模型 revision/哈希固定 + 许可归档 + 一条命令离线部署；
 5. 真并发 2 人 stream profile 压测（如果确有同时说话需求）；
-6. 多卡弹性调度（3/8 卡 GPU 池、租约、压力驱逐）与闲时 TTL 卸载（§5.9）；先做粗粒度
-   portal+manager，再拆模型 worker/共享池。
+6. 多卡 P1 已完成（单卡实测）；下一步 P2：拆 worker/共享池、每模式副本/并发、真实
+   8×4090/3 卡验收与动态删卡/OOM 压测（§5.9、[multi-gpu.md](../multi-gpu.md)）。
 
 ---
 
@@ -1076,6 +1143,7 @@ flowchart LR
   [cosyvoice-mode.md](../cosyvoice-mode.md)、[simuls2st-mode.md](../simuls2st-mode.md)、
   [e2e-mode.md](../e2e-mode.md)
 - 多人排队：[multi-user.md](../multi-user.md)
+- 多卡门户 P1：[multi-gpu.md](../multi-gpu.md)
 - 安全/评审：[code-review-2026-12-24.md](../code-review-2026-12-24.md)、
   [code-review-fixes-2026-12-24.md](../code-review-fixes-2026-12-24.md)
 - 模型/许可：[model-manifest.md](../model-manifest.md)
@@ -1083,7 +1151,8 @@ flowchart LR
 - 架构/升级研究：[cascade-upgrade-research-2026-12-23.md](../cascade-upgrade-research-2026-12-23.md)、
   [cascade-upgrade-results-2026-12-24.md](../cascade-upgrade-results-2026-12-24.md)
 - 旧博文：[2026-12-18-local-simultaneous-interpretation.md](2026-12-18-local-simultaneous-interpretation.md)
-- 代码：`./app/`、`./scripts/`、`./systemd/`、`./config/`；提交范围 `53ea64b..c7ba536`
+- 代码：`./app/`、`./app/multi_gpu/`、`./app/portal.py`、`./scripts/`、`./systemd/`、`./config/`；
+  五模式版提交 `53ea64b..c7ba536`，多卡 P1 见后续提交与 [multi-gpu.md](../multi-gpu.md)
 
 > 本文用于写作素材；技术事实以对应文档/Git 为准；发布前请按 §11.6 再核对一遍数字、
 > 许可与"未完成项"。

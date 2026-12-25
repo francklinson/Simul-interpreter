@@ -14,7 +14,9 @@ READY_FILE="$TMP_DIR/ready.json"
 HEALTH_FILE="$TMP_DIR/health.json"
 
 SIMUL_PROFILE=0
-if systemctl --user is-active --quiet simul-interpreter-simul-gateway.service; then
+if systemctl --user is-active --quiet simul-interpreter-portal.service; then
+  SIMUL_PROFILE=4
+elif systemctl --user is-active --quiet simul-interpreter-simul-gateway.service; then
   SIMUL_PROFILE=1
 elif systemctl --user is-active --quiet simul-interpreter-cosyvoice-gateway.service; then
   SIMUL_PROFILE=2
@@ -23,7 +25,12 @@ elif systemctl --user is-active --quiet simul-interpreter-stream-gateway.service
 fi
 
 echo "[1/4] systemd services"
-if [[ "$SIMUL_PROFILE" == "1" ]]; then
+if [[ "$SIMUL_PROFILE" == "4" ]]; then
+  echo "  profile: multi-GPU elastic portal (all modes in one page)"
+  systemctl --user is-active --quiet simul-interpreter-portal.service
+  echo "  simul-interpreter-portal.service active"
+  echo "  bundles/GPU placements: see /api/health (cold starts are on demand)"
+elif [[ "$SIMUL_PROFILE" == "1" ]]; then
   echo "  profile: SimulS2ST-Omni (24GB)"
   for unit in simul-interpreter-simul.service simul-interpreter-simul-gateway.service; do
     systemctl --user is-active --quiet "$unit"
@@ -65,6 +72,10 @@ if [[ -n "${SIMUL_ACCESS_TOKEN:-}" ]]; then
   fi
   echo "  auth: unauthenticated /api/health = 401 (ok)"
 fi
+if [[ "$SIMUL_PROFILE" == "4" ]]; then
+  # /api/ready is a minimal anonymous probe; /api/health has the full detail.
+  curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/api/health > "$READY_FILE"
+fi
 python3 - "$PROJECT" "$SIMUL_PROFILE" "$READY_FILE" <<'PY'
 import json, sys
 d=json.load(open(sys.argv[3]))
@@ -75,7 +86,20 @@ print('  ready =', d.get('ready'), 'cascade_ready =', d.get('cascade_ready'),
       'simul =', d.get('simul'), 'degraded =', d.get('degraded'))
 print('  ASR =', d.get('asr', {}).get('asr'))
 print('  TTS primary =', d.get('tts_backend'), 'Python fallback =', d.get('asr', {}).get('tts'))
-if profile == '1':
+if profile == '4':
+    if d.get('mode') != 'multi-gpu':
+        raise SystemExit(f"expected multi-gpu mode, got {d.get('mode')!r}")
+    modes = d.get('supported_modes') or []
+    if not modes:
+        raise SystemExit('no supported modes reported by the portal')
+    allowed = (d.get('gpus') or {}).get('allowed') or []
+    if not allowed:
+        raise SystemExit('portal has no allowed GPUs; set SIMUL_GPU_POOL or SIMUL_GPU_POOL_FILE')
+    print('  supported modes =', ','.join(modes))
+    print('  allowed GPUs =', allowed)
+    for name, info in (d.get('bundles') or {}).items():
+        print(f"  bundle {name}: state={info.get('state')} gpu={info.get('gpu')}")
+elif profile == '1':
     if not d.get('simul'):
         raise SystemExit('SimulS2ST-Omni service is not ready')
 elif profile == '2':
@@ -95,12 +119,20 @@ PY
 
 echo "[3/4] authenticated health and GPU metrics"
 curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/api/health > "$HEALTH_FILE"
-curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/metrics \
-  | grep -E '^simul_(sessions_active|gpu_memory_used_mib|gpu_memory_total_mib|gpu_utilization_percent)' \
-  | sort
+if [[ "$SIMUL_PROFILE" == "4" ]]; then
+  curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/metrics \
+    | grep -E '^simul_(multi_gpu_|sessions_active|queue_depth)' \
+    | sort
+else
+  curl -fsS --max-time 10 "${AUTH[@]}" http://127.0.0.1:8765/metrics \
+    | grep -E '^simul_(sessions_active|gpu_memory_used_mib|gpu_memory_total_mib|gpu_utilization_percent)' \
+    | sort
+fi
 
 echo "[4/4] tests and Ollama residency"
-if [[ "$SIMUL_PROFILE" == "1" ]]; then
+if [[ "$SIMUL_PROFILE" == "4" ]]; then
+  echo "  Multi-GPU portal: each bundle owns a user-level Ollama; idle bundles unload after TTL"
+elif [[ "$SIMUL_PROFILE" == "1" ]]; then
   echo "  Simul profile: Ollama model is expected to be unloaded"
 elif [[ "$SIMUL_PROFILE" == "2" ]]; then
   echo "  CosyVoice profile: Ollama model is expected to be loaded"

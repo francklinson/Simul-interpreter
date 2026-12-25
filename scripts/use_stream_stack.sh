@@ -29,6 +29,7 @@ done
 systemctl --user daemon-reload
 
 systemctl --user stop \
+  simul-interpreter-portal.service \
   simul-interpreter-stream-gateway.service \
   simul-interpreter-stream-asr.service \
   simul-interpreter-cosyvoice-gateway.service \
@@ -46,6 +47,7 @@ systemctl --user start simul-interpreter-stream-gateway.service
 
 if [[ "${1:-}" == "--enable" ]]; then
   systemctl --user disable \
+    simul-interpreter-portal.service \
     simul-interpreter.service \
     simul-interpreter-seamless.service \
     simul-interpreter-simul.service \

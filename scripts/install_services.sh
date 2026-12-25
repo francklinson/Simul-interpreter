@@ -9,7 +9,8 @@ mkdir -p "$UNIT_DIR"
 for unit in \
   simul-interpreter-audiocpp.service \
   simul-interpreter-mt.service \
-  simul-interpreter.service; do
+  simul-interpreter.service \
+  simul-interpreter-portal.service; do
   ln -sfn "$PROJECT/systemd/$unit" "$UNIT_DIR/$unit"
 done
 
@@ -106,6 +107,10 @@ if [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)" != "
   echo "远程服务器请执行： sudo loginctl enable-linger $USER"
 fi
 
+echo
+echo "Multi-GPU portal unit installed but not enabled by default."
+echo "  Start:  ./scripts/use_multi_gpu_stack.sh"
+echo "  Enable as boot default: ./scripts/use_multi_gpu_stack.sh --enable"
 echo
 echo "Open: http://127.0.0.1:8765"
 echo "Logs: journalctl --user -u simul-interpreter -u simul-interpreter-mt -u simul-interpreter-audiocpp -u simul-interpreter-seamless -f"

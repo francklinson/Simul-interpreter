@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+systemctl --user disable --now simul-interpreter-portal.service || true
+
 systemctl --user disable --now simul-interpreter.service || true
 systemctl --user disable --now simul-interpreter-seamless.service || true
 systemctl --user disable --now simul-interpreter-mt.service || true

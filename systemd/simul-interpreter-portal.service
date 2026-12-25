@@ -1,0 +1,23 @@
+[Unit]
+Description=Local simultaneous interpreter - multi-GPU elastic portal
+Wants=network-online.target
+After=network-online.target
+Conflicts=simul-interpreter.service simul-interpreter-simul-gateway.service simul-interpreter-cosyvoice-gateway.service simul-interpreter-stream-gateway.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Audio/simul-interpreter
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-%h/.config/simul-interpreter.env
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_VERBOSITY=error
+Environment=SIMUL_PORTAL_HOST=127.0.0.1
+Environment=SIMUL_PORTAL_PORT=8765
+ExecStart=%h/Audio/simul-interpreter/.venv/bin/python -m app.portal
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

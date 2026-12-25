@@ -27,6 +27,7 @@ systemctl --user daemon-reload
 
 # 24GB cannot hold the cascade/Seamless stack and SimulS2ST-Omni together.
 systemctl --user stop \
+  simul-interpreter-portal.service \
   simul-interpreter-cosyvoice-gateway.service \
   simul-interpreter-cosyvoice.service \
   simul-interpreter-stream-gateway.service \
@@ -48,6 +49,7 @@ systemctl --user start simul-interpreter-simul-gateway.service
 
 if [[ "${1:-}" == "--enable" ]]; then
   systemctl --user disable \
+    simul-interpreter-portal.service \
     simul-interpreter.service \
     simul-interpreter-mt.service \
     simul-interpreter-audiocpp.service \

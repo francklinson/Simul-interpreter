@@ -92,6 +92,7 @@ const state = {
   profile: "cascade",
   switching: { active: false, target: null },
   queuePosition: null,
+  loading: false,
   cancelRequested: false,
   e2eAvailable: false,
   e2eTargets: [],
@@ -235,7 +236,10 @@ function updateE2eNote() {
     let note =
       "CosyVoice3：支持 17 种中文方言输出与源说话人音色克隆。开启“保留源说话人音色”时，会用第一段源语音作为克隆参考；关闭则使用默认参考音。不支持葡萄牙语；首音约 1–1.5 秒。";
     if (state.profile !== "cosyvoice") {
-      note += " 切换到标准级联会释放 CosyVoice 服务并重新加载页面（约 10–30 秒）。";
+      note +=
+        state.profile === "multi-gpu"
+          ? " 多卡门户会按需加载/释放模型，切换模式无需刷新页面。"
+          : " 切换到标准级联会释放 CosyVoice 服务并重新加载页面（约 10–30 秒）。";
     }
     els.e2eNote.textContent = note;
     return;
@@ -247,6 +251,8 @@ function updateE2eNote() {
     if (state.profile === "simul") {
       note +=
         " 切换到级联或 Seamless 会自动切换服务栈并重新加载页面（约 10–30 秒）。";
+    } else if (state.profile === "multi-gpu") {
+      note += " 多卡门户会按需加载/释放模型，切换模式无需刷新页面。";
     }
     els.e2eNote.textContent = note;
     return;
@@ -303,9 +309,11 @@ function updateMicState() {
     text =
       state.queuePosition != null
         ? "排队中"
-        : state.micStream
-          ? "正在采集"
-          : "等待授权";
+        : state.loading
+          ? "加载中"
+          : state.micStream
+            ? "正在采集"
+            : "等待授权";
   } else if (state.phase === "active") {
     text = state.vadActive ? "检测到语音" : "正在采集";
   } else if (state.phase === "stopping") {
@@ -367,7 +375,9 @@ function refreshUi() {
       phase === "starting"
         ? state.queuePosition != null
           ? "排队中"
-          : "启动中"
+          : state.loading
+            ? "加载中"
+            : "启动中"
         : "收尾中"
     );
   } else if (state.bootFailed) {
@@ -397,6 +407,10 @@ function refreshUi() {
     if (state.queuePosition != null) {
       els.startBtn.disabled = false;
       els.startBtnText.textContent = "取消排队";
+      els.startIcon.innerHTML = STOP_ICON;
+    } else if (state.loading) {
+      els.startBtn.disabled = false;
+      els.startBtnText.textContent = "取消启动";
       els.startIcon.innerHTML = STOP_ICON;
     } else {
       els.startBtn.disabled = true;
@@ -448,7 +462,13 @@ function refreshUi() {
   if (phase === "active") {
     els.modeChip.textContent = `${prefix}同传中`;
   } else if (phase === "starting") {
-    els.modeChip.textContent = `${prefix}启动中`;
+    els.modeChip.textContent = `${prefix}${
+      state.queuePosition != null
+        ? "排队中"
+        : state.loading
+          ? "加载中"
+          : "启动中"
+    }`;
   } else if (phase === "stopping") {
     els.modeChip.textContent = `${prefix}收尾中`;
   } else if (switching) {
@@ -1682,6 +1702,7 @@ async function playPreview() {
     const url = new URL("/api/preview", window.location.origin);
     url.searchParams.set("lang", lang);
     url.searchParams.set("speaker", speaker);
+    url.searchParams.set("mode", state.mode);
     url.searchParams.set("t", String(Date.now()));
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) {
@@ -1946,6 +1967,7 @@ function openSession() {
           // active.  Keep this WebSocket open; the server will send ready
           // when it is our turn.
           clearTimeout(timer);
+          state.loading = false;
           state.queuePosition = Number(message.position) || 1;
           const ahead = Math.max(0, state.queuePosition - 1);
           setStageStatus(
@@ -1956,10 +1978,24 @@ function openSession() {
           refreshUi();
           return;
         }
+        if (message.type === "loading") {
+          // The multi-GPU portal accepted the start but the bundle is cold
+          // (or waiting for a free GPU).  Keep the socket open and replace
+          // the startup timer with an explicit loading state.
+          clearTimeout(timer);
+          state.queuePosition = null;
+          state.loading = true;
+          setStageStatus(
+            message.message || "正在加载模型，首次约 10–40 秒，请稍候…"
+          );
+          refreshUi();
+          return;
+        }
         if (message.type === "cancelled") {
           settled = true;
           clearTimeout(timer);
           state.queuePosition = null;
+          state.loading = false;
           reject(new Error(message.message || "已取消排队。"));
           return;
         }
@@ -1967,6 +2003,7 @@ function openSession() {
           settled = true;
           clearTimeout(timer);
           state.queuePosition = null;
+          state.loading = false;
           state.ttsMode = message.tts_mode || "python";
           state.pcmStream = message.pcm_stream === true;
           resolve(ws);
@@ -1976,6 +2013,7 @@ function openSession() {
           settled = true;
           clearTimeout(timer);
           state.queuePosition = null;
+          state.loading = false;
           reject(new Error(message.message || "本地服务拒绝了连接。"));
           return;
         }
@@ -1991,6 +2029,7 @@ function openSession() {
     };
     ws.onclose = (event) => {
       state.queuePosition = null;
+      state.loading = false;
       if (!settled) {
         settled = true;
         clearTimeout(timer);
@@ -2005,6 +2044,7 @@ function openSession() {
 function handleMessage(message) {
   switch (message.type) {
     case "queued":
+      state.loading = false;
       state.queuePosition = Number(message.position) || 1;
       setStageStatus(
         state.queuePosition <= 1
@@ -2155,6 +2195,7 @@ async function startSession() {
   state.phase = "starting";
   state.vadActive = false;
   state.queuePosition = null;
+  state.loading = false;
   state.cancelRequested = false;
   setStageStatus("正在准备音频输出…");
   refreshUi();
@@ -2209,6 +2250,7 @@ async function startSession() {
     }
     state.phase = "active";
     state.queuePosition = null;
+    state.loading = false;
     refreshUi();
     saveSettings();
   } catch (err) {
@@ -2243,6 +2285,7 @@ function cleanupFailedStart() {
   }
   state.vadActive = false;
   state.queuePosition = null;
+  state.loading = false;
   state.phase = "idle";
   refreshUi();
   void suspendStreamPlayer();
@@ -2301,6 +2344,7 @@ function finishStop(timedOut) {
   }
   state.vadActive = false;
   state.queuePosition = null;
+  state.loading = false;
   state.phase = "idle";
   refreshUi();
   if (timedOut) {
@@ -2318,7 +2362,10 @@ function bindEvents() {
       stopSession();
     } else if (state.phase === "idle") {
       startSession();
-    } else if (state.phase === "starting" && state.queuePosition != null) {
+    } else if (
+      state.phase === "starting" &&
+      (state.queuePosition != null || state.loading)
+    ) {
       cancelStarting();
     }
   });

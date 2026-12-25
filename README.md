@@ -25,8 +25,14 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   时网关会自动切换服务栈、释放旧模型。级联 ↔ Seamless 在同一栈内即时切换；
   Simul、CosyVoice、cascade-stream 与其他模式互切时会切换 profile 并自动重新加载
   页面（约 10–20 秒）。最后一次选择的服务栈会作为开机默认。
-- 当前验证后运行 **cascade-stream profile**（Confucius4-R2T2 + Hy-MT2 + audio.cpp
-  TTS，约 13GB）；详细链路和实测见
+- **多卡弹性门户 P1（可选，当前验证运行）**：`simul-interpreter-portal.service` 占用
+  `8765`，五种模式在**同一页面**按需加载，切模式不刷新页面；允许卡由
+  `SIMUL_GPU_POOL`/`SIMUL_GPU_POOL_FILE` 动态控制（如 8 卡只给 3 张），一卡一 bundle，
+  LRU 压力驱逐 + 空闲 TTL 卸载 + 每模式 FIFO 队列；冷启动约 6–18s。当前在单卡
+  RTX 3090 上验证，3/8 卡调度由测试模拟；详见 [多卡弹性门户（P1）](docs/multi-gpu.md)。
+  传统单卡 profile 路径保留：`./scripts/use_*_stack.sh --enable`（会停止门户）。
+- 当前实例的传统单卡验证路径为 **cascade-stream profile**（Confucius4-R2T2 + Hy-MT2 +
+  audio.cpp TTS，约 13GB）；详细链路和实测见
   [流式级联模式](docs/cascade-stream-mode.md)、[CosyVoice3 模式](docs/cosyvoice-mode.md)、
   [端到端 SimulS2ST-Omni 模式](docs/simuls2st-mode.md)。
 - 已安装以下服务：
@@ -40,10 +46,11 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   - `simul-interpreter-cosyvoice-gateway.service`：CosyVoice profile 的 8765 网关
   - `simul-interpreter-stream-asr.service`：流式 ASR（Confucius4-R2T2，audio.cpp，端口 `8094`）
   - `simul-interpreter-stream-gateway.service`：cascade-stream profile 的 8765 网关
-  - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`）
+  - `simul-interpreter-portal.service`：多卡弹性门户（P1），统一 `8765`；按需启动/卸载各模式 bundle
+  - 系统级 `ollama.service`：常驻 Hy-MT2-7B Q4_K_M（`keep_alive=-1`，传统单卡路径使用；门户每个 bundle 使用自己的用户级 Ollama）
 - 首页：<http://127.0.0.1:8765>，页面「翻译模式」可切换级联、端到端 SeamlessStreaming、
   端到端 SimulS2ST-Omni（中英）、级联（流式同传 · 实验）或级联（方言 / 音色克隆）；
-  切换模式会自动切换服务栈
+  传统单卡路径切换模式会自动切换服务栈，多卡门户 P1 则同页按需加载/释放、无需重载
 - 显卡：NVIDIA GeForce RTX 3090 24 GB，CUDA 正常；网关、audio.cpp、Ollama
   三个进程合计约 13.6 GB 显存；同时运行 Seamless 时总计约 21 GB；
   级联 + Seamless 实测约 19 GB；Simul 栈实测约 15 GB；CosyVoice 栈实测约 14.5 GB；
@@ -56,8 +63,9 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
   时的冷启动等待（级联 profile）
 - **多人轮流用**：同一时间 1 个活跃会话 + FIFO 排队；排队显示位置/可取消，轮到时
   自动进入；有会话或队列时禁止切 profile；详见 [多人排队模式](docs/multi-user.md)
-- 观测接口：`/api/health`（组件状态 + `queue`）、`/api/ready`（就绪探针）、`/metrics`
-  （Prometheus）。已接入会话、排队深度/等待、阶段延迟、首音、错误和 GPU 显存/利用率指标
+- 观测接口：`/api/health`（组件状态 + `queue` + 门户 bundle/GPU 池）、`/api/ready`（就绪探针）、
+  `/metrics`（Prometheus）。传统路径含会话/排队/阶段延迟/首音/错误/GPU 指标；门户额外暴露
+  `simul_multi_gpu_bundle_state`、`simul_multi_gpu_bundle_gpu`、`simul_multi_gpu_allowed_gpus` 等
 - 远程部署默认通过 **Caddy HTTPS + 应用内访问令牌** 暴露：登录页使用 HttpOnly
   会话 cookie，API 和 WebSocket 都受保护；所有 profile 网关统一加载
   `~/.config/simul-interpreter.env`，模式切换不会丢失认证；非回环地址未设置令牌时
@@ -91,6 +99,7 @@ Silero VAD  ──►  Qwen3-ASR 1.7B  ──►  Hy-MT2 7B Q4  ──►  audio
 - [开源数据评测](docs/evaluation.md)：FLEURS ASR、FLORES-200 MT、TTS 回听和模型 A/B
 - [生产化优化方案](docs/production-plan.md)：质量、速度、准确率、显存和部署路线
 - [远程服务器部署](docs/deployment.md)：Caddy、访问令牌、就绪探针和排障
+- [多卡弹性门户（P1）](docs/multi-gpu.md)：GPU 池/动态允许卡、bundle 租约、LRU 压力驱逐、空闲 TTL、队列/loading、3/8 卡与验收
 - [代码评审修复记录（2026-12-24）](docs/code-review-fixes-2026-12-24.md)
 - [Caddy + token 远程形态验收（2026-12-25）](docs/remote-caddy-acceptance-2026-12-25.md)
 - [模型、许可与路径清单（2026-12-25）](docs/model-manifest.md)

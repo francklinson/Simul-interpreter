@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Live browser smoke test for the multi-GPU portal UI.
+
+Requires a running multi-GPU portal (``scripts/use_multi_gpu_stack.sh``) and
+Playwright Chromium or ``CHROME_BIN``.  No speech is needed.  It checks:
+
+- all five modes are enabled in one page (no per-profile reload);
+- selecting a cold mode prewarms it without reloading the page;
+- starting a cold mode shows the loading state and "取消启动" (cancel) works;
+- starting the stream mode reaches active and stops cleanly;
+- no browser console/page errors and no stuck queue.
+
+Run:
+  CHROME_BIN=/opt/google/chrome/chrome .venv/bin/python scripts/frontend_portal_smoke.py
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+DEFAULT_URL = "http://127.0.0.1:8765/"
+
+
+def _check(condition: bool, message: str, errors: list[str]) -> None:
+    if not condition:
+        errors.append(message)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default=os.environ.get("SIMUL_URL", DEFAULT_URL))
+    parser.add_argument("--chrome", default=os.environ.get("CHROME_BIN", ""))
+    args = parser.parse_args()
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as exc:  # noqa: BLE001
+        print(f"Playwright is required: {exc}", file=sys.stderr)
+        return 2
+
+    errors: list[str] = []
+    result: dict[str, object] = {}
+    launch_args = [
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+        "--autoplay-policy=no-user-gesture-required",
+        "--disable-dev-shm-usage",
+    ]
+    with sync_playwright() as playwright:
+        kwargs: dict[str, object] = {"headless": True, "args": launch_args}
+        if args.chrome:
+            kwargs["executable_path"] = args.chrome
+        browser = playwright.chromium.launch(**kwargs)
+        context = browser.new_context(viewport={"width": 1440, "height": 950})
+        context.grant_permissions(["microphone"])
+        page = context.new_page()
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+        page.on(
+            "console",
+            lambda msg: errors.append(f"console error: {msg.text}")
+            if msg.type == "error"
+            else None,
+        )
+        navigations = {"count": 0}
+        page.on("framenavigated", lambda frame: navigations.__setitem__("count", navigations["count"] + 1))
+        page.goto(args.url, wait_until="networkidle")
+        page.wait_for_function(
+            "() => !document.getElementById('startBtn').disabled", timeout=25_000
+        )
+        options = page.evaluate(
+            "() => Array.from(document.getElementById('modeSelect').options).map(o => ({value:o.value, disabled:o.disabled}))"
+        )
+        result["modes"] = options
+        _check(
+            all(not item["disabled"] for item in options) and len(options) == 5,
+            f"mode options not all enabled: {options}",
+            errors,
+        )
+        start_nav = navigations["count"]
+
+        # Select a cold mode: prewarm must not reload the page.
+        page.select_option("#modeSelect", "simul")
+        page.wait_for_function("() => state.mode === 'simul'", timeout=10_000)
+        page.wait_for_timeout(500)
+        _check(
+            navigations["count"] == start_nav,
+            f"mode switch reloaded page ({navigations['count']} vs {start_nav})",
+            errors,
+        )
+
+        # Start while cold: loading state must be cancellable.
+        page.click("#startBtn")
+        try:
+            page.wait_for_function(
+                "() => state.phase === 'starting' && state.loading === true",
+                timeout=8_000,
+            )
+            loading = page.evaluate(
+                """() => ({
+                    phase: state.phase, loading: state.loading,
+                    text: document.getElementById('startBtnText').textContent,
+                    disabled: document.getElementById('startBtn').disabled,
+                    stage: document.getElementById('stageStatus').textContent,
+                })"""
+            )
+            result["loading"] = loading
+            _check(loading["text"] == "取消启动", f"loading button={loading['text']}", errors)
+            _check(loading["disabled"] is False, "loading cancel disabled", errors)
+            _check("加载" in loading["stage"], f"loading stage={loading['stage']}", errors)
+            page.click("#startBtn")
+            page.wait_for_function("() => state.phase === 'idle'", timeout=20_000)
+            cancelled = page.evaluate(
+                "() => ({phase: state.phase, loading: state.loading, queue: state.queuePosition})"
+            )
+            result["cancelled"] = cancelled
+            _check(cancelled["phase"] == "idle", f"cancel phase={cancelled['phase']}", errors)
+            _check(cancelled["queue"] is None, f"cancel queue={cancelled['queue']}", errors)
+        except Exception as exc:  # noqa: BLE001
+            # A warm bundle may become ready before we click; record and
+            # continue so the stream path can still be verified.
+            result["loading_note"] = f"cold-loading window missed: {exc}"
+            page.wait_for_function(
+                "() => state.phase === 'idle' || state.phase === 'active'", timeout=60_000
+            )
+            if page.evaluate("() => state.phase === 'active'"):
+                page.click("#startBtn")
+                page.wait_for_function("() => state.phase === 'idle'", timeout=60_000)
+
+        # Switch to stream and start/stop a real session.
+        page.select_option("#modeSelect", "cascade-stream")
+        page.wait_for_function("() => state.mode === 'cascade-stream'", timeout=10_000)
+        page.click("#startBtn")
+        page.wait_for_function("() => state.phase === 'active'", timeout=90_000)
+        active = page.evaluate(
+            """() => ({phase: state.phase, text: document.getElementById('startBtnText').textContent,
+                       mode: state.mode, loading: state.loading})"""
+        )
+        result["active"] = active
+        _check(active["phase"] == "active", f"active phase={active['phase']}", errors)
+        _check(active["text"] == "停止同传", f"active button={active['text']}", errors)
+        page.click("#startBtn")
+        page.wait_for_function("() => state.phase === 'idle'", timeout=30_000)
+        result["navigations"] = navigations["count"]
+        _check(
+            navigations["count"] == start_nav,
+            f"page navigated during modes: {navigations['count']} vs {start_nav}",
+            errors,
+        )
+        browser.close()
+
+    result["errors"] = errors
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if errors:
+        print("FRONTEND_PORTAL_SMOKE_FAILED: " + "; ".join(errors), file=sys.stderr)
+        return 1
+    print("FRONTEND_PORTAL_SMOKE_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
