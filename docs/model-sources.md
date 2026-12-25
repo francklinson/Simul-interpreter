@@ -45,14 +45,18 @@
 
 **ModelScope 不提供、必须离线带入或内部镜像**
 
-1. **SimulS2ST-Omni 权重**（HF-only，18GB）：用 `scripts/pack_external_bundle.sh` 打成
-   `simul-weights.tar.gz`，目标机 `--simul-bundle`；或上传到你们内部的 ModelScope 模型仓库，
-   目标机 `--simul-model ORG/REPO [--simul-file simul-weights.tar.gz]`。
+1. **SimulS2ST-Omni 权重**（HF-only，源目录约 18GB；排除 `.cache` 后压缩约 15GB）：用
+   `scripts/pack_external_bundle.sh` 打成 `simul-weights.tar.gz`（默认排除 `.cache` 367MB），
+   目标机 `--simul-bundle`；或上传到你们内部的 ModelScope 模型仓库，目标机
+   `--simul-model ORG/REPO [--simul-file simul-weights.tar.gz]`。源目录：
+   `~/Audio/e2e-repro/simuls2st/cache/weights`，必须带 `MANIFEST.sha256`。
 2. **四个代码仓库**（audio.cpp、CosyVoice、seamless_communication、SimulS2ST-Omni）：
    `pack_external_bundle.sh --code-only` 生成 `external-code.tar.gz`（约 141MB，含 MANIFEST 与
    CosyVoice 补丁后的工作树）；目标机 `--code-bundle`，或上传内部 ModelScope 仓库后用 `--code-model`。
    - `--allow-git` 可让脚本直接 clone GitHub/GitCode，但仅适用于能出公网的机器。
-3. **Python 环境/依赖**：CosyVoice（transformers 4.51.3）、Seamless（Python 3.9 + fairseq2）、
+3. **Python 环境/依赖**：Simul 的 `envs/inference` 仅 515MB（打包约 138MB），但它是
+   `--system-site-packages` venv（pyvenv.cfg 指向 `/usr/bin/python3.12` 与源机路径），跨用户/
+   路径需修 pyvenv.cfg 或用内部 PyPI 重建；CosyVoice（transformers 4.51.3）、Seamless（Python 3.9 + fairseq2）、
    Simul（独立 env）、项目 `.venv` 的 PyPI/PyTorch/CUDA 依赖都不在 ModelScope。仅放行 ModelScope
    时无法从零 `pip install`；需要：
    - 内部 PyPI 镜像/离线 wheelhouse，或

@@ -49,6 +49,16 @@ echo "Simul code:    $SIMUL_HOME/repo"
 echo "Simul weights: $SIMUL_HOME/cache/weights"
 echo "Model license: $MODEL_LICENSE"
 
+# Use pigz when available (18GB Simul weights compress much faster in parallel).
+if command -v pigz >/dev/null 2>&1; then
+  TAR_COMPRESS=("--use-compress-program=pigz -p ${PIGZ_THREADS:-$(nproc)}")
+  COMPRESS_DESC="pigz -p ${PIGZ_THREADS:-$(nproc)}"
+else
+  TAR_COMPRESS=("-z")
+  COMPRESS_DESC="gzip"
+fi
+echo "Compressor:    $COMPRESS_DESC"
+
 run() {
   if [[ "$DRY_RUN" == "1" ]]; then printf '  [dry-run] %s\n' "$*"; else "$@"; fi
 }
@@ -67,11 +77,11 @@ pack_weights() {
   local out="$OUT_DIR/simul-weights.tar.gz"
   echo "[weights] $weights -> $out (exclude .cache)"
   if [[ "$DRY_RUN" == "1" ]]; then
-    echo "  [dry-run] tar -C $weights --exclude=.cache -czf $out ."
+    echo "  [dry-run] tar ${TAR_COMPRESS[*]} -C $weights --exclude=.cache -cf $out ."
     return 0
   fi
   run mkdir -p "$OUT_DIR"
-  tar -C "$weights" --exclude=.cache -czf "$out" .
+  tar "${TAR_COMPRESS[@]}" -C "$weights" --exclude=.cache -cf "$out" .
   sha256sum "$out" | tee "$out.sha256"
   ls -lh "$out"
 }
@@ -93,7 +103,7 @@ pack_code() {
   local out="$OUT_DIR/external-code.tar.gz"
   echo "[code] packaging audio.cpp, CosyVoice, seamless_streaming, simuls2st -> $out"
   if [[ "$DRY_RUN" == "1" ]]; then
-    echo "  [dry-run] stage code into temp dir, add MANIFEST.json, tar -czf $out"
+    echo "  [dry-run] stage code into temp dir, add MANIFEST.json, tar ${TAR_COMPRESS[*]} -cf $out"
     if [[ -f "$MODEL_LICENSE" ]]; then echo "  [dry-run] include Confucius4-R2T2.MODEL_LICENSE"; else echo "  [dry-run] WARN: $MODEL_LICENSE missing (official Confucius model license not archived yet)"; fi
     return 0
   fi
@@ -125,7 +135,7 @@ manifest={
 }
 out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n')
 PYMAN
-  tar -C "$stage" -czf "$out" .
+  tar "${TAR_COMPRESS[@]}" -C "$stage" -cf "$out" .
   rm -rf "$stage"
   trap - RETURN
   sha256sum "$out" | tee "$out.sha256"

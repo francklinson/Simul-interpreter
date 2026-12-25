@@ -161,6 +161,9 @@ cosy 8.8 / simul 16GB；单卡实测 stream+cosy 同时 active（约 21.1GB）�
 #   目标机：.venv/bin/python scripts/prepare_external.py \
 #             --code-bundle /path/external-code.tar.gz --simul-bundle /path/simul-weights.tar.gz
 #   或上传到内部 ModelScope 仓库后：--code-model ORG/REPO --simul-model ORG/REPO --simul-file simul-weights.tar.gz
+#   pack 产物：simul-weights.tar.gz（18G→约15G，排除 .cache）、external-code.tar.gz（141M）；
+#   Simul venv 可另打包：tar --use-compress-program='pigz -p $(nproc)' -C ~/Audio/e2e-repro/simuls2st/envs -cf simul-env.tar.gz inference
+#   目标机恢复 Simul：prepare_external.py --only simul --code-bundle ... --simul-bundle ...
 ```
 
 固定 revision 与许可归档：`config/model_revisions.json`、`THIRD_PARTY_LICENSES.md`、`licenses/`；
